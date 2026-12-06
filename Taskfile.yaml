@@ -39,3 +39,5 @@ tasks:
       - task: lint:yaml
       - task: lint:actions
       - task: lint:secrets
+      - task: web:lint
+      - task: web:test
