@@ -5,6 +5,7 @@ package storage
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -128,9 +129,39 @@ type Transaction struct {
 	TaxYear      *int
 	TaxNote      string
 	ManualFields []string
+	// TagIDs is read with a row from the store. A write of the row ignores
+	// it, the classification repository sets the tags.
+	TagIDs []uuid.UUID
 
 	// Raw is the provider payload. It is written on insert and never read.
 	Raw []byte
+}
+
+// View returns the classified form of the row, as the API answers it.
+func (t Transaction) View() TransactionView {
+	v := TransactionView{
+		ID: t.ID, AccountID: t.AccountID, Source: t.Source, ExternalID: t.ExternalID,
+		Status: t.Status, Amount: t.Amount, Currency: t.Currency,
+		Creditor: t.Creditor, Debtor: t.Debtor, Remittance: t.Remittance, BankCode: t.BankCode,
+		CategoryID: t.CategoryID, ProjectID: t.ProjectID,
+		ManualFields: slices.Clone(t.ManualFields), TagIDs: slices.Clone(t.TagIDs),
+	}
+
+	if !t.BookingDate.IsZero() {
+		d := t.BookingDate
+		v.BookingDate = &d
+	}
+
+	if !t.ValueDate.IsZero() {
+		d := t.ValueDate
+		v.ValueDate = &d
+	}
+
+	if t.TaxYear != nil {
+		v.TaxFlag = &TaxFlag{TaxYear: *t.TaxYear, Note: t.TaxNote}
+	}
+
+	return v
 }
 
 // TransactionPatch names the own fields of a manual transaction a PATCH
@@ -158,6 +189,7 @@ type TransactionFilter struct {
 	AccountID  *uuid.UUID
 	CategoryID *uuid.UUID
 	ProjectID  *uuid.UUID
+	TagID      *uuid.UUID
 	Status     string
 	From       time.Time
 	To         time.Time

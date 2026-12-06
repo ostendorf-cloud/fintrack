@@ -637,7 +637,49 @@ func (transactions) Get(ctx context.Context, id uuid.UUID) (storage.Transaction,
 		return storage.Transaction{}, mapError(err)
 	}
 
-	return toTransaction(row)
+	return one(ctx, q, row)
+}
+
+// one converts a row and reads its tags.
+func one(ctx context.Context, q *sqlcgen.Queries, row sqlcgen.Transaction) (storage.Transaction, error) {
+	t, err := toTransaction(row)
+	if err != nil {
+		return storage.Transaction{}, err
+	}
+
+	out := []storage.Transaction{t}
+	if err := attachTags(ctx, q, out); err != nil {
+		return storage.Transaction{}, err
+	}
+
+	return out[0], nil
+}
+
+// attachTags sets TagIDs on every row with one query.
+func attachTags(ctx context.Context, q *sqlcgen.Queries, rows []storage.Transaction) error {
+	if len(rows) == 0 {
+		return nil
+	}
+
+	ids := make([]uuid.UUID, len(rows))
+	at := make(map[uuid.UUID]int, len(rows))
+
+	for i, t := range rows {
+		ids[i] = t.ID
+		at[t.ID] = i
+	}
+
+	links, err := q.ListTransactionTagIDs(ctx, ids)
+	if err != nil {
+		return mapError(err)
+	}
+
+	for _, l := range links {
+		i := at[l.TransactionID]
+		rows[i].TagIDs = append(rows[i].TagIDs, l.TagID)
+	}
+
+	return nil
 }
 
 // likeEscaper keeps a user's text from acting as a pattern.
@@ -654,6 +696,7 @@ func (transactions) List(ctx context.Context, f storage.TransactionFilter) ([]st
 		AccountID:  toUUID(f.AccountID),
 		CategoryID: toUUID(f.CategoryID),
 		ProjectID:  toUUID(f.ProjectID),
+		TagID:      toUUID(f.TagID),
 		FromDate:   toDate(f.From),
 		ToDate:     toDate(f.To),
 		MinAmount:  toNumericPtr(f.MinAmount),
@@ -699,6 +742,10 @@ func (transactions) List(ctx context.Context, f storage.TransactionFilter) ([]st
 		out[i] = t
 	}
 
+	if err := attachTags(ctx, q, out); err != nil {
+		return nil, err
+	}
+
 	return out, nil
 }
 
@@ -732,7 +779,7 @@ func (transactions) UpdateManual(ctx context.Context, id uuid.UUID, p storage.Tr
 		return storage.Transaction{}, mapError(err)
 	}
 
-	return toTransaction(row)
+	return one(ctx, q, row)
 }
 
 // DeleteManual removes a manual row and answers ErrNotFound for any other.

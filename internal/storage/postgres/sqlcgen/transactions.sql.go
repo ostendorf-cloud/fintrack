@@ -201,31 +201,66 @@ func (q *Queries) ListAccountAmounts(ctx context.Context, accountID uuid.UUID) (
 	return items, nil
 }
 
+const listTransactionTagIDs = `-- name: ListTransactionTagIDs :many
+SELECT transaction_id, tag_id FROM transaction_tags
+WHERE transaction_id = ANY($1::uuid[])
+ORDER BY transaction_id, tag_id
+`
+
+type ListTransactionTagIDsRow struct {
+	TransactionID uuid.UUID
+	TagID         uuid.UUID
+}
+
+func (q *Queries) ListTransactionTagIDs(ctx context.Context, ids []uuid.UUID) ([]ListTransactionTagIDsRow, error) {
+	rows, err := q.db.Query(ctx, listTransactionTagIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTransactionTagIDsRow
+	for rows.Next() {
+		var i ListTransactionTagIDsRow
+		if err := rows.Scan(&i.TransactionID, &i.TagID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTransactions = `-- name: ListTransactions :many
 SELECT id, tenant_id, account_id, source, external_id, status, amount, currency, creditor, debtor, remittance, bank_code, booking_date, value_date, category_id, project_id, tax_year, tax_note, manual_fields, raw_payload, created_at FROM transactions
 WHERE ($1::uuid IS NULL OR account_id = $1)
   AND ($2::uuid IS NULL OR category_id = $2)
   AND ($3::uuid IS NULL OR project_id = $3)
-  AND ($4::text IS NULL OR status = $4)
-  AND ($5::date IS NULL OR booking_date >= $5)
-  AND ($6::date IS NULL OR booking_date <= $6)
-  AND ($7::numeric IS NULL OR amount >= $7)
-  AND ($8::numeric IS NULL OR amount <= $8)
-  AND ($9::boolean IS NULL OR (tax_year IS NOT NULL) = $9)
-  AND ($10::text IS NULL
-       OR creditor ILIKE '%' || $10 || '%'
-       OR debtor ILIKE '%' || $10 || '%'
-       OR remittance ILIKE '%' || $10 || '%')
-  AND ($11::uuid IS NULL
-       OR (COALESCE(booking_date, DATE '0001-01-01'), id) < ($12::date, $11::uuid))
+  AND ($4::uuid IS NULL OR EXISTS (
+       SELECT 1 FROM transaction_tags tt
+       WHERE tt.transaction_id = transactions.id AND tt.tag_id = $4))
+  AND ($5::text IS NULL OR status = $5)
+  AND ($6::date IS NULL OR booking_date >= $6)
+  AND ($7::date IS NULL OR booking_date <= $7)
+  AND ($8::numeric IS NULL OR amount >= $8)
+  AND ($9::numeric IS NULL OR amount <= $9)
+  AND ($10::boolean IS NULL OR (tax_year IS NOT NULL) = $10)
+  AND ($11::text IS NULL
+       OR creditor ILIKE '%' || $11 || '%'
+       OR debtor ILIKE '%' || $11 || '%'
+       OR remittance ILIKE '%' || $11 || '%')
+  AND ($12::uuid IS NULL
+       OR (COALESCE(booking_date, DATE '0001-01-01'), id) < ($13::date, $12::uuid))
 ORDER BY COALESCE(booking_date, DATE '0001-01-01') DESC, id DESC
-LIMIT $13
+LIMIT $14
 `
 
 type ListTransactionsParams struct {
 	AccountID  pgtype.UUID
 	CategoryID pgtype.UUID
 	ProjectID  pgtype.UUID
+	TagID      pgtype.UUID
 	Status     pgtype.Text
 	FromDate   pgtype.Date
 	ToDate     pgtype.Date
@@ -243,6 +278,7 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 		arg.AccountID,
 		arg.CategoryID,
 		arg.ProjectID,
+		arg.TagID,
 		arg.Status,
 		arg.FromDate,
 		arg.ToDate,

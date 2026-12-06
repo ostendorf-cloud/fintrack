@@ -11,6 +11,7 @@ package memstore
 import (
 	"bytes"
 	"context"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -46,6 +47,8 @@ type Store struct {
 	// Raw keeps the payload of each provider transaction, by row id. The
 	// domain type never reads it back, so a test looks here.
 	raw map[uuid.UUID][]byte
+	// refs backs the reference checks of the classification repository.
+	refs Refs
 }
 
 var _ storage.Store = (*Store)(nil)
@@ -636,6 +639,8 @@ func matches(t storage.Transaction, f storage.TransactionFilter) bool {
 	case f.CategoryID != nil && (t.CategoryID == nil || *t.CategoryID != *f.CategoryID):
 		return false
 	case f.ProjectID != nil && (t.ProjectID == nil || *t.ProjectID != *f.ProjectID):
+		return false
+	case f.TagID != nil && !slices.Contains(t.TagIDs, *f.TagID):
 		return false
 	case f.Status != "" && t.Status != f.Status:
 		return false

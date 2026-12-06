@@ -55,6 +55,9 @@ SELECT * FROM transactions
 WHERE (sqlc.narg(account_id)::uuid IS NULL OR account_id = sqlc.narg(account_id))
   AND (sqlc.narg(category_id)::uuid IS NULL OR category_id = sqlc.narg(category_id))
   AND (sqlc.narg(project_id)::uuid IS NULL OR project_id = sqlc.narg(project_id))
+  AND (sqlc.narg(tag_id)::uuid IS NULL OR EXISTS (
+       SELECT 1 FROM transaction_tags tt
+       WHERE tt.transaction_id = transactions.id AND tt.tag_id = sqlc.narg(tag_id)))
   AND (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status))
   AND (sqlc.narg(from_date)::date IS NULL OR booking_date >= sqlc.narg(from_date))
   AND (sqlc.narg(to_date)::date IS NULL OR booking_date <= sqlc.narg(to_date))
@@ -69,6 +72,11 @@ WHERE (sqlc.narg(account_id)::uuid IS NULL OR account_id = sqlc.narg(account_id)
        OR (COALESCE(booking_date, DATE '0001-01-01'), id) < (sqlc.narg(after_date)::date, sqlc.narg(after_id)::uuid))
 ORDER BY COALESCE(booking_date, DATE '0001-01-01') DESC, id DESC
 LIMIT sqlc.arg(row_limit);
+
+-- name: ListTransactionTagIDs :many
+SELECT transaction_id, tag_id FROM transaction_tags
+WHERE transaction_id = ANY(sqlc.arg(ids)::uuid[])
+ORDER BY transaction_id, tag_id;
 
 -- name: ListAccountAmounts :many
 SELECT booking_date, amount FROM transactions
