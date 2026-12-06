@@ -14,7 +14,7 @@
 // refusal is counted against its route and not against the catch all.
 //
 // A route group that no issue has built yet answers 501 not_implemented to a
-// logged in caller. See stub in routes.go.
+// logged in caller.
 package httpapi
 
 import (
@@ -36,6 +36,7 @@ import (
 	"github.com/ostendorf-cloud/govue/ratelimit"
 	"github.com/ostendorf-cloud/govue/session"
 
+	"github.com/ostendorf-cloud/fintrack/internal/sealedsession"
 	"github.com/ostendorf-cloud/fintrack/internal/storage"
 	ledgersync "github.com/ostendorf-cloud/fintrack/internal/sync"
 )
@@ -59,6 +60,13 @@ type Deps struct {
 	Health   *health.Registry
 	Sync     *ledgersync.Service
 	CSRFKey  []byte
+
+	// EnableBanking serves the Enable Banking routes. Nil switches them off:
+	// they answer 503 unavailable. Pass an untyped nil, not a nil pointer.
+	EnableBanking EnableBankingClient
+	// SessionKey encrypts the stored bank session id. It is required, and
+	// exactly sealedsession.KeyBytes long, when EnableBanking is set.
+	SessionKey []byte
 
 	AllowedOrigins []string
 	TrustedProxies []netip.Prefix
@@ -120,6 +128,15 @@ func NewHandler(d Deps) (Handlers, error) {
 
 	if len(d.CSRFKey) < session.MinKeyBytes {
 		fail(fmt.Errorf("httpapi: csrf key needs at least %d bytes", session.MinKeyBytes))
+	}
+
+	if d.EnableBanking != nil && len(d.SessionKey) != sealedsession.KeyBytes {
+		fail(fmt.Errorf("httpapi: session key needs exactly %d bytes", sealedsession.KeyBytes))
+	}
+
+	now := d.Now
+	if now == nil {
+		now = time.Now
 	}
 
 	clientIPs := clientip.NewResolver(d.TrustedProxies)
@@ -185,6 +202,9 @@ func NewHandler(d Deps) (Handlers, error) {
 		hasher:       d.Hasher,
 		sync:         d.Sync,
 		csrfKey:      d.CSRFKey,
+		bank:         d.EnableBanking,
+		sessionKey:   d.SessionKey,
+		now:          now,
 		clientIPs:    clientIPs,
 		loginByIP:    ratelimit.New(d.LoginBurst, d.LoginPer, maxRateLimitKeys),
 		loginByEmail: ratelimit.New(d.LoginBurst, d.LoginPer, maxRateLimitKeys),

@@ -101,6 +101,13 @@ func newHandlersWithStore(t *testing.T, loginBurst, rateBurst int, store *fakeSt
 func buildHandlers(t *testing.T, loginBurst, rateBurst int, store *fakeStore) (httpapi.Handlers, *ledgersync.Service) {
 	t.Helper()
 
+	return buildHandlersWith(t, loginBurst, rateBurst, store, nil)
+}
+
+// buildHandlersWith lets a test change the dependencies before the build.
+func buildHandlersWith(t *testing.T, loginBurst, rateBurst int, store *fakeStore, tweak func(*httpapi.Deps)) (httpapi.Handlers, *ledgersync.Service) {
+	t.Helper()
+
 	hasher, err := account.NewHasher(account.HasherConfig{})
 	if err != nil {
 		t.Fatalf("NewHasher: %v", err)
@@ -126,7 +133,7 @@ func buildHandlers(t *testing.T, loginBurst, rateBurst int, store *fakeStore) (h
 
 	syncer := ledgersync.New(store, ledgersync.MockFactory(time.Now), slog.New(slog.DiscardHandler), time.Now)
 
-	h, err := httpapi.NewHandler(httpapi.Deps{
+	deps := httpapi.Deps{
 		Logger:         slog.New(slog.DiscardHandler),
 		Store:          store,
 		Sessions:       sessions,
@@ -139,7 +146,13 @@ func buildHandlers(t *testing.T, loginBurst, rateBurst int, store *fakeStore) (h
 		RateLimitPer:   time.Minute,
 		LoginBurst:     loginBurst,
 		LoginPer:       time.Minute,
-	})
+	}
+
+	if tweak != nil {
+		tweak(&deps)
+	}
+
+	h, err := httpapi.NewHandler(deps)
 	if err != nil {
 		t.Fatalf("NewHandler: %v", err)
 	}
@@ -445,7 +458,7 @@ func TestEveryDocumentedRouteIsServed(t *testing.T) {
 	// answer 401 without a session, before any validation.
 	ledger := func(route string) bool {
 		return strings.Contains(route, "/provider-connections") || strings.Contains(route, "/accounts") ||
-			strings.Contains(route, "/transactions")
+			strings.Contains(route, "/transactions") || strings.Contains(route, "/enablebanking/")
 	}
 
 	for _, route := range documentedRoutes(t) {
