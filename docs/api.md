@@ -91,20 +91,27 @@ Implemented by #2.
 
 ## Provider connections
 
-Implemented by #4. A connection links one provider to the tenant.
+Implemented by #4. The two authorisation routes are implemented by #7.
+A connection links one provider to the tenant.
 
-| Method | Path                                       | Request           | Response                 |
-| ------ | ------------------------------------------ | ----------------- | ------------------------ |
-| GET    | `/api/v1/provider-connections`             | none              | list of connections      |
-| POST   | `/api/v1/provider-connections`             | `{"kind","name"}` | `201` connection         |
-| GET    | `/api/v1/provider-connections/{id}`        | none              | connection               |
-| DELETE | `/api/v1/provider-connections/{id}`        | none              | `204`                    |
-| POST   | `/api/v1/provider-connections/{id}/sync`   | none              | `202` connection         |
-| POST   | `/api/v1/provider-connections/{id}/import` | multipart `file`  | `{"imported","skipped"}` |
+| Method | Path                                                      | Request                   | Response                 |
+| ------ | --------------------------------------------------------- | ------------------------- | ------------------------ |
+| GET    | `/api/v1/provider-connections`                            | none                      | list of connections      |
+| POST   | `/api/v1/provider-connections`                            | `{"kind","name"}`         | `201` connection         |
+| GET    | `/api/v1/provider-connections/{id}`                       | none                      | connection               |
+| DELETE | `/api/v1/provider-connections/{id}`                       | none                      | `204`                    |
+| POST   | `/api/v1/provider-connections/{id}/sync`                  | none                      | `202` connection         |
+| POST   | `/api/v1/provider-connections/{id}/import`                | multipart `file`          | `{"imported","skipped"}` |
+| POST   | `/api/v1/provider-connections/{id}/authorisation`         | `{"bank_name","country"}` | `{"url"}`                |
+| POST   | `/api/v1/provider-connections/{id}/authorisation/finish`  | `{"state","code"}`        | connection               |
 
 - `kind` is one of `mock`, `manual`, `balance_only`, `file_import`, `enablebanking`, `paypal`.
 - A connection is `{"id","kind","name","status","consent_expires_at","last_synced_at"}`.
-- `status` is `active`, `expiring`, `expired` or `error`.
+- `status` is `pending`, `active`, `expiring`, `expired` or `error`.
+- `pending` is a connection of kind `enablebanking` whose consent is not granted yet.
+  It has no `consent_expires_at`.
+- `expiring` is computed when a connection is read: the consent ends within 14 days.
+  The stored status is never `expiring` by the read path alone.
 - `consent_expires_at` is null for a kind without a consent.
 - A sync starts in the background and covers every account of the connection.
 - The sync limit is four calls in 24 hours per connection, which is four per account.
@@ -114,6 +121,30 @@ Implemented by #4. A connection links one provider to the tenant.
   Send it when the file names no account, otherwise the import answers `400 invalid_argument`.
 - A row the file changed counts in `imported`. A row that stays unchanged counts in `skipped`.
 - Import answers `409 conflict` for a connection that is not of kind `file_import`.
+
+## Enable Banking
+
+Implemented by #7. A bank is linked in three steps: create a connection, authorise it, finish it.
+
+| Method | Path                                     | Request | Response                         |
+| ------ | ---------------------------------------- | ------- | -------------------------------- |
+| GET    | `/api/v1/enablebanking/banks?country=DE` | none    | `{"items":[{"name","country"}]}` |
+
+- `country` is required. It is two upper case letters, otherwise the call answers
+  `400 invalid_argument`.
+- A connection of kind `enablebanking` starts as `pending`, see Provider connections.
+- `POST .../authorisation` needs a connection of kind `enablebanking` with status `pending` or
+  `expired`. Any other connection answers `409 conflict`.
+- The API stores a random state with an expiry of 15 minutes and answers the bank `url`.
+  The SPA sends the operator to that `url`.
+- The callback URL is the SPA root `https://finance.ostendorf.cloud/`.
+  The SPA reads `state` and `code` from the query and calls `POST .../authorisation/finish`.
+  No endpoint answers the bank redirect.
+- `finish` answers `400 invalid_argument` for a state that is unknown, expired or different.
+- `finish` answers `409 conflict` for a connection without a started authorisation.
+- On success `finish` answers `200` with the connection. Its status is `active` and
+  `consent_expires_at` is set.
+- No response carries a session id, the state of a stored authorisation, a token or an IBAN.
 
 ## Accounts
 
