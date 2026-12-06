@@ -1,5 +1,28 @@
 {
   "nav": "Konten",
   "title": "Konten",
-  "lead": "Deine Konten und ihr Anteil an der Auswertung."
+  "lead": "Deine Konten und ihr Anteil an der Auswertung.",
+  "empty": {
+    "title": "Noch keine Konten",
+    "description": "Konten erscheinen, sobald eine Anbieter-Verbindung eingerichtet ist."
+  },
+  "columns": {
+    "name": "Konto",
+    "kind": "Art",
+    "share": "Anteil an der Auswertung",
+    "balance": "Kontostand"
+  },
+  "kind": {
+    "checking": "Girokonto",
+    "savings": "Sparkonto",
+    "card": "Karte",
+    "depot": "Depot",
+    "wallet": "Wallet",
+    "prepaid": "Prepaid",
+    "cash": "Bargeld",
+    "other": "Sonstiges"
+  },
+  "archived": "Archiviert",
+  "asOf": "Stand {date}",
+  "noBalance": "Noch kein Kontostand"
 }

@@ -1,5 +1,28 @@
 {
   "nav": "Accounts",
   "title": "Accounts",
-  "lead": "Your accounts and their share of the statistics."
+  "lead": "Your accounts and their share of the statistics.",
+  "empty": {
+    "title": "No accounts yet",
+    "description": "Accounts appear once a provider connection is set up."
+  },
+  "columns": {
+    "name": "Account",
+    "kind": "Type",
+    "share": "Share in statistics",
+    "balance": "Balance"
+  },
+  "kind": {
+    "checking": "Checking",
+    "savings": "Savings",
+    "card": "Card",
+    "depot": "Depot",
+    "wallet": "Wallet",
+    "prepaid": "Prepaid",
+    "cash": "Cash",
+    "other": "Other"
+  },
+  "archived": "Archived",
+  "asOf": "as of {date}",
+  "noBalance": "No balance yet"
 }
