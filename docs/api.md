@@ -27,15 +27,25 @@ This contract is the first milestone. The concept doc covers more. These goals h
 - A refused CSRF check answers `403 permission_denied`.
 - Everything is scoped to the caller's tenant. A row of another tenant answers `404`, never `403`.
 - Amounts are decimal strings such as `"-12.50"`. The API never sends a float.
+- A decimal string has at least two decimals and keeps every further decimal that is not a
+  trailing zero. `"0.005"` stays `"0.005"` and `"1.500"` becomes `"1.50"`.
 - Every amount sits next to a `currency` field, an ISO 4217 code.
+- Transaction amounts and balances are signed. An expense is negative.
+- Sums of costs are positive: `spent`, `fixed_costs`, the category `amount` and the project
+  `total_cost`.
+- A refund lowers the project `total_cost`. A net negative sum is a net credit.
 - Percentages are decimal strings, `"50.00"` is half.
 - Dates are ISO 8601 `YYYY-MM-DD`. Timestamps are RFC 3339 in UTC.
 - Ids are UUIDs.
 - A JSON body is limited to 1 MiB, an import file to 10 MiB. A larger one answers
   `413 payload_too_large`.
 - Unknown JSON fields are refused with `400`.
-- Lists take `limit` (default 100, maximum 500) and `cursor`.
-  They answer `{"items": [...], "next_cursor": "..."}`. A missing `next_cursor` ends the list.
+- Every list answers `{"items": [...]}`.
+- Only `GET /api/v1/transactions` pages. It takes `limit` (default 100, 1 to 500) and `cursor`.
+  It adds `next_cursor` while another page follows. A missing `next_cursor` ends the list.
+  The cursor is opaque. A malformed one answers `400 invalid_argument`.
+- Every other list answers all rows in one page. It ignores `limit` and `cursor`.
+- No list carries a total count.
 - There is no register route. The operator is created by `fintrack operator create`.
 - Each section names the issue that implements it. Until it merges, the route answers
   `501 not_implemented` to a logged in caller.
@@ -97,6 +107,9 @@ Implemented by #4. A connection links one provider to the tenant.
 - The sync limit is four calls in 24 hours per connection, which is four per account.
   The fifth call answers `429 rate_limited` with `Retry-After`.
 - Import takes `multipart/form-data`. The part `file` holds a CSV or CAMT.053 file.
+- The optional part `account_id` holds an account UUID.
+  Send it when the file names no account, otherwise the import answers `400 invalid_argument`.
+- A row the file changed counts in `imported`. A row that stays unchanged counts in `skipped`.
 - Import answers `409 conflict` for a connection that is not of kind `file_import`.
 
 ## Accounts
@@ -113,7 +126,7 @@ Implemented by #4.
 - An account is
   `{"id","connection_id","name","currency","kind","share_percent","archived"}`.
 - `kind` is one of `checking`, `savings`, `card`, `depot`, `wallet`, `prepaid`, `cash`, `other`.
-- `share_percent` is a decimal string from `"0.01"` to `"100"`. The default is `"100"`.
+- `share_percent` is a decimal string from `"0.01"` to `"100"`. The default answers as `"100.00"`.
 - Only that share of an account enters the statistics.
 - The ledger keeps the full amounts. The share applies when statistics are computed.
 
@@ -127,7 +140,14 @@ Implemented by #4.
 | POST   | `/api/v1/accounts/{id}/balances` | `{"amount","currency","as_of"}` | `201` balance    |
 
 - A balance is `{"id","account_id","amount","currency","as_of","source"}`.
+- `from` and `to` are dates as `YYYY-MM-DD`. Both are optional and inclusive, on `as_of`.
+- The list is ordered by `as_of`, oldest first.
 - `source` is `provider` or `manual`.
+- A balance of a `balance_only` account also carries `unexplained`, a decimal string.
+  It is the part of the change since the previous balance that no transaction explains.
+  Other accounts omit the field.
+- `unexplained` reads every balance and transaction of the account, so `from` and `to` do not
+  change it.
 - A `POST` needs an account whose connection is of kind `manual` or `balance_only`.
 - Any other account answers `409 conflict`. Its balances come from the provider.
 
@@ -147,6 +167,12 @@ implemented by #5.
 
 - Filters: `account_id`, `category_id`, `project_id`, `tag_id`, `status`, `from`, `to`,
   `min_amount`, `max_amount`, `tax_flag`, `q` (text search in creditor, debtor and remittance).
+- `from` and `to` are dates as `YYYY-MM-DD`, inclusive, on the booking date.
+- `min_amount` and `max_amount` are signed decimal strings, inclusive.
+- The filter `tax_flag` is `true` or `false`. `true` keeps flagged transactions, `false` the rest.
+  Any other value answers `400 invalid_argument`.
+- The list is ordered by booking date, newest first, then by id descending.
+  A transaction without a booking date comes last.
 - A transaction is
   `{"id","account_id","status","amount","currency","creditor","debtor","remittance","bank_code",
   "external_id","booking_date","value_date","category_id","project_id","tax_flag",
@@ -208,7 +234,8 @@ Implemented by #5.
 | DELETE | `/api/v1/projects/{id}` | none                           | `204`            |
 
 - A project is `{"id","name","budget","currency","total_cost","archived"}`.
-- `total_cost` is the sum of its transactions in the project currency, as a decimal string.
+- `total_cost` is the cost of its booked transactions in the project currency, as a decimal string.
+  An expense counts positive and a refund lowers it. A net negative value is a net credit.
 - `budget` is optional and null when unset.
 - Deleting a project unassigns its transactions.
 
@@ -257,8 +284,20 @@ Every figure counts only the share percent of each account.
 | GET    | `/api/v1/stats/subscriptions` | none                  | detected recurring charges |
 
 - Leftover is `{"month","currency","income","fixed_costs","spent","leftover"}`.
-- Leftover is income minus fixed costs minus spending so far. It is a query, never stored.
-- The trend answers `{"items": [leftover, ...]}`, one entry per month.
-- Spending by category answers `{"items": [{"category_id","amount","currency"}]}`.
+- Leftover is income minus fixed costs minus spent. It is a query, never stored.
+- `income` is the sum of the booked transactions with a positive amount.
+- `fixed_costs` and `spent` are positive amounts. A negative transaction is a fixed cost when it
+  belongs to a detected recurring charge, otherwise it counts in `spent`.
+- The running month also counts in `fixed_costs` every detected recurring charge that is due in
+  the month and not booked yet. Leftover of the running month subtracts all detected fixed
+  costs, booked or still expected.
+- `month` and the trend `from` and `to` are required and take `YYYY-MM`.
+  A reversed range or one over 60 months answers `400 invalid_argument`.
+- The trend answers `{"items": [leftover, ...]}`, one entry per month, oldest first.
+- Spending by category answers `{"items": [{"category_id","amount","currency"}]}`,
+  largest amount first. `category_id` is null for spending without a category.
+- `from` and `to` of `/stats/categories` are required and inclusive. Each takes `YYYY-MM-DD`
+  or `YYYY-MM`. A month stands for its first day in `from` and its last day in `to`.
+- The category `amount` counts negative transactions only, as a positive amount.
 - A subscription is `{"creditor","amount","currency","interval","last_booking_date"}`.
 - `interval` is `monthly`, `quarterly` or `yearly`.
