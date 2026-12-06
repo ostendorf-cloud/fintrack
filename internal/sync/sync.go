@@ -38,9 +38,9 @@ const (
 	// runTimeout bounds one background run.
 	runTimeout = 10 * time.Minute
 
-	// expiringWithin is the span before the consent end that marks a
+	// ExpiringWithin is the span before the consent end that marks a
 	// connection as expiring.
-	expiringWithin = 14 * 24 * time.Hour
+	ExpiringWithin = 14 * 24 * time.Hour
 
 	// maxPages stops a provider that never ends a transaction list.
 	maxPages = 1000
@@ -301,7 +301,7 @@ func (s *Service) consent(ctx context.Context, p provider.Provider) (string, tim
 	switch {
 	case !expires.After(now):
 		return storage.StatusExpired, expires, nil
-	case expires.Sub(now) <= expiringWithin:
+	case expires.Sub(now) <= ExpiringWithin:
 		return storage.StatusExpiring, expires, nil
 	default:
 		return storage.StatusActive, expires, nil
