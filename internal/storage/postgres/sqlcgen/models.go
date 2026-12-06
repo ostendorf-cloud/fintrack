@@ -62,6 +62,13 @@ type Rule struct {
 	CreatedAt  pgtype.Timestamptz
 }
 
+type Tag struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Name      string
+	CreatedAt pgtype.Timestamptz
+}
+
 type Tenant struct {
 	ID        uuid.UUID
 	Name      string
@@ -90,6 +97,12 @@ type Transaction struct {
 	ManualFields []string
 	RawPayload   []byte
 	CreatedAt    pgtype.Timestamptz
+}
+
+type TransactionTag struct {
+	TenantID      uuid.UUID
+	TransactionID uuid.UUID
+	TagID         uuid.UUID
 }
 
 type User struct {

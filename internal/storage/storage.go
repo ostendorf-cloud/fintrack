@@ -74,6 +74,7 @@ type UserRepository interface {
 // Store is every repository plus the scope.
 type Store interface {
 	Scope
+	ClassificationStore
 	Tenants() TenantRepository
 	Users() UserRepository
 }
