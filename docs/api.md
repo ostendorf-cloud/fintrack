@@ -33,7 +33,10 @@ This contract is the first milestone. The concept doc covers more. These goals h
 - Transaction amounts and balances are signed. An expense is negative.
 - Sums of costs are positive: `spent`, `fixed_costs`, the category `amount` and the project
   `total_cost`.
-- A refund lowers the project `total_cost`. A net negative sum is a net credit.
+- A refund lowers a cost sum. A net negative sum is a net credit.
+- A positive transaction is a refund when an earlier or same day negative transaction has the
+  same creditor, ignoring case and outer space. Any other positive transaction is income.
+  The project `total_cost` is the one exception, see Projects.
 - Percentages are decimal strings, `"50.00"` is half.
 - Dates are ISO 8601 `YYYY-MM-DD`. Timestamps are RFC 3339 in UTC.
 - Ids are UUIDs.
@@ -47,8 +50,7 @@ This contract is the first milestone. The concept doc covers more. These goals h
 - Every other list answers all rows in one page. It ignores `limit` and `cursor`.
 - No list carries a total count.
 - There is no register route. The operator is created by `fintrack operator create`.
-- Each section names the issue that implements it. Until it merges, the route answers
-  `501 not_implemented` to a logged in caller.
+- Each section names the issue that implements it.
 
 ## Error shape
 
@@ -71,7 +73,6 @@ One shape for every error:
 - `409 conflict`: the change clashes with the current state.
 - `413 payload_too_large`: the body or an import file exceeds its limit.
 - `429 rate_limited`: a limit is reached. The `Retry-After` header names the seconds to wait.
-- `501 not_implemented`: the route is reserved and not built yet.
 
 ## Session and me
 
@@ -236,6 +237,7 @@ Implemented by #5.
 - A project is `{"id","name","budget","currency","total_cost","archived"}`.
 - `total_cost` is the cost of its booked transactions in the project currency, as a decimal string.
   An expense counts positive and a refund lowers it. A net negative value is a net credit.
+  Every positive amount of the project counts as a refund, whatever its creditor.
 - `budget` is optional and null when unset.
 - Deleting a project unassigns its transactions.
 
@@ -285,9 +287,11 @@ Every figure counts only the share percent of each account.
 
 - Leftover is `{"month","currency","income","fixed_costs","spent","leftover"}`.
 - Leftover is income minus fixed costs minus spent. It is a query, never stored.
-- `income` is the sum of the booked transactions with a positive amount.
+- `income` is the sum of the booked positive transactions that are not refunds.
 - `fixed_costs` and `spent` are positive amounts. A negative transaction is a fixed cost when it
   belongs to a detected recurring charge, otherwise it counts in `spent`.
+- A refund lowers `fixed_costs` when its charge is a recurring charge, otherwise `spent`.
+  The sum can turn negative, which is a net credit.
 - The running month also counts in `fixed_costs` every detected recurring charge that is due in
   the month and not booked yet. Leftover of the running month subtracts all detected fixed
   costs, booked or still expected.
@@ -298,6 +302,7 @@ Every figure counts only the share percent of each account.
   largest amount first. `category_id` is null for spending without a category.
 - `from` and `to` of `/stats/categories` are required and inclusive. Each takes `YYYY-MM-DD`
   or `YYYY-MM`. A month stands for its first day in `from` and its last day in `to`.
-- The category `amount` counts negative transactions only, as a positive amount.
+- The category `amount` counts an expense as positive. A refund lowers the amount of its own
+  category. Income is left out. A net negative amount is a net credit.
 - A subscription is `{"creditor","amount","currency","interval","last_booking_date"}`.
 - `interval` is `monthly`, `quarterly` or `yearly`.
