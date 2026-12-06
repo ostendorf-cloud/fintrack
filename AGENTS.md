@@ -10,7 +10,7 @@ The global baseline already applies here and is not repeated below.
 - `docs/adr/0001-provider-interface.md` fixes the provider interface and its neutral types.
 - `docs/adr/0002-tenant-model.md` fixes the tenant model and row level security.
 - `docs/api.md` is the JSON contract under `/api/v1`. Each endpoint names its issue.
-- No application code exists yet. The packages below are the planned layout.
+- The service skeleton exists. Packages not yet present below are the planned layout.
 - `cmd/fintrack` wires the service. Subcommands include `fintrack operator create`.
 - `internal/config` loads and validates the environment once at startup.
 - `internal/httpapi` holds the server and one `routes_<resource>.go` per resource.
@@ -55,6 +55,8 @@ Migration timestamp reservation:
 
 - The repository is public. Never commit an account number, a token, a key or a real bank payload.
 - Registration stays disabled. The app runs for one operator, see the concept doc.
+- Known limit: sessions live in memory, so a restart logs the operator out. The database does not
+  enforce a single operator, only the missing register route and `operator create` do.
 - Bank sources sit behind one provider interface. No provider specific type leaks into the ledger.
 
 ## Deviations

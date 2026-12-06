@@ -1,0 +1,74 @@
+# Local stack: Postgres, migrations, grants for the restricted role, and the api.
+# Copy .env.example to .env and set the values first.
+
+services:
+  postgres:
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fintrack_super
+      POSTGRES_PASSWORD: "${POSTGRES_SUPERUSER_PASSWORD:?set in .env, see .env.example}"
+      POSTGRES_DB: fintrack
+      APP_DB_PASSWORD: "${APP_DB_PASSWORD:?set in .env, see .env.example}"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./docker/postgres/init-app-role.sh:/docker-entrypoint-initdb.d/10-init-app-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fintrack_super -d fintrack"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Migrations run as the superuser. The app role never owns a table.
+  migrate:
+    image: ghcr.io/amacneil/dbmate:2.38.2@sha256:fb4fe7cabfe98cf864d63ce083867f3c303a8c1a022fcd69081439425706e909
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgres://fintrack_super:${POSTGRES_SUPERUSER_PASSWORD:?}@postgres:5432/fintrack?sslmode=disable"
+      DBMATE_NO_DUMP_SCHEMA: "true"
+    volumes:
+      - ./db/migrations:/db/migrations:ro
+    command: ["up"]
+
+  grant-app-role:
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      PGPASSWORD: "${POSTGRES_SUPERUSER_PASSWORD:?set in .env, see .env.example}"
+    volumes:
+      - ./docker/postgres/grants:/grants:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - >-
+        for f in /grants/*.sql; do
+        psql -v ON_ERROR_STOP=1 --host=postgres --username=fintrack_super --dbname=fintrack -f "$$f";
+        done
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: api
+    restart: unless-stopped
+    depends_on:
+      grant-app-role:
+        condition: service_completed_successfully
+    environment:
+      LISTEN_ADDR: ":8080"
+      ADMIN_LISTEN_ADDR: ":8081"
+      LOG_LEVEL: info
+      DATABASE_URL: "postgres://postgres:5432/fintrack?sslmode=disable"
+      DATABASE_USER: fintrack_app
+      DATABASE_PASSWORD: "${APP_DB_PASSWORD:?set in .env, see .env.example}"
+      CSRF_KEY: "${CSRF_KEY:?set in .env, see .env.example}"
+      SESSION_ALLOW_PLAIN_HTTP: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  postgres-data:

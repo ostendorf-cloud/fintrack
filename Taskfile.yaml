@@ -32,12 +32,83 @@ tasks:
     cmds:
       - gitleaks git --no-banner --redact
 
-  check:
-    desc: Every check a pull request runs
+  lint:fmt:
+    desc: Go format check through golangci-lint
+    cmds:
+      - golangci-lint fmt --diff
+
+  lint:golangci-config:
+    desc: golangci-lint configuration check
+    cmds:
+      - golangci-lint config verify
+
+  lint:vet:
+    desc: go vet
+    cmds:
+      - go vet ./...
+
+  lint:golangci:
+    desc: golangci-lint run
+    cmds:
+      - golangci-lint run ./...
+
+  generate:sqlc:
+    desc: Regenerate the sqlc query code under internal/storage/postgres/sqlcgen
+    cmds:
+      - sqlc generate
+
+  # sqlc reads its schema from db/migrations (see sqlc.yaml), so this needs no database.
+  generate:check:
+    desc: Fail if the committed sqlc output does not match a fresh generate
+    deps: [generate:sqlc]
+    cmds:
+      - |
+        if [ -n "$(git status --porcelain -- internal/storage/postgres/sqlcgen)" ]; then
+          echo "sqlc output is out of date, run 'task generate:sqlc' and commit the result:" >&2
+          git status --porcelain -- internal/storage/postgres/sqlcgen >&2
+          exit 1
+        fi
+
+  build:
+    desc: Build the service binary into bin/
+    cmds:
+      - go build -o bin/fintrack ./cmd/fintrack
+
+  test:go:
+    desc: Go tests without a database
+    cmds:
+      - go test -race -count=1 ./...
+
+  # Needs DATABASE_URL to a Postgres with the migrations applied (`dbmate up`), reached as a
+  # superuser. The tests create their own restricted role, so row level security is really tested.
+  test:integration:
+    desc: Go tests against a live Postgres, including the row level security tests
+    cmds:
+      - go test -tags=integration -race -count=1 ./internal/...
+
+  lint:
+    desc: Every linter
     cmds:
       - task: lint:markdown
       - task: lint:yaml
       - task: lint:actions
       - task: lint:secrets
+      - task: lint:fmt
+      - task: lint:golangci-config
+      - task: lint:vet
+      - task: lint:golangci
+
+  # The integration tests need a database and run through test:integration.
+  test:
+    desc: Every test that needs no database
+    cmds:
+      - task: test:go
+
+  check:
+    desc: Every check a pull request runs
+    cmds:
+      - task: lint
+      - task: generate:check
+      - task: test
       - task: web:lint
       - task: web:test
