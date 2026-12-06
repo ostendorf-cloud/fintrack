@@ -4,9 +4,7 @@
 package httpapi
 
 import (
-	"context"
 	"encoding/base64"
-	"encoding/json"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -42,40 +40,6 @@ var currencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
 type list[T any] struct {
 	Items      []T    `json:"items"`
 	NextCursor string `json:"next_cursor,omitempty"`
-}
-
-// requireSession answers 401 before the handler reads a path, a query or a
-// body, so an unauthenticated call never sees a validation error.
-func (a *app) requireSession(h api.HandlerFunc) api.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) error {
-		if _, err := a.requireCaller(r); err != nil {
-			return err
-		}
-
-		return h(w, r)
-	}
-}
-
-// scoped runs fn in the tenant scope of the caller. A storage sentinel leaves
-// as the matching API error.
-func (a *app) scoped(r *http.Request, fn func(ctx context.Context) error) error {
-	c, err := a.requireCaller(r)
-	if err != nil {
-		return err
-	}
-
-	return storageError(a.store.WithTenant(r.Context(), c.TenantID, fn))
-}
-
-// optionalDate is a date or null.
-func optionalDate(t time.Time) *string {
-	if t.IsZero() {
-		return nil
-	}
-
-	s := t.UTC().Format(dateLayout)
-
-	return &s
 }
 
 // optionalTimestamp is an RFC 3339 timestamp in UTC or null.
@@ -193,38 +157,4 @@ func decodeCursor(s string) (storage.TransactionCursor, error) {
 	}
 
 	return c, nil
-}
-
-// deferred holds the fields of docs/api.md that issue #5 builds. They are
-// read as raw JSON so that this issue refuses them with 501 and never
-// silently drops them.
-type deferred struct {
-	CategoryID json.RawMessage `json:"category_id"`
-	ProjectID  json.RawMessage `json:"project_id"`
-	TaxFlag    json.RawMessage `json:"tax_flag"`
-	TagIDs     json.RawMessage `json:"tag_ids"`
-}
-
-// present reports whether the body names any of the fields. With strict
-// false a null or an empty tag list counts as absent.
-func (d deferred) present(strict bool) bool {
-	for _, raw := range []json.RawMessage{d.CategoryID, d.ProjectID, d.TaxFlag, d.TagIDs} {
-		if raw == nil {
-			continue
-		}
-
-		text := strings.TrimSpace(string(raw))
-		if !strict && (text == "null" || text == "[]") {
-			continue
-		}
-
-		return true
-	}
-
-	return false
-}
-
-// errDeferred is the answer for a field that issue #5 builds.
-func errDeferred() error {
-	return api.New(http.StatusNotImplemented, "not_implemented", "this field is built by issue #5").Exposed()
 }

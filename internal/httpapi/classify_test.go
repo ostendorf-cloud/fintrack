@@ -471,7 +471,7 @@ func TestPatchTransaction(t *testing.T) {
 		{"unknown project", id, `{"project_id":"` + uuid.NewString() + `"}`, http.StatusBadRequest},
 		{"unknown tag", id, `{"tag_ids":["` + uuid.NewString() + `"]}`, http.StatusBadRequest},
 		{"bad tax year", id, `{"tax_flag":{"tax_year":0}}`, http.StatusBadRequest},
-		{"unknown field", id, `{"amount":"1.00"}`, http.StatusBadRequest},
+		{"unknown field", id, `{"color":"red"}`, http.StatusBadRequest},
 		{"category id not a uuid", id, `{"category_id":"x"}`, http.StatusBadRequest},
 		{"tag ids not a list", id, `{"tag_ids":"x"}`, http.StatusBadRequest},
 		{"no such transaction", uuid.NewString(), `{"category_id":null}`, http.StatusNotFound},

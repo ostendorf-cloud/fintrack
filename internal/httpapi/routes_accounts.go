@@ -98,12 +98,12 @@ type createBalanceRequest struct {
 }
 
 func registerAccounts(mux *http.ServeMux, route func(http.Handler) http.Handler, a *app) {
-	mux.Handle("GET /api/v1/accounts", route(handle(a.requireSession(a.listAccounts))))
-	mux.Handle("POST /api/v1/accounts", route(handle(a.requireSession(a.createAccount))))
-	mux.Handle("GET /api/v1/accounts/{id}", route(handle(a.requireSession(a.getAccount))))
-	mux.Handle("PATCH /api/v1/accounts/{id}", route(handle(a.requireSession(a.patchAccount))))
-	mux.Handle("GET /api/v1/accounts/{id}/balances", route(handle(a.requireSession(a.listBalances))))
-	mux.Handle("POST /api/v1/accounts/{id}/balances", route(handle(a.requireSession(a.createBalance))))
+	mux.Handle("GET /api/v1/accounts", route(a.authed(a.listAccounts)))
+	mux.Handle("POST /api/v1/accounts", route(a.authed(a.createAccount)))
+	mux.Handle("GET /api/v1/accounts/{id}", route(a.authed(a.getAccount)))
+	mux.Handle("PATCH /api/v1/accounts/{id}", route(a.authed(a.patchAccount)))
+	mux.Handle("GET /api/v1/accounts/{id}/balances", route(a.authed(a.listBalances)))
+	mux.Handle("POST /api/v1/accounts/{id}/balances", route(a.authed(a.createBalance)))
 }
 
 // parseShare reads a share percent from "0.01" to "100".
@@ -123,7 +123,7 @@ func parseShare(s string) (money.Decimal, error) {
 func (a *app) listAccounts(w http.ResponseWriter, r *http.Request) error {
 	out := list[accountView]{Items: []accountView{}}
 
-	err := a.scoped(r, func(ctx context.Context) error {
+	err := a.tenantRun(r, func(ctx context.Context) error {
 		rows, err := a.store.Accounts().List(ctx)
 		if err != nil {
 			return err
@@ -171,7 +171,7 @@ func (a *app) createAccount(w http.ResponseWriter, r *http.Request) error {
 
 	var created storage.Account
 
-	err = a.scoped(r, func(ctx context.Context) error {
+	err = a.tenantRun(r, func(ctx context.Context) error {
 		conn, err := a.store.Connections().Get(ctx, req.ConnectionID)
 		if err != nil {
 			return err
@@ -207,7 +207,7 @@ func (a *app) getAccount(w http.ResponseWriter, r *http.Request) error {
 
 	var acc storage.Account
 
-	err = a.scoped(r, func(ctx context.Context) error {
+	err = a.tenantRun(r, func(ctx context.Context) error {
 		var err error
 
 		acc, err = a.store.Accounts().Get(ctx, id)
@@ -256,7 +256,7 @@ func (a *app) patchAccount(w http.ResponseWriter, r *http.Request) error {
 
 	var acc storage.Account
 
-	err = a.scoped(r, func(ctx context.Context) error {
+	err = a.tenantRun(r, func(ctx context.Context) error {
 		var err error
 
 		acc, err = a.store.Accounts().Update(ctx, id, patch)
@@ -292,7 +292,7 @@ func (a *app) listBalances(w http.ResponseWriter, r *http.Request) error {
 
 	out := list[balanceView]{Items: []balanceView{}}
 
-	err = a.scoped(r, func(ctx context.Context) error {
+	err = a.tenantRun(r, func(ctx context.Context) error {
 		acc, err := a.store.Accounts().Get(ctx, id)
 		if err != nil {
 			return err
@@ -391,7 +391,7 @@ func (a *app) createBalance(w http.ResponseWriter, r *http.Request) error {
 
 	var created storage.Balance
 
-	err = a.scoped(r, func(ctx context.Context) error {
+	err = a.tenantRun(r, func(ctx context.Context) error {
 		acc, err := a.store.Accounts().Get(ctx, id)
 		if err != nil {
 			return err

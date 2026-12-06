@@ -64,18 +64,18 @@ type importResponse struct {
 }
 
 func registerProviderConnections(mux *http.ServeMux, route func(http.Handler) http.Handler, a *app) {
-	mux.Handle("GET /api/v1/provider-connections", route(handle(a.requireSession(a.listConnections))))
-	mux.Handle("POST /api/v1/provider-connections", route(handle(a.requireSession(a.createConnection))))
-	mux.Handle("GET /api/v1/provider-connections/{id}", route(handle(a.requireSession(a.getConnection))))
-	mux.Handle("DELETE /api/v1/provider-connections/{id}", route(handle(a.requireSession(a.deleteConnection))))
-	mux.Handle("POST /api/v1/provider-connections/{id}/sync", route(handle(a.requireSession(a.syncConnection))))
-	mux.Handle("POST /api/v1/provider-connections/{id}/import", route(handle(a.requireSession(a.importConnection))))
+	mux.Handle("GET /api/v1/provider-connections", route(a.authed(a.listConnections)))
+	mux.Handle("POST /api/v1/provider-connections", route(a.authed(a.createConnection)))
+	mux.Handle("GET /api/v1/provider-connections/{id}", route(a.authed(a.getConnection)))
+	mux.Handle("DELETE /api/v1/provider-connections/{id}", route(a.authed(a.deleteConnection)))
+	mux.Handle("POST /api/v1/provider-connections/{id}/sync", route(a.authed(a.syncConnection)))
+	mux.Handle("POST /api/v1/provider-connections/{id}/import", route(a.authed(a.importConnection)))
 }
 
 func (a *app) listConnections(w http.ResponseWriter, r *http.Request) error {
 	out := list[connectionView]{Items: []connectionView{}}
 
-	err := a.scoped(r, func(ctx context.Context) error {
+	err := a.tenantRun(r, func(ctx context.Context) error {
 		rows, err := a.store.Connections().List(ctx)
 		if err != nil {
 			return err
@@ -112,7 +112,7 @@ func (a *app) createConnection(w http.ResponseWriter, r *http.Request) error {
 
 	var created storage.Connection
 
-	err = a.scoped(r, func(ctx context.Context) error {
+	err = a.tenantRun(r, func(ctx context.Context) error {
 		var err error
 
 		created, err = a.store.Connections().Create(ctx, storage.Connection{Kind: kind, Name: name})
@@ -134,7 +134,7 @@ func (a *app) getConnection(w http.ResponseWriter, r *http.Request) error {
 
 	var c storage.Connection
 
-	err = a.scoped(r, func(ctx context.Context) error {
+	err = a.tenantRun(r, func(ctx context.Context) error {
 		var err error
 
 		c, err = a.store.Connections().Get(ctx, id)
@@ -154,7 +154,7 @@ func (a *app) deleteConnection(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	err = a.scoped(r, func(ctx context.Context) error {
+	err = a.tenantRun(r, func(ctx context.Context) error {
 		return a.store.Connections().Delete(ctx, id)
 	})
 	if err != nil {

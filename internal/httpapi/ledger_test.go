@@ -29,7 +29,9 @@ type ledgerClient struct {
 func newLedgerClient(t *testing.T) *ledgerClient {
 	t.Helper()
 
-	h, syncer := buildHandlers(t, 100, 1000, &fakeStore{})
+	store := &fakeStore{onLedger: true}
+	h, syncer := buildHandlers(t, 100, 1000, store)
+	store.SetRefs(store.refs())
 	cookies := login(t, h.Public)
 
 	me := do(h.Public, "GET", "/api/v1/me", "", cookies, nil)
@@ -45,14 +47,14 @@ func newLedgerClient(t *testing.T) *ledgerClient {
 }
 
 // call sends a JSON request and returns the recorder.
-func (c *ledgerClient)call(method, path, body string) *httptest.ResponseRecorder {
+func (c *ledgerClient) call(method, path, body string) *httptest.ResponseRecorder {
 	c.t.Helper()
 
 	return do(c.h, method, path, body, c.cookies, c.header)
 }
 
 // expect sends a request, checks the status and decodes the JSON answer.
-func (c *ledgerClient)expect(status int, method, path, body string) map[string]any {
+func (c *ledgerClient) expect(status int, method, path, body string) map[string]any {
 	c.t.Helper()
 
 	rec := c.call(method, path, body)
@@ -72,7 +74,7 @@ func (c *ledgerClient)expect(status int, method, path, body string) map[string]a
 	return out
 }
 
-func (c *ledgerClient)wait() {
+func (c *ledgerClient) wait() {
 	c.t.Helper()
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -129,13 +131,13 @@ func items(t *testing.T, m map[string]any) []any {
 	return l
 }
 
-func (c *ledgerClient)connection(kind string) string {
+func (c *ledgerClient) connection(kind string) string {
 	c.t.Helper()
 
 	return id(c.t, c.expect(http.StatusCreated, "POST", "/api/v1/provider-connections", `{"kind":"`+kind+`","name":"Demo"}`))
 }
 
-func (c *ledgerClient)account(connection, kind string) string {
+func (c *ledgerClient) account(connection, kind string) string {
 	c.t.Helper()
 
 	body := `{"connection_id":"` + connection + `","name":"Wallet","currency":"EUR","kind":"` + kind + `"}`
@@ -144,7 +146,7 @@ func (c *ledgerClient)account(connection, kind string) string {
 }
 
 // upload sends a multipart import request.
-func (c *ledgerClient)upload(path string, fields map[string]string, file string) *httptest.ResponseRecorder {
+func (c *ledgerClient) upload(path string, fields map[string]string, file string) *httptest.ResponseRecorder {
 	c.t.Helper()
 
 	var body bytes.Buffer
@@ -323,7 +325,7 @@ func TestAccountsAndBalances(t *testing.T) {
 	acc := c.account(manual, "cash")
 
 	got := c.expect(http.StatusOK, "GET", "/api/v1/accounts/"+acc, "")
-	if got["share_percent"] != "100" || got["archived"] != false || got["connection_id"] != manual {
+	if got["share_percent"] != "100.00" || got["archived"] != false || got["connection_id"] != manual {
 		t.Errorf("account = %v", got)
 	}
 
@@ -352,7 +354,7 @@ func TestAccountsAndBalances(t *testing.T) {
 	}
 
 	patched := c.expect(http.StatusOK, "PATCH", "/api/v1/accounts/"+acc, `{"name":"Cash box","share_percent":"50","archived":true}`)
-	if patched["name"] != "Cash box" || patched["share_percent"] != "50" || patched["archived"] != true {
+	if patched["name"] != "Cash box" || patched["share_percent"] != "50.00" || patched["archived"] != true {
 		t.Errorf("patched account = %v", patched)
 	}
 
@@ -468,11 +470,6 @@ func TestTransactions(t *testing.T) {
 		}
 	}
 
-	// A classification field belongs to issue 5.
-	if rec := c.call("POST", create, `{"amount":"1","booking_date":"2026-11-03","category_id":"6f1c2d4e-0000-4000-8000-000000000001"}`); rec.Code != http.StatusNotImplemented {
-		t.Errorf("create with a category = %d, want 501", rec.Code)
-	}
-
 	filters := []struct {
 		query string
 		want  int
@@ -500,10 +497,6 @@ func TestTransactions(t *testing.T) {
 		if rec := c.call("GET", "/api/v1/transactions"+bad, ""); rec.Code != http.StatusBadRequest {
 			t.Errorf("GET %q = %d, want 400", bad, rec.Code)
 		}
-	}
-
-	if rec := c.call("GET", "/api/v1/transactions?tag_id=6f1c2d4e-0000-4000-8000-000000000001", ""); rec.Code != http.StatusNotImplemented {
-		t.Errorf("tag_id filter = %d, want 501", rec.Code)
 	}
 
 	// Paging walks newest first and ends without a cursor.
@@ -546,16 +539,82 @@ func TestTransactions(t *testing.T) {
 		}
 	}
 
-	for _, body := range []string{`{"category_id":null}`, `{"tag_ids":[]}`, `{"project_id":"6f1c2d4e-0000-4000-8000-000000000001"}`, `{"tax_flag":null}`} {
-		if rec := c.call("PATCH", "/api/v1/transactions/"+one, body); rec.Code != http.StatusNotImplemented {
-			t.Errorf("PATCH %s = %d, want 501", body, rec.Code)
-		}
-	}
-
 	c.expect(http.StatusNoContent, "DELETE", "/api/v1/transactions/"+one, "")
 	c.expect(http.StatusNotFound, "GET", "/api/v1/transactions/"+one, "")
 	c.expect(http.StatusNotFound, "DELETE", "/api/v1/transactions/"+one, "")
 	c.expect(http.StatusNotFound, "POST", "/api/v1/accounts/6f1c2d4e-0000-4000-8000-000000000001/transactions", `{"amount":"1","booking_date":"2026-11-03"}`)
+}
+
+func TestTransactionClassification(t *testing.T) {
+	t.Parallel()
+
+	c := newLedgerClient(t)
+	acc := c.account(c.connection("manual"), "cash")
+	create := "/api/v1/accounts/" + acc + "/transactions"
+
+	category := id(t, c.expect(http.StatusCreated, "POST", "/api/v1/categories", `{"name":"Food"}`))
+	project := id(t, c.expect(http.StatusCreated, "POST", "/api/v1/projects", `{"name":"Move","currency":"EUR"}`))
+	tag := id(t, c.expect(http.StatusCreated, "POST", "/api/v1/tags", `{"name":"shared"}`))
+
+	got := c.expect(http.StatusCreated, "POST", create, `{"amount":"-4","booking_date":"2026-11-03","category_id":"`+category+
+		`","project_id":"`+project+`","tax_flag":{"tax_year":2026,"note":"receipt"},"tag_ids":["`+tag+`"]}`)
+	if got["category_id"] != category || got["project_id"] != project || got["amount"] != "-4.00" {
+		t.Errorf("created = %v", got)
+	}
+
+	if flag, _ := got["tax_flag"].(map[string]any); flag["tax_year"] != float64(2026) || flag["note"] != "receipt" {
+		t.Errorf("tax flag = %v", got["tax_flag"])
+	}
+
+	if tags, _ := got["tag_ids"].([]any); len(tags) != 1 || tags[0] != tag {
+		t.Errorf("tags = %v", got["tag_ids"])
+	}
+
+	fields, _ := got["manual_fields"].([]any)
+	if len(fields) != 3 {
+		t.Errorf("manual fields = %v", got["manual_fields"])
+	}
+
+	plain := id(t, c.expect(http.StatusCreated, "POST", create, `{"amount":"-1","booking_date":"2026-11-04"}`))
+
+	byTag := items(t, c.expect(http.StatusOK, "GET", "/api/v1/transactions?tag_id="+tag, ""))
+	if len(byTag) != 1 || id(t, obj(t, byTag[0])) != id(t, got) {
+		t.Errorf("tag_id filter = %v", byTag)
+	}
+
+	if rows := items(t, c.expect(http.StatusOK, "GET", "/api/v1/transactions?category_id="+category, "")); len(rows) != 1 {
+		t.Errorf("category filter returned %d rows, want 1", len(rows))
+	}
+
+	// One PATCH changes an own field and the classification together.
+	patched := c.expect(http.StatusOK, "PATCH", "/api/v1/transactions/"+plain, `{"creditor":"Kiosk","category_id":"`+category+`","tag_ids":[]}`)
+	if patched["creditor"] != "Kiosk" || patched["category_id"] != category {
+		t.Errorf("patched = %v", patched)
+	}
+
+	cleared := c.expect(http.StatusOK, "PATCH", "/api/v1/transactions/"+plain, `{"category_id":null}`)
+	if cleared["category_id"] != nil {
+		t.Errorf("cleared = %v", cleared)
+	}
+
+	for name, body := range map[string]string{
+		"unknown category": `{"category_id":"6f1c2d4e-0000-4000-8000-000000000001"}`,
+		"unknown project":  `{"project_id":"6f1c2d4e-0000-4000-8000-000000000001"}`,
+		"unknown tag":      `{"tag_ids":["6f1c2d4e-0000-4000-8000-000000000001"]}`,
+		"bad tax year":     `{"tax_flag":{"tax_year":0}}`,
+	} {
+		if rec := c.call("PATCH", "/api/v1/transactions/"+plain, body); rec.Code != http.StatusBadRequest {
+			t.Errorf("PATCH %s = %d, want 400", name, rec.Code)
+		}
+	}
+
+	if rec := c.call("POST", create, `{"amount":"1","booking_date":"2026-11-03","category_id":"6f1c2d4e-0000-4000-8000-000000000001"}`); rec.Code != http.StatusBadRequest {
+		t.Errorf("create with an unknown category = %d, want 400", rec.Code)
+	}
+
+	if rec := c.call("GET", "/api/v1/transactions?tag_id=x", ""); rec.Code != http.StatusBadRequest {
+		t.Errorf("tag_id x = %d, want 400", rec.Code)
+	}
 }
 
 func TestProviderTransactionsAreReadOnly(t *testing.T) {

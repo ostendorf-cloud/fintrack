@@ -44,6 +44,10 @@ type fakeStore struct {
 
 	// ledger backs the classification repositories, see store_classify_test.go.
 	ledger memLedger
+
+	// onLedger makes Classification serve the transactions of the in memory
+	// store, which the ledger routes write, instead of memLedger.
+	onLedger bool
 }
 
 func (f *fakeStore) WithLogin(ctx context.Context, _ string, fn func(context.Context) error) error {

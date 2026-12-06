@@ -22,64 +22,9 @@ const (
 	statusPending = "pending"
 )
 
-type taxFlagView struct {
-	TaxYear int    `json:"tax_year"`
-	Note    string `json:"note"`
-}
-
-type transactionView struct {
-	ID           uuid.UUID    `json:"id"`
-	AccountID    uuid.UUID    `json:"account_id"`
-	Status       string       `json:"status"`
-	Amount       string       `json:"amount"`
-	Currency     string       `json:"currency"`
-	Creditor     string       `json:"creditor"`
-	Debtor       string       `json:"debtor"`
-	Remittance   string       `json:"remittance"`
-	BankCode     string       `json:"bank_code"`
-	ExternalID   string       `json:"external_id"`
-	BookingDate  *string      `json:"booking_date"`
-	ValueDate    *string      `json:"value_date"`
-	CategoryID   *uuid.UUID   `json:"category_id"`
-	ProjectID    *uuid.UUID   `json:"project_id"`
-	TaxFlag      *taxFlagView `json:"tax_flag"`
-	ManualFields []string     `json:"manual_fields"`
-	TagIDs       []uuid.UUID  `json:"tag_ids"`
-	Source       string       `json:"source"`
-}
-
 // newTransactionView never carries the raw payload.
-func newTransactionView(t storage.Transaction) transactionView {
-	v := transactionView{
-		ID:           t.ID,
-		AccountID:    t.AccountID,
-		Status:       t.Status,
-		Amount:       t.Amount.Fixed(2),
-		Currency:     t.Currency,
-		Creditor:     t.Creditor,
-		Debtor:       t.Debtor,
-		Remittance:   t.Remittance,
-		BankCode:     t.BankCode,
-		ExternalID:   t.ExternalID,
-		BookingDate:  optionalDate(t.BookingDate),
-		ValueDate:    optionalDate(t.ValueDate),
-		CategoryID:   t.CategoryID,
-		ProjectID:    t.ProjectID,
-		ManualFields: t.ManualFields,
-		// Issue #5 fills the tags.
-		TagIDs: []uuid.UUID{},
-		Source: t.Source,
-	}
-
-	if v.ManualFields == nil {
-		v.ManualFields = []string{}
-	}
-
-	if t.TaxYear != nil {
-		v.TaxFlag = &taxFlagView{TaxYear: *t.TaxYear, Note: t.TaxNote}
-	}
-
-	return v
+func newTransactionView(t storage.Transaction) classifiedTransaction {
+	return classifiedTransactionOf(t.View())
 }
 
 type createTransactionRequest struct {
@@ -93,11 +38,11 @@ type createTransactionRequest struct {
 	BookingDate string  `json:"booking_date"`
 	ValueDate   *string `json:"value_date"`
 
-	deferred
+	classificationPatchBody
 }
 
-// patchTransactionRequest holds the own fields of a manual transaction. The
-// embedded fields belong to issue #5.
+// patchTransactionRequest holds the own fields of a manual transaction next
+// to the classification fields, which any transaction accepts.
 type patchTransactionRequest struct {
 	Status      *string `json:"status"`
 	Amount      *string `json:"amount"`
@@ -108,15 +53,30 @@ type patchTransactionRequest struct {
 	BookingDate *string `json:"booking_date"`
 	ValueDate   *string `json:"value_date"`
 
-	deferred
+	classificationPatchBody
+}
+
+// hasOwnFields reports whether the body names a field that only a manual
+// transaction accepts.
+func (req patchTransactionRequest) hasOwnFields() bool {
+	for _, f := range []*string{
+		req.Status, req.Amount, req.Currency, req.Creditor, req.Debtor,
+		req.Remittance, req.BookingDate, req.ValueDate,
+	} {
+		if f != nil {
+			return true
+		}
+	}
+
+	return false
 }
 
 func registerTransactions(mux *http.ServeMux, route func(http.Handler) http.Handler, a *app) {
-	mux.Handle("GET /api/v1/transactions", route(handle(a.requireSession(a.listTransactions))))
-	mux.Handle("GET /api/v1/transactions/{id}", route(handle(a.requireSession(a.getTransaction))))
-	mux.Handle("PATCH /api/v1/transactions/{id}", route(handle(a.requireSession(a.patchManualTransaction))))
-	mux.Handle("POST /api/v1/accounts/{id}/transactions", route(handle(a.requireSession(a.createTransaction))))
-	mux.Handle("DELETE /api/v1/transactions/{id}", route(handle(a.requireSession(a.deleteTransaction))))
+	mux.Handle("GET /api/v1/transactions", route(a.authed(a.listTransactions)))
+	mux.Handle("GET /api/v1/transactions/{id}", route(a.authed(a.getTransaction)))
+	mux.Handle("PATCH /api/v1/transactions/{id}", route(a.authed(a.patchTransaction)))
+	mux.Handle("POST /api/v1/accounts/{id}/transactions", route(a.authed(a.createTransaction)))
+	mux.Handle("DELETE /api/v1/transactions/{id}", route(a.authed(a.deleteTransaction)))
 }
 
 func checkStatus(field, s string) (string, error) {
@@ -141,6 +101,7 @@ func parseTransactionFilter(q url.Values) (storage.TransactionFilter, error) {
 		{"account_id", &f.AccountID},
 		{"category_id", &f.CategoryID},
 		{"project_id", &f.ProjectID},
+		{"tag_id", &f.TagID},
 	} {
 		raw := q.Get(p.name)
 		if raw == "" {
@@ -153,10 +114,6 @@ func parseTransactionFilter(q url.Values) (storage.TransactionFilter, error) {
 		}
 
 		*p.into = &id
-	}
-
-	if q.Get("tag_id") != "" {
-		return f, errDeferred()
 	}
 
 	if raw := q.Get("status"); raw != "" {
@@ -239,9 +196,9 @@ func (a *app) listTransactions(w http.ResponseWriter, r *http.Request) error {
 	// One row more tells whether another page follows.
 	f.Limit = limit + 1
 
-	out := list[transactionView]{Items: []transactionView{}}
+	out := list[classifiedTransaction]{Items: []classifiedTransaction{}}
 
-	err = a.scoped(r, func(ctx context.Context) error {
+	err = a.tenantRun(r, func(ctx context.Context) error {
 		rows, err := a.store.Transactions().List(ctx, f)
 		if err != nil {
 			return err
@@ -274,7 +231,7 @@ func (a *app) getTransaction(w http.ResponseWriter, r *http.Request) error {
 
 	var t storage.Transaction
 
-	err = a.scoped(r, func(ctx context.Context) error {
+	err = a.tenantRun(r, func(ctx context.Context) error {
 		var err error
 
 		t, err = a.store.Transactions().Get(ctx, id)
@@ -299,18 +256,19 @@ func (a *app) createTransaction(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	if req.present(false) {
-		return errDeferred()
-	}
-
 	row, err := req.row()
 	if err != nil {
 		return err
 	}
 
-	var created storage.Transaction
+	// A bad classification answers 400 before any row is written.
+	if _, err := req.storagePatch(); err != nil {
+		return err
+	}
 
-	err = a.scoped(r, func(ctx context.Context) error {
+	var out classifiedTransaction
+
+	err = a.tenantRun(r, func(ctx context.Context) error {
 		acc, err := a.store.Accounts().Get(ctx, accountID)
 		if err != nil {
 			return err
@@ -330,7 +288,19 @@ func (a *app) createTransaction(w http.ResponseWriter, r *http.Request) error {
 			row.Currency = acc.Currency
 		}
 
-		created, err = a.store.Transactions().CreateManual(ctx, row)
+		created, err := a.store.Transactions().CreateManual(ctx, row)
+		if err != nil {
+			return err
+		}
+
+		// An error here rolls the scope back, so a bad reference leaves no row.
+		if req.empty() {
+			out = newTransactionView(created)
+
+			return nil
+		}
+
+		out, err = a.patchClassification(ctx, created.ID, req.classificationPatchBody)
 
 		return err
 	})
@@ -338,7 +308,7 @@ func (a *app) createTransaction(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return api.Write(w, http.StatusCreated, newTransactionView(created))
+	return api.Write(w, http.StatusCreated, out)
 }
 
 // row validates the request and builds the ledger row. An empty currency is
@@ -406,7 +376,7 @@ func (a *app) deleteTransaction(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	err = a.scoped(r, func(ctx context.Context) error {
+	err = a.tenantRun(r, func(ctx context.Context) error {
 		t, err := a.store.Transactions().Get(ctx, id)
 		if err != nil {
 			return err
@@ -427,10 +397,9 @@ func (a *app) deleteTransaction(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// patchManualTransaction changes the own fields of a manual transaction. The fields
-// category_id, project_id, tax_flag and tag_ids belong to issue #5 and answer
-// 501 until it replaces this check with its own handling.
-func (a *app) patchManualTransaction(w http.ResponseWriter, r *http.Request) error {
+// patchTransaction changes a transaction. The own fields apply to a manual
+// transaction only. The classification fields apply to every transaction.
+func (a *app) patchTransaction(w http.ResponseWriter, r *http.Request) error {
 	id, err := pathID(r)
 	if err != nil {
 		return err
@@ -441,28 +410,36 @@ func (a *app) patchManualTransaction(w http.ResponseWriter, r *http.Request) err
 		return err
 	}
 
-	if req.present(true) {
-		return errDeferred()
-	}
-
 	patch, err := req.patch()
 	if err != nil {
 		return err
 	}
 
-	var updated storage.Transaction
+	if _, err := req.storagePatch(); err != nil {
+		return err
+	}
 
-	err = a.scoped(r, func(ctx context.Context) error {
-		t, err := a.store.Transactions().Get(ctx, id)
-		if err != nil {
-			return err
+	var out classifiedTransaction
+
+	err = a.tenantRun(r, func(ctx context.Context) error {
+		if req.hasOwnFields() {
+			t, err := a.store.Transactions().Get(ctx, id)
+			if err != nil {
+				return err
+			}
+
+			if t.Source != storage.SourceManual {
+				return api.Conflict("the amount, the dates and the parties of a provider transaction are read only")
+			}
+
+			if _, err := a.store.Transactions().UpdateManual(ctx, id, patch); err != nil {
+				return err
+			}
 		}
 
-		if t.Source != storage.SourceManual {
-			return api.Conflict("the amount, the dates and the parties of a provider transaction are read only")
-		}
+		var err error
 
-		updated, err = a.store.Transactions().UpdateManual(ctx, id, patch)
+		out, err = a.patchClassification(ctx, id, req.classificationPatchBody)
 
 		return err
 	})
@@ -470,7 +447,7 @@ func (a *app) patchManualTransaction(w http.ResponseWriter, r *http.Request) err
 		return err
 	}
 
-	return api.Write(w, http.StatusOK, newTransactionView(updated))
+	return api.Write(w, http.StatusOK, out)
 }
 
 // patch validates the own fields. A date cannot be cleared.

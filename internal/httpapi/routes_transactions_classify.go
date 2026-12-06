@@ -5,7 +5,6 @@ package httpapi
 
 import (
 	"context"
-	"net/http"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,9 +15,8 @@ import (
 )
 
 // This file holds the part of PATCH /transactions/{id} that issue 5 owns:
-// category, project, tax flag and tags. Until issue 4 lands, patchTransaction
-// serves the route. Issue 4 embeds classificationPatchBody in its own patch
-// body, handles its own fields and calls patchClassification for these.
+// category, project, tax flag and tags. The transaction handlers embed
+// classificationPatchBody and call patchClassification for these.
 
 // classifiedTransaction is the transaction shape of docs/api.md as the
 // classification routes answer it.
@@ -135,33 +133,4 @@ func (a *app) patchClassification(ctx context.Context, id uuid.UUID, b classific
 	}
 
 	return classifiedTransactionOf(v), nil
-}
-
-// patchTransaction is the handler of PATCH /transactions/{id} for the
-// classification fields.
-func (a *app) patchTransaction(w http.ResponseWriter, r *http.Request) error {
-	id, err := pathID(r)
-	if err != nil {
-		return err
-	}
-
-	var body classificationPatchBody
-	if err := api.Decode(r, &body); err != nil {
-		return err
-	}
-
-	var out classifiedTransaction
-
-	err = a.tenantRun(r, func(ctx context.Context) error {
-		var err error
-
-		out, err = a.patchClassification(ctx, id, body)
-
-		return err
-	})
-	if err != nil {
-		return err
-	}
-
-	return api.Write(w, http.StatusOK, out)
 }

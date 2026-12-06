@@ -83,18 +83,3 @@ func (a *app) requireCaller(r *http.Request) (caller, error) {
 
 	return caller{Session: s, UserID: userID, TenantID: tenantID}, nil
 }
-
-// stub registers a route that answers 501 to a logged in caller and 401 to
-// anyone else. The issue that builds the route replaces the call to stub in
-// its own routes_<resource>.go file.
-func (a *app) stub(mux *http.ServeMux, route func(http.Handler) http.Handler, file, pattern, issue string) {
-	a.reserved[pattern] = file
-
-	mux.Handle(pattern, route(handle(func(_ http.ResponseWriter, r *http.Request) error {
-		if _, err := a.requireCaller(r); err != nil {
-			return err
-		}
-
-		return api.New(http.StatusNotImplemented, "not_implemented", "this endpoint is built by "+issue).Exposed()
-	})))
-}
