@@ -1,0 +1,20 @@
+# sqlc generates the typed query code under internal/storage/postgres/sqlcgen from the .sql files
+# in internal/storage/postgres/queries. The schema is db/migrations itself. sqlc parses the
+# migration statements statically, so generation needs no database connection and runs in CI
+# and in `task check` without a Postgres.
+version: "2"
+sql:
+  - engine: "postgresql"
+    queries: "internal/storage/postgres/queries"
+    schema: "db/migrations"
+    gen:
+      go:
+        package: "sqlcgen"
+        out: "internal/storage/postgres/sqlcgen"
+        sql_package: "pgx/v5"
+        emit_json_tags: false
+        emit_result_struct_pointers: false
+        overrides:
+          # The domain types use google/uuid, so a uuid column needs no conversion per field.
+          - db_type: "uuid"
+            go_type: "github.com/google/uuid.UUID"

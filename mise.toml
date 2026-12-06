@@ -1,7 +1,16 @@
 # Every tool this repository needs, pinned. CI installs from this same file through
 # mise-action, so local and CI run identical versions. Nothing is installed any other way.
 [tools]
+# Pinned to the patch, like solobill and the shared govue module line.
+go = "1.27.4"
 task = "3"
+# Pinned to the patch because a golangci-lint binary can only read export data of the go
+# toolchain it was built with or older. Move go and golangci-lint together, in one commit.
+golangci-lint = "2.15.0"
+# dbmate applies db/migrations and sqlc generates the query code. They coordinate only through
+# files on disk, so a minor pin is enough.
+dbmate = "2.38"
+sqlc = "1.31"
 actionlint = "1"
 markdownlint-cli2 = "0.24"
 yamllint = "1"
