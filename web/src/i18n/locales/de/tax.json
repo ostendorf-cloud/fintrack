@@ -1,5 +1,13 @@
 {
   "nav": "Steuer",
   "title": "Steuer",
-  "lead": "Als steuerrelevant markierte Umsätze pro Jahr."
+  "lead": "Als steuerrelevant markierte Umsätze pro Jahr.",
+  "year": "Steuerjahr",
+  "download": "CSV für {year} herunterladen",
+  "total": "Summe in {currency}",
+  "truncated": "Die Liste zeigt die ersten 500 Umsätze. Die CSV-Datei enthält alle.",
+  "empty": {
+    "title": "Für {year} ist nichts markiert",
+    "description": "Markiere einen Umsatz in der Umsatzliste als steuerrelevant."
+  }
 }

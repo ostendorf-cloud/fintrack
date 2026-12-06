@@ -1,5 +1,13 @@
 {
   "nav": "Tax",
   "title": "Tax",
-  "lead": "Transactions flagged as tax relevant, per year."
+  "lead": "Transactions flagged as tax relevant, per year.",
+  "year": "Tax year",
+  "download": "Download CSV for {year}",
+  "total": "Total in {currency}",
+  "truncated": "The list shows the first 500 transactions. The CSV holds all of them.",
+  "empty": {
+    "title": "Nothing flagged for {year}",
+    "description": "Flag a transaction as tax relevant in the transaction list."
+  }
 }
