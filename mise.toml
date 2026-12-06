@@ -6,3 +6,6 @@ actionlint = "1"
 markdownlint-cli2 = "0.24"
 yamllint = "1"
 gitleaks = "8"
+# The web/ package. pnpm is the package manager, so npm is never called directly.
+node = "26"
+pnpm = "12.26.0"
