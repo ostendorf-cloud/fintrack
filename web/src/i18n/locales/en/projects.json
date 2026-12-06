@@ -16,7 +16,9 @@
   "archived": "Archived",
   "meter": "Share of the budget used",
   "overBudget": "Over budget",
+  "credit": "Net credit",
   "detail": {
+    "truncated": "The list shows the first 500 transactions. The total cost above counts all of them.",
     "title": "Project",
     "lead": "Cost, budget and the transactions of this project.",
     "back": "Back to projects",

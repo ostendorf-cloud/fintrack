@@ -5,6 +5,7 @@ import type { Component } from 'vue'
 
 import { fixtureTrend } from '../api/fixtures'
 import { createAppI18n } from '../i18n'
+import dashboard from '../i18n/locales/en/dashboard.json'
 import projects from '../i18n/locales/en/projects.json'
 import BudgetMeter from './BudgetMeter.vue'
 import CategoryBars from './CategoryBars.vue'
@@ -23,11 +24,18 @@ describe('BudgetMeter', () => {
     expect(screen.queryByText(projects.overBudget)).toBeNull()
   })
 
-  it('compares the absolute cost, so an outgoing sum counts', () => {
-    mount(BudgetMeter, { cost: '-1000.01', budget: '1000.00' })
+  it('is over budget by one cent', () => {
+    mount(BudgetMeter, { cost: '1000.01', budget: '1000.00' })
 
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '100')
     expect(screen.getByText(projects.overBudget)).toBeInTheDocument()
+  })
+
+  it('keeps a net credit at zero and never over budget', () => {
+    mount(BudgetMeter, { cost: '-1500.00', budget: '1000.00' })
+
+    expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '0')
+    expect(screen.queryByText(projects.overBudget)).toBeNull()
   })
 
   it('is not over budget at exactly the budget', () => {
@@ -48,11 +56,27 @@ describe('CategoryBars', () => {
     mount(CategoryBars, { items, label: 'Spending' })
 
     const rows = within(screen.getByRole('list', { name: 'Spending' })).getAllByRole('listitem')
-    expect(rows.map((row) => row.textContent)).toEqual([
+    expect(rows.map((row) => row.textContent.trim())).toEqual([
       'Large-€40.00',
       'Small-€10.00',
       'Tiny-€0.01',
     ])
+  })
+
+  it('labels a positive net amount as a credit with an explicit plus', () => {
+    mount(CategoryBars, {
+      items: [
+        { key: 'a', label: 'Refunds', amount: '30.00', currency: 'EUR' },
+        { key: 'b', label: 'Food', amount: '-10.00', currency: 'EUR' },
+      ],
+      label: 'Spending',
+    })
+
+    const [refunds, food] = screen.getAllByRole('listitem')
+    expect(refunds).toHaveTextContent('+€30.00')
+    expect(refunds).toHaveTextContent(dashboard.categories.credit)
+    expect(food).toHaveTextContent('-€10.00')
+    expect(food).not.toHaveTextContent(dashboard.categories.credit)
   })
 
   it('scales to the largest amount and keeps a tiny one visible', () => {

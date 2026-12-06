@@ -7,6 +7,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useApi } from '../api/key'
 import BudgetMeter from '../components/BudgetMeter.vue'
 import LoadState from '../components/LoadState.vue'
+import ProjectCost from '../components/ProjectCost.vue'
 import { routeLocale } from '../router/locale'
 import { useFormat } from '../lib/useFormat'
 import { useLoad } from '../lib/useLoad'
@@ -69,7 +70,7 @@ const state = useLoad(async () => (await api.listProjects({ limit: 500 })).items
                 </GovueBadge>
               </th>
               <td class="py-3 pr-4 text-right tabular-nums">
-                {{ format.money(project.total_cost, project.currency) }}
+                <ProjectCost :cost="project.total_cost" :currency="project.currency" />
               </td>
               <td class="py-3 pr-4 text-right tabular-nums">
                 <template v-if="project.budget !== null">

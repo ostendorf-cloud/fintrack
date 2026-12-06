@@ -79,7 +79,7 @@ const exportUrl = computed(() => api.taxExportUrl(Number(year.value)))
           :description="t('tax.empty.description')"
         />
         <template v-else>
-          <dl class="mb-4 flex flex-wrap gap-x-8 gap-y-2">
+          <dl v-if="!state.data.value.truncated" class="mb-4 flex flex-wrap gap-x-8 gap-y-2">
             <div v-for="total in totals" :key="total.currency">
               <dt class="text-sm text-text-muted">
                 {{ t('tax.total', { currency: total.currency }) }}
@@ -89,13 +89,13 @@ const exportUrl = computed(() => api.taxExportUrl(Number(year.value)))
               </dd>
             </div>
           </dl>
+          <p v-if="state.data.value.truncated" class="mb-4 text-sm text-text-muted">
+            {{ t('tax.truncated') }}
+          </p>
           <TransactionTable
             :items="state.data.value.items"
             :names="state.data.value.lookups.names"
           />
-          <p v-if="state.data.value.truncated" class="mt-4 text-sm text-text-muted">
-            {{ t('tax.truncated') }}
-          </p>
         </template>
       </template>
     </LoadState>

@@ -8,6 +8,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useApi } from '../api/key'
 import BudgetMeter from '../components/BudgetMeter.vue'
 import LoadState from '../components/LoadState.vue'
+import ProjectCost from '../components/ProjectCost.vue'
 import TransactionTable from '../components/TransactionTable.vue'
 import { loadLookups } from '../lib/lookups'
 import { absDecimal, isNegative, subDecimal } from '../lib/money'
@@ -27,17 +28,23 @@ const state = useLoad(async () => {
     api.listTransactions({ project_id: id, limit: 500 }),
     loadLookups(api),
   ])
-  return { project, transactions: transactions.items, lookups }
+  return {
+    project,
+    transactions: transactions.items,
+    truncated: transactions.next_cursor !== undefined,
+    lookups,
+  }
 })
 
 /** Budget minus cost, both as decimal strings. A negative result means over budget, and
- *  the view then shows the excess without the sign next to a label that says so. */
+ *  the view then shows the excess without the sign next to a label that says so. A net
+ *  credit, a negative cost, spends nothing of the budget. */
 const remaining = computed(() => {
   const project = state.data.value?.project
   if (!project || project.budget === null) {
     return null
   }
-  const left = subDecimal(project.budget, absDecimal(project.total_cost))
+  const left = subDecimal(project.budget, isNegative(project.total_cost) ? '0' : project.total_cost)
   return { over: isNegative(left), amount: absDecimal(left) }
 })
 </script>
@@ -68,12 +75,10 @@ const remaining = computed(() => {
             <div>
               <dt class="text-sm text-text-muted">{{ t('projects.columns.cost') }}</dt>
               <dd class="text-2xl font-semibold tabular-nums text-text">
-                {{
-                  format.money(
-                    state.data.value.project.total_cost,
-                    state.data.value.project.currency,
-                  )
-                }}
+                <ProjectCost
+                  :cost="state.data.value.project.total_cost"
+                  :currency="state.data.value.project.currency"
+                />
               </dd>
             </div>
             <div>
@@ -116,6 +121,9 @@ const remaining = computed(() => {
             :items="state.data.value.transactions"
             :names="state.data.value.lookups.names"
           />
+          <p v-if="state.data.value.truncated" class="mt-4 text-sm text-text-muted">
+            {{ t('projects.detail.truncated') }}
+          </p>
         </GovueCard>
       </div>
     </LoadState>

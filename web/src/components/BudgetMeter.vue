@@ -1,20 +1,20 @@
 <script setup lang="ts">
 // A project's cost against its budget. The fill is a fraction made by ratio() from two
-// decimal strings. Over budget shows as a word and a badge, not as colour alone.
+// decimal strings. Over budget shows as a word and a badge, not as colour alone. A cost
+// counts positive, so a negative one is a net credit: the meter stays at zero and the
+// project is never over budget.
 import { GovueBadge } from '@ostendorf-cloud/govue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { absDecimal, compareDecimal, ratio } from '../lib/money'
+import { compareDecimal, isNegative, ratio } from '../lib/money'
 
 const props = defineProps<{ cost: string; budget: string }>()
 const { t } = useI18n()
 
-// A cost is stored positive or negative depending on the booking direction, so the
-// comparison runs on the absolute value.
-const spent = computed(() => absDecimal(props.cost))
-const over = computed(() => compareDecimal(spent.value, props.budget) > 0)
-const percent = computed(() => ratio(spent.value, props.budget) * 100)
+const credit = computed(() => isNegative(props.cost))
+const over = computed(() => !credit.value && compareDecimal(props.cost, props.budget) > 0)
+const percent = computed(() => (credit.value ? 0 : ratio(props.cost, props.budget) * 100))
 </script>
 
 <template>

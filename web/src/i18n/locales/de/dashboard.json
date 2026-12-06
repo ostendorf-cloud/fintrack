@@ -20,7 +20,8 @@
   },
   "categories": {
     "title": "Ausgaben nach Kategorie",
-    "empty": "Keine Ausgaben in diesem Monat"
+    "empty": "Keine Ausgaben in diesem Monat",
+    "credit": "Netto-Gutschrift"
   },
   "emptyHint": "Zahlen erscheinen, sobald Umsätze gebucht sind.",
   "uncategorized": "Ohne Kategorie",

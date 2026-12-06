@@ -66,6 +66,8 @@ describe('TaxView', () => {
     await renderView(TaxView, api)
 
     expect(await screen.findByText(tax.truncated)).toBeInTheDocument()
+    // A partial sum would mislead, so no total is shown.
+    expect(screen.queryByText('Total in EUR')).toBeNull()
   })
 
   it('keeps the download link usable when the list fails to load', async () => {
