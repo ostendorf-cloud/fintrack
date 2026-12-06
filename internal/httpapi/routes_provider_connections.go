@@ -44,19 +44,24 @@ type connectionView struct {
 }
 
 // readStatus is the status the API reports. A stored active status turns into
-// expiring once the consent end is less than ledgersync.ExpiringWithin away.
-// The stored row keeps what the last sync wrote.
+// expired once the consent end is not after now, and into expiring once it is
+// at most ledgersync.ExpiringWithin away. This matches the sync rule. The
+// stored row keeps what the last sync wrote.
 func readStatus(c storage.Connection, now time.Time) string {
 	if c.Status != storage.StatusActive || c.ConsentExpiresAt.IsZero() {
 		return c.Status
 	}
 
 	left := c.ConsentExpiresAt.Sub(now)
-	if left > 0 && left <= ledgersync.ExpiringWithin {
-		return storage.StatusExpiring
-	}
 
-	return c.Status
+	switch {
+	case left <= 0:
+		return storage.StatusExpired
+	case left <= ledgersync.ExpiringWithin:
+		return storage.StatusExpiring
+	default:
+		return c.Status
+	}
 }
 
 func newConnectionView(c storage.Connection, now time.Time) connectionView {
