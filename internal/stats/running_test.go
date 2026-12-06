@@ -121,6 +121,60 @@ func TestService_Leftover_bookedChargeCountsOnce(t *testing.T) {
 	}
 }
 
+func TestService_Leftover_otherBookingsOfTheCreditor(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		build     func(b *builder)
+		wantFixed string
+		wantSpent string
+	}{
+		{
+			name: "purchase before the charge is due",
+			build: func(b *builder) {
+				b.add(day(2026, time.June, 4), "-500.00", "Fixture Stream", "EUR", "100", nil)
+			},
+			wantFixed: "8.99", wantSpent: "500.00",
+		},
+		{
+			name: "purchase after the charge booked",
+			build: func(b *builder) {
+				b.add(day(2026, time.June, 3), "-8.99", "Fixture Stream", "EUR", "100", nil)
+				b.add(day(2026, time.June, 8), "-500.00", "Fixture Stream", "EUR", "100", nil)
+			},
+			wantFixed: "8.99", wantSpent: "500.00",
+		},
+		{
+			name: "two bookings in the band, the closest wins",
+			build: func(b *builder) {
+				b.add(day(2026, time.June, 3), "-12.00", "Fixture Stream", "EUR", "100", nil)
+				b.add(day(2026, time.June, 5), "-9.49", "Fixture Stream", "EUR", "100", nil)
+			},
+			wantFixed: "9.49", wantSpent: "12.00",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			b := &builder{t: t}
+			b.monthly(2026, time.March, 3, 3, "-8.99", "Fixture Stream")
+			tc.build(b)
+
+			got, err := stats.New(fixture{b.entries}, june(10)).Leftover(context.Background(), stats.Month{Year: 2026, Month: time.June})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got.FixedCosts.String() != tc.wantFixed || got.Spent.String() != tc.wantSpent {
+				t.Errorf("fixed %s spent %s, want fixed %s spent %s", got.FixedCosts, got.Spent, tc.wantFixed, tc.wantSpent)
+			}
+		})
+	}
+}
+
 func TestService_Leftover_dueDayOfMonthEnd(t *testing.T) {
 	t.Parallel()
 

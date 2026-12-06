@@ -236,12 +236,28 @@ func activeSubscriptions(entries []entry, currency string, asOf time.Time) []Sub
 	return out
 }
 
+// matchBandPercent is how far a booking may differ from the expected amount
+// of a recurring charge, in percent of it, and still be that charge. It is
+// wide enough for a price rise of about 29 percent.
+const matchBandPercent = "50"
+
+// bandOf is the largest difference to amount that still matches.
+func bandOf(amount money.Decimal) money.Decimal {
+	pct, err := money.Parse(matchBandPercent)
+	if err != nil {
+		return money.Decimal{}
+	}
+
+	return amount.Percent(pct)
+}
+
 // settleRunningMonth handles the running recurring charges of the month of
 // asOf whose next due date falls in that month while their last charge of
-// the run lies in an earlier month. A creditor with a booking in the month
-// has that booking counted once as a fixed cost with its booked amount,
-// whatever the amount or the day gap, and is never also expected. Without a
-// booking the charge is expected, and the sum of those is returned.
+// the run lies in an earlier month. The one booking of the creditor in the
+// month closest to the expected amount counts as the fixed cost with its
+// booked amount, whatever the day gap, if it lies within the match band.
+// Every other booking stays spent. Without such a booking the charge is
+// expected, and the sum of those is returned.
 func settleRunningMonth(entries []entry, fixed map[int]bool, currency string, asOf time.Time) money.Decimal {
 	month := MonthOf(asOf)
 
@@ -254,16 +270,26 @@ func settleRunningMonth(entries []entry, fixed map[int]bool, currency string, as
 		}
 
 		key := strings.ToLower(strings.TrimSpace(s.Creditor))
-		booked := false
+		best, found := 0, false
+
+		var bestDiff money.Decimal
 
 		for i, e := range entries {
-			if e.amount.Sign() < 0 && MonthOf(e.date) == month && strings.ToLower(strings.TrimSpace(e.creditor)) == key {
-				fixed[i] = true
-				booked = true
+			if e.amount.Sign() >= 0 || MonthOf(e.date) != month || strings.ToLower(strings.TrimSpace(e.creditor)) != key {
+				continue
 			}
+
+			diff := e.amount.Neg().Sub(s.Amount).Abs()
+			if diff.Cmp(bandOf(s.Amount)) > 0 || (found && diff.Cmp(bestDiff) >= 0) {
+				continue
+			}
+
+			best, bestDiff, found = i, diff, true
 		}
 
-		if !booked {
+		if found {
+			fixed[best] = true
+		} else {
 			expected = expected.Add(s.Amount)
 		}
 	}
