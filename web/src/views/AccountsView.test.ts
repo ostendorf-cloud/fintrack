@@ -106,6 +106,7 @@ describe('AccountsView', () => {
     ['above 100', '100.5'],
     ['zero', '0'],
     ['negative', '-5'],
+    ['signed with a plus', '+5'],
     ['not a number', 'abc'],
     ['empty', ''],
   ])('refuses a share that is %s without calling the api', async (_name, value) => {

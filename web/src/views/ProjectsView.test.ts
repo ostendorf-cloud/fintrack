@@ -3,11 +3,34 @@ import { describe, expect, it } from 'vitest'
 
 import { createFixtureApi, fixtureIds } from '../api/fixtures'
 import projects from '../i18n/locales/en/projects.json'
+import shared from '../i18n/locales/en/shared.json'
 import { renderView } from '../testing/render'
 import ProjectDetailView from './ProjectDetailView.vue'
 import ProjectsView from './ProjectsView.vue'
 
 describe('ProjectsView', () => {
+  it('warns when the project list is cut', async () => {
+    const api = createFixtureApi({
+      listProjects: () =>
+        Promise.resolve({
+          items: [
+            {
+              id: 'p1',
+              name: 'Only',
+              budget: null,
+              currency: 'EUR',
+              total_cost: '1.00',
+              archived: false,
+            },
+          ],
+          next_cursor: 'more',
+        }),
+    })
+    await renderView(ProjectsView, api)
+
+    expect(await screen.findByText(projects.truncated)).toBeInTheDocument()
+  })
+
   it('lists projects with total cost and budget', async () => {
     await renderView(ProjectsView, createFixtureApi())
 
@@ -65,8 +88,8 @@ describe('ProjectsView', () => {
     await renderView(ProjectsView, api)
 
     const row = await screen.findByRole('row', { name: /Return/ })
-    expect(row).toHaveTextContent('+€1,500.00')
-    expect(row).toHaveTextContent(projects.credit)
+    expect(row).toHaveTextContent('-€1,500.00')
+    expect(row).toHaveTextContent(shared.netCredit)
     expect(within(row).getByRole('meter')).toHaveAttribute('aria-valuenow', '0')
     expect(within(row).queryByText(projects.overBudget)).toBeNull()
   })
@@ -126,8 +149,8 @@ describe('ProjectDetailView', () => {
     })
     await renderView(ProjectDetailView, api, { path: '/en/projects/p1' })
 
-    expect(await screen.findByText(projects.credit)).toBeInTheDocument()
-    expect(screen.getByText('+€1,500.00')).toBeInTheDocument()
+    expect(await screen.findByText(shared.netCredit)).toBeInTheDocument()
+    expect(screen.getByText('-€1,500.00')).toBeInTheDocument()
     expect(screen.queryByText(projects.detail.overBy)).toBeNull()
     expect(screen.getByText(projects.detail.remaining)).toBeInTheDocument()
     expect(screen.getByRole('meter')).toHaveAttribute('aria-valuenow', '0')

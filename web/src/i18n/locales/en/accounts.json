@@ -25,6 +25,7 @@
   "archived": "Archived",
   "asOf": "as of {date}",
   "noBalance": "No balance in the last {days} days",
+  "listCut": "The list shows the first 500 accounts. More exist.",
   "windowMore": "The last {days} days hold more balances than one page shows. The balance shown may not be the newest.",
   "share": {
     "label": "Share of {name} in percent",

@@ -20,8 +20,7 @@
   },
   "categories": {
     "title": "Spending by category",
-    "empty": "No spending in this month",
-    "credit": "Net credit"
+    "empty": "No spending in this month"
   },
   "emptyHint": "Figures appear once transactions are booked.",
   "uncategorized": "Uncategorized",

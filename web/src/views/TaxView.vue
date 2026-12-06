@@ -92,6 +92,9 @@ const exportUrl = computed(() => api.taxExportUrl(Number(year.value)))
           <p v-if="state.data.value.truncated" class="mb-4 text-sm text-text-muted">
             {{ t('tax.truncated') }}
           </p>
+          <p v-if="state.data.value.lookups.cut" class="mb-4 text-sm text-text-muted">
+            {{ t('shared.lookupsCut') }}
+          </p>
           <TransactionTable
             :items="state.data.value.items"
             :names="state.data.value.lookups.names"

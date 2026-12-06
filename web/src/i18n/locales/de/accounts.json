@@ -25,6 +25,7 @@
   "archived": "Archiviert",
   "asOf": "Stand {date}",
   "noBalance": "Kein Kontostand in den letzten {days} Tagen",
+  "listCut": "Die Liste zeigt die ersten 500 Konten. Es gibt weitere.",
   "windowMore": "In den letzten {days} Tagen gibt es mehr Kontostände, als eine Seite zeigt. Der gezeigte ist womöglich nicht der neueste.",
   "share": {
     "label": "Anteil von {name} in Prozent",

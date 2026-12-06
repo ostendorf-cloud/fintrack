@@ -7,6 +7,8 @@ export interface Lookups {
   categories: Category[]
   projects: Project[]
   tags: Tag[]
+  /** A list was longer than the 500 rows read, so a name may be missing. */
+  cut: boolean
   names: {
     accounts: Map<string, string>
     categories: Map<string, string>
@@ -30,6 +32,7 @@ export async function loadLookups(api: FintrackApi): Promise<Lookups> {
     categories: categories.items,
     projects: projects.items,
     tags: tags.items,
+    cut: [accounts, categories, projects, tags].some((page) => page.next_cursor !== undefined),
     names: {
       accounts: byName(accounts.items),
       categories: byName(categories.items),

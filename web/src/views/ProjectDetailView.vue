@@ -8,7 +8,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useApi } from '../api/key'
 import BudgetMeter from '../components/BudgetMeter.vue'
 import LoadState from '../components/LoadState.vue'
-import ProjectCost from '../components/ProjectCost.vue'
+import NetCost from '../components/NetCost.vue'
 import TransactionTable from '../components/TransactionTable.vue'
 import { loadLookups } from '../lib/lookups'
 import { absDecimal, isNegative, subDecimal } from '../lib/money'
@@ -75,8 +75,8 @@ const remaining = computed(() => {
             <div>
               <dt class="text-sm text-text-muted">{{ t('projects.columns.cost') }}</dt>
               <dd class="text-2xl font-semibold tabular-nums text-text">
-                <ProjectCost
-                  :cost="state.data.value.project.total_cost"
+                <NetCost
+                  :amount="state.data.value.project.total_cost"
                   :currency="state.data.value.project.currency"
                 />
               </dd>
@@ -123,6 +123,9 @@ const remaining = computed(() => {
           />
           <p v-if="state.data.value.truncated" class="mt-4 text-sm text-text-muted">
             {{ t('projects.detail.truncated') }}
+          </p>
+          <p v-if="state.data.value.lookups.cut" class="mt-4 text-sm text-text-muted">
+            {{ t('shared.lookupsCut') }}
           </p>
         </GovueCard>
       </div>

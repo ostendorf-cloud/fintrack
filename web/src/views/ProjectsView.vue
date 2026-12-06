@@ -7,7 +7,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useApi } from '../api/key'
 import BudgetMeter from '../components/BudgetMeter.vue'
 import LoadState from '../components/LoadState.vue'
-import ProjectCost from '../components/ProjectCost.vue'
+import NetCost from '../components/NetCost.vue'
 import { routeLocale } from '../router/locale'
 import { useFormat } from '../lib/useFormat'
 import { useLoad } from '../lib/useLoad'
@@ -17,7 +17,10 @@ const api = useApi()
 const format = useFormat()
 const route = useRoute()
 
-const state = useLoad(async () => (await api.listProjects({ limit: 500 })).items)
+const state = useLoad(async () => {
+  const page = await api.listProjects({ limit: 500 })
+  return { items: page.items, truncated: page.next_cursor !== undefined }
+})
 </script>
 
 <template>
@@ -29,7 +32,7 @@ const state = useLoad(async () => (await api.listProjects({ limit: 500 })).items
       @retry="state.reload"
     >
       <GovueEmptyState
-        v-if="(state.data.value ?? []).length === 0"
+        v-if="(state.data.value?.items ?? []).length === 0"
         :title="t('projects.empty.title')"
         :description="t('projects.empty.description')"
       />
@@ -54,7 +57,7 @@ const state = useLoad(async () => (await api.listProjects({ limit: 500 })).items
           </thead>
           <tbody>
             <tr
-              v-for="project in state.data.value"
+              v-for="project in state.data.value?.items"
               :key="project.id"
               class="border-b border-border"
             >
@@ -70,7 +73,7 @@ const state = useLoad(async () => (await api.listProjects({ limit: 500 })).items
                 </GovueBadge>
               </th>
               <td class="py-3 pr-4 text-right tabular-nums">
-                <ProjectCost :cost="project.total_cost" :currency="project.currency" />
+                <NetCost :amount="project.total_cost" :currency="project.currency" />
               </td>
               <td class="py-3 pr-4 text-right tabular-nums">
                 <template v-if="project.budget !== null">
@@ -88,6 +91,9 @@ const state = useLoad(async () => (await api.listProjects({ limit: 500 })).items
             </tr>
           </tbody>
         </table>
+        <p v-if="state.data.value?.truncated" class="mt-4 text-sm text-text-muted">
+          {{ t('projects.truncated') }}
+        </p>
       </div>
     </LoadState>
   </GovuePage>

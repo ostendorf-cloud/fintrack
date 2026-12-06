@@ -16,7 +16,7 @@ describe('DashboardView', () => {
 
     expect(await screen.findAllByText('€1,137.70')).not.toHaveLength(0)
     expect(screen.getByText('€2,500.00')).toBeInTheDocument()
-    expect(screen.getByText('€950.00', { selector: 'dd' })).toBeInTheDocument()
+    expect(screen.getByText(dashboard.fixedCosts).closest('div')).toHaveTextContent('€950.00')
     expect(screen.getByText('€412.30')).toBeInTheDocument()
   })
 
@@ -95,6 +95,37 @@ describe('DashboardView', () => {
     await user.click(await screen.findByRole('button', { name: shared.loadError.retry }))
 
     expect(await screen.findAllByText('€1.00')).not.toHaveLength(0)
+  })
+
+  it('shows a negative spent and fixed costs as a net credit', async () => {
+    const api = createFixtureApi({
+      leftover: (month) =>
+        Promise.resolve({
+          month,
+          currency: 'EUR',
+          income: '100.00',
+          fixed_costs: '-20.00',
+          spent: '-35.00',
+          leftover: '155.00',
+        }),
+    })
+    await renderView(DashboardView, api)
+
+    const spent = (await screen.findByText(dashboard.spent)).closest('div')
+    const fixed = screen.getByText(dashboard.fixedCosts).closest('div')
+    expect(spent).toHaveTextContent('-€35.00')
+    expect(spent).toHaveTextContent(shared.netCredit)
+    expect(fixed).toHaveTextContent('-€20.00')
+    expect(fixed).toHaveTextContent(shared.netCredit)
+  })
+
+  it('warns when the category list is cut', async () => {
+    const api = createFixtureApi({
+      listCategories: () => Promise.resolve({ items: [], next_cursor: 'more' }),
+    })
+    await renderView(DashboardView, api)
+
+    expect(await screen.findByText(shared.lookupsCut)).toBeInTheDocument()
   })
 
   it('renders the German strings and amounts', async () => {

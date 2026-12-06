@@ -5,5 +5,7 @@
     "message": "Die Daten konnten nicht geladen werden. Versuche es gleich noch einmal.",
     "retry": "Erneut versuchen"
   },
-  "showTable": "Als Tabelle anzeigen"
+  "showTable": "Als Tabelle anzeigen",
+  "netCredit": "Netto-Gutschrift",
+  "lookupsCut": "Eine Namensliste endet bei 500 Einträgen, darum können Namen als unbekannt erscheinen."
 }

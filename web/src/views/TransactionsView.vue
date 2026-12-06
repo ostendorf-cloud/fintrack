@@ -225,6 +225,9 @@ function saved(transaction: Transaction): void {
         @retry="list.reload"
       >
         <template v-if="list.data.value && lookups.data.value">
+          <p v-if="lookups.data.value.cut" class="mb-4 text-sm text-text-muted">
+            {{ t('shared.lookupsCut') }}
+          </p>
           <GovueEmptyState
             v-if="list.data.value.items.length === 0"
             :title="t('transactions.empty.title')"

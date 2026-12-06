@@ -51,9 +51,14 @@ async function latestBalance(id: string, from: string): Promise<Omit<Row, 'accou
   return { balance: latest, more: answer.next_cursor !== undefined }
 }
 
+/** The account list was longer than the 500 rows read. */
+const listCut = ref(false)
+
 const state = useLoad(async (): Promise<Row[]> => {
   const from = new Date(Date.now() - WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10)
-  const accounts = (await api.listAccounts({ limit: 500 })).items
+  const page = await api.listAccounts({ limit: 500 })
+  listCut.value = page.next_cursor !== undefined
+  const accounts = page.items
   const latest = await Promise.all(accounts.map((account) => latestBalance(account.id, from)))
   return accounts.map((account, index) => ({ account, ...latest[index] }))
 })
@@ -73,6 +78,7 @@ const draftError = computed(() => {
   const valid =
     isDecimal(text) &&
     !text.startsWith('-') &&
+    !text.startsWith('+') &&
     compareDecimal(text, '0.01') >= 0 &&
     compareDecimal(text, '100') <= 0
   return valid ? undefined : t('accounts.share.invalid')
@@ -209,6 +215,9 @@ async function saveShare(account: Account): Promise<void> {
             </tbody>
           </table>
         </div>
+        <p v-if="listCut" class="mt-4 text-sm text-text-muted">
+          {{ t('accounts.listCut') }}
+        </p>
         <p v-if="anyMore" class="mt-4 text-sm text-text-muted">
           {{ t('accounts.windowMore', { days: WINDOW_DAYS }) }}
         </p>

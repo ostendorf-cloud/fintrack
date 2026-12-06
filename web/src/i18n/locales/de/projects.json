@@ -16,7 +16,7 @@
   "archived": "Archiviert",
   "meter": "Anteil des verbrauchten Budgets",
   "overBudget": "Über Budget",
-  "credit": "Netto-Gutschrift",
+  "truncated": "Die Liste zeigt die ersten 500 Projekte. Es gibt weitere.",
   "detail": {
     "truncated": "Die Liste zeigt die ersten 500 Umsätze. Die Gesamtkosten oben zählen alle.",
     "title": "Projekt",

@@ -5,8 +5,8 @@ import type { Component } from 'vue'
 
 import { fixtureTrend } from '../api/fixtures'
 import { createAppI18n } from '../i18n'
-import dashboard from '../i18n/locales/en/dashboard.json'
 import projects from '../i18n/locales/en/projects.json'
+import shared from '../i18n/locales/en/shared.json'
 import BudgetMeter from './BudgetMeter.vue'
 import CategoryBars from './CategoryBars.vue'
 import TrendChart from './TrendChart.vue'
@@ -74,9 +74,9 @@ describe('CategoryBars', () => {
 
     const [refunds, food] = screen.getAllByRole('listitem')
     expect(refunds).toHaveTextContent('-€30.00')
-    expect(refunds).toHaveTextContent(dashboard.categories.credit)
+    expect(refunds).toHaveTextContent(shared.netCredit)
     expect(food).toHaveTextContent('€10.00')
-    expect(food).not.toHaveTextContent(dashboard.categories.credit)
+    expect(food).not.toHaveTextContent(shared.netCredit)
   })
 
   it('scales to the largest amount and keeps a tiny one visible', () => {

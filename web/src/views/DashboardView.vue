@@ -9,6 +9,7 @@ import { useI18n } from 'vue-i18n'
 import { useApi } from '../api/key'
 import CategoryBars from '../components/CategoryBars.vue'
 import LoadState from '../components/LoadState.vue'
+import NetCost from '../components/NetCost.vue'
 import TrendChart from '../components/TrendChart.vue'
 import { currentMonth, monthRange, shiftMonth } from '../lib/dates'
 import { isNegative } from '../lib/money'
@@ -33,7 +34,13 @@ const state = useLoad(async () => {
     api.categorySpending(range.from, range.to),
     api.listCategories({ limit: 500 }),
   ])
-  return { leftover, trend: trend.items, spending: spending.items, categories: categories.items }
+  return {
+    leftover,
+    trend: trend.items,
+    spending: spending.items,
+    categories: categories.items,
+    categoriesCut: categories.next_cursor !== undefined,
+  }
 })
 
 watch(month, () => void state.reload())
@@ -92,20 +99,19 @@ const bars = computed(() => {
             <div>
               <dt class="text-sm text-text-muted">{{ t('dashboard.fixedCosts') }}</dt>
               <dd class="tabular-nums text-text">
-                {{
-                  format.money(
-                    state.data.value.leftover.fixed_costs,
-                    state.data.value.leftover.currency,
-                  )
-                }}
+                <NetCost
+                  :amount="state.data.value.leftover.fixed_costs"
+                  :currency="state.data.value.leftover.currency"
+                />
               </dd>
             </div>
             <div>
               <dt class="text-sm text-text-muted">{{ t('dashboard.spent') }}</dt>
               <dd class="tabular-nums text-text">
-                {{
-                  format.money(state.data.value.leftover.spent, state.data.value.leftover.currency)
-                }}
+                <NetCost
+                  :amount="state.data.value.leftover.spent"
+                  :currency="state.data.value.leftover.currency"
+                />
               </dd>
             </div>
           </dl>
@@ -138,6 +144,9 @@ const bars = computed(() => {
               :description="t('dashboard.emptyHint')"
               :heading-level="3"
             />
+            <p v-if="state.data.value.categoriesCut" class="mt-4 text-sm text-text-muted">
+              {{ t('shared.lookupsCut') }}
+            </p>
           </GovueCard>
         </div>
       </div>

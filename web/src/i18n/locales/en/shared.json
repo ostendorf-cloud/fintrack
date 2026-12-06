@@ -5,5 +5,7 @@
     "message": "The data could not be loaded. Try again in a moment.",
     "retry": "Try again"
   },
-  "showTable": "Show as table"
+  "showTable": "Show as table",
+  "netCredit": "Net credit",
+  "lookupsCut": "A list of names is cut at 500 entries, so some names may show as unknown."
 }
