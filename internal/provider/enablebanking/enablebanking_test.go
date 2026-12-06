@@ -671,9 +671,14 @@ func TestProvider_sessionStatus(t *testing.T) {
 					t.Errorf("%s err = %v, want %v", name, err, tt.want)
 				}
 
-				// A session that ended is not one to authorise, and the reverse.
-				if errors.Is(err, provider.ErrConsentExpired) == errors.Is(err, enablebanking.ErrSessionNotAuthorised) {
-					t.Errorf("%s err = %v matches the other sentinel", name, err)
+				// Both cases match the neutral sentinel. Only a session that
+				// is not authorised also matches the provider one.
+				if !errors.Is(err, provider.ErrConsentExpired) {
+					t.Errorf("%s err = %v, want provider.ErrConsentExpired too", name, err)
+				}
+
+				if got, want := errors.Is(err, enablebanking.ErrSessionNotAuthorised), errors.Is(tt.want, enablebanking.ErrSessionNotAuthorised); got != want {
+					t.Errorf("%s matches ErrSessionNotAuthorised = %v, want %v", name, got, want)
 				}
 
 				if err != nil && strings.Contains(err.Error(), "fake-session-id") {

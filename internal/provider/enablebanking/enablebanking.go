@@ -54,8 +54,9 @@ var ErrNoTransactionID = errors.New("transaction has no entry reference and no t
 var ErrInvalidResponse = errors.New("invalid response")
 
 // ErrSessionNotAuthorised means the session is not authorised yet, or its
-// status is unknown. The user has nothing to renew, so it is not
-// provider.ErrConsentExpired.
+// status is unknown. The error also matches provider.ErrConsentExpired, so a
+// caller that knows only the neutral sentinel sees a consent the user must
+// grant again. A caller that must tell the two apart checks this one.
 var ErrSessionNotAuthorised = errors.New("session not authorised")
 
 // ErrUnknownAccount means the account id is not one of the session's accounts.
@@ -139,7 +140,7 @@ func (p *Provider) load(ctx context.Context) (*sessionInfo, error) {
 			name = "empty"
 		}
 
-		return nil, fmt.Errorf("enablebanking: get session: status %s: %w", name, ErrSessionNotAuthorised)
+		return nil, fmt.Errorf("enablebanking: get session: status %s: %w: %w", name, ErrSessionNotAuthorised, provider.ErrConsentExpired)
 	}
 
 	info := &sessionInfo{uids: map[string]string{}, validUntil: s.ValidUntil}
