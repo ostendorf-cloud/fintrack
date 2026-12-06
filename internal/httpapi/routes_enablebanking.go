@@ -159,7 +159,9 @@ func (a *app) startAuthorisation(w http.ResponseWriter, r *http.Request) error {
 			return api.Conflict("only a connection of kind enablebanking has an authorisation")
 		}
 
-		if conn.Status != storage.StatusPending && conn.Status != storage.StatusExpired {
+		// The read status counts a lapsed consent as expired, so the
+		// operator can renew what the API reports as expired.
+		if status := readStatus(conn, a.now()); status != storage.StatusPending && status != storage.StatusExpired {
 			return api.Conflict("only a pending or expired connection can start an authorisation")
 		}
 

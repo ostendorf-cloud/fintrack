@@ -31,6 +31,8 @@ func TestReadStatus(t *testing.T) {
 		{"ends now", storage.StatusActive, now, storage.StatusExpired},
 		{"ended in the past", storage.StatusActive, now.Add(-time.Hour), storage.StatusExpired},
 		{"stored expiring stays", storage.StatusExpiring, now.Add(time.Hour), storage.StatusExpiring},
+		{"stored expiring ended now", storage.StatusExpiring, now, storage.StatusExpired},
+		{"stored expiring ended in the past", storage.StatusExpiring, now.Add(-time.Hour), storage.StatusExpired},
 		{"stored expired stays", storage.StatusExpired, now.Add(time.Hour), storage.StatusExpired},
 		{"stored error stays", storage.StatusError, now.Add(time.Hour), storage.StatusError},
 		{"stored pending stays", storage.StatusPending, now.Add(time.Hour), storage.StatusPending},
