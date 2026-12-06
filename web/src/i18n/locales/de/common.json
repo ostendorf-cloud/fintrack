@@ -1,0 +1,14 @@
+{
+  "appName": "fintrack",
+  "skipToContent": "Zum Inhalt springen",
+  "mainNavigation": "Hauptnavigation",
+  "menu": "Menü",
+  "signedInAs": "Angemeldet als {email}",
+  "logout": "Abmelden",
+  "loggingOut": "Wird abgemeldet",
+  "logoutError": "Abmelden ist fehlgeschlagen.",
+  "placeholder": {
+    "title": "Noch nicht gebaut",
+    "description": "Diese Ansicht folgt in einem späteren Schritt."
+  }
+}

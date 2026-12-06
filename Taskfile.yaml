@@ -1,5 +1,10 @@
 version: "3"
 
+includes:
+  web:
+    taskfile: Taskfile.web.yaml
+    flatten: true
+
 tasks:
   setup:
     desc: Install the pinned toolchain
@@ -34,3 +39,5 @@ tasks:
       - task: lint:yaml
       - task: lint:actions
       - task: lint:secrets
+      - task: web:lint
+      - task: web:test
