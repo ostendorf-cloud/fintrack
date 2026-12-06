@@ -10,8 +10,11 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"net/url"
 	"os"
+	"sort"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -26,6 +29,7 @@ import (
 // level security even when it is forced, so the assertions below prove
 // nothing through the admin connection. The password is a fixture for a
 // disposable test database.
+//
 // fixtureDigest stands in for a stored password digest. Nothing verifies it.
 const fixtureDigest = "$argon2id$fixture"
 
@@ -39,10 +43,44 @@ const (
   END IF;
 END $$`
 
-	grantAll = `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ` + testRole
+	grantSchema = `GRANT USAGE ON SCHEMA public TO ` + testRole
+
+	// grantsDir holds the files the compose stack applies to the real role.
+	grantsDir = "../../../docker/postgres/grants"
+
+	// shippedRole is the role name those files grant to.
+	shippedRole = "fintrack_app"
 )
 
-var ledgerTables = []string{"tenants", "users", "accounts", "categories", "projects", "rules", "transactions"}
+var ledgerTables = []string{"tenants", "users", "provider_connections", "accounts", "categories", "projects", "rules", "transactions"}
+
+// grantStatements reads the shipped grants files, so the test role holds
+// exactly what the real role holds and nothing more.
+func grantStatements(t *testing.T) []string {
+	t.Helper()
+
+	dir := os.DirFS(grantsDir)
+
+	files, err := fs.Glob(dir, "*.sql")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no grants files under %s: %v", grantsDir, err)
+	}
+
+	sort.Strings(files)
+
+	stmts := make([]string, 0, len(files))
+
+	for _, f := range files {
+		raw, err := fs.ReadFile(dir, f)
+		if err != nil {
+			t.Fatalf("read %s: %v", f, err)
+		}
+
+		stmts = append(stmts, strings.ReplaceAll(string(raw), shippedRole, testRole))
+	}
+
+	return stmts
+}
 
 type env struct {
 	admin      *pgxpool.Pool
@@ -67,7 +105,7 @@ func setUp(t *testing.T) env {
 
 	t.Cleanup(admin.Close)
 
-	for _, stmt := range []string{createRole, grantAll} {
+	for _, stmt := range append([]string{createRole, grantSchema}, grantStatements(t)...) {
 		if _, err := admin.Exec(ctx, stmt); err != nil {
 			t.Fatalf("prepare test role: %v", err)
 		}
@@ -129,11 +167,12 @@ func (e env) seedTenant(t *testing.T) (storage.Tenant, storage.User) {
 
 // seedLedger inserts one row into every ledger table through the admin
 // connection, which bypasses row level security.
-func (e env) seedLedger(t *testing.T, tenantID uuid.UUID) (accountID uuid.UUID) {
+func (e env) seedLedger(t *testing.T, tenantID uuid.UUID) (accountID, connectionID uuid.UUID) {
 	t.Helper()
 
 	ctx := context.Background()
 	accountID = uuid.New()
+	connectionID = uuid.New()
 	categoryID := uuid.New()
 	projectID := uuid.New()
 
@@ -141,12 +180,13 @@ func (e env) seedLedger(t *testing.T, tenantID uuid.UUID) (accountID uuid.UUID) 
 		sql  string
 		args []any
 	}{
-		{`INSERT INTO accounts (id, tenant_id, name, currency, kind) VALUES ($1, $2, 'Giro', 'EUR', 'mock')`, []any{accountID, tenantID}},
+		{`INSERT INTO provider_connections (id, tenant_id, kind, name) VALUES ($1, $2, 'mock', 'Demo bank')`, []any{connectionID, tenantID}},
+		{`INSERT INTO accounts (id, tenant_id, connection_id, name, currency, kind) VALUES ($1, $2, $3, 'Giro', 'EUR', 'checking')`, []any{accountID, tenantID, connectionID}},
 		{`INSERT INTO categories (id, tenant_id, name) VALUES ($1, $2, 'Food')`, []any{categoryID, tenantID}},
 		{`INSERT INTO projects (id, tenant_id, name, currency) VALUES ($1, $2, 'Renovation', 'EUR')`, []any{projectID, tenantID}},
 		{`INSERT INTO rules (tenant_id, category_id) VALUES ($1, $2)`, []any{tenantID, categoryID}},
-		{`INSERT INTO transactions (tenant_id, account_id, provider, external_id, status, amount, currency)
-		  VALUES ($1, $2, 'mock', 'tx-1', 'booked', -12.50, 'EUR')`, []any{tenantID, accountID}},
+		{`INSERT INTO transactions (tenant_id, account_id, source, external_id, status, amount, currency)
+		  VALUES ($1, $2, 'provider', 'tx-1', 'booked', -12.50, 'EUR')`, []any{tenantID, accountID}},
 	}
 
 	for _, s := range stmts {
@@ -155,7 +195,7 @@ func (e env) seedLedger(t *testing.T, tenantID uuid.UUID) (accountID uuid.UUID) 
 		}
 	}
 
-	return accountID
+	return accountID, connectionID
 }
 
 // countAs counts the rows of table that a scoped restricted transaction
@@ -298,7 +338,7 @@ func TestConstraints(t *testing.T) {
 
 	tenantA, _ := e.seedTenant(t)
 	tenantB, _ := e.seedTenant(t)
-	accountA := e.seedLedger(t, tenantA.ID)
+	accountA, connectionA := e.seedLedger(t, tenantA.ID)
 
 	// asTenant runs one statement in a restricted transaction scoped to a tenant.
 	asTenant := func(tenantID uuid.UUID, sql string, args ...any) error {
@@ -329,8 +369,8 @@ func TestConstraints(t *testing.T) {
 		{
 			name:   "a row for another tenant fails the policy",
 			tenant: tenantB.ID,
-			sql:    `INSERT INTO accounts (tenant_id, name, currency, kind) VALUES ($1, 'Giro', 'EUR', 'mock')`,
-			args:   []any{tenantA.ID},
+			sql:    `INSERT INTO accounts (tenant_id, connection_id, name, currency, kind) VALUES ($1, $2, 'Giro', 'EUR', 'checking')`,
+			args:   []any{tenantA.ID, connectionA},
 			// 42501 is insufficient_privilege, which Postgres raises for a
 			// WITH CHECK violation of a row level policy.
 			wantCode: "42501",
@@ -338,14 +378,14 @@ func TestConstraints(t *testing.T) {
 		{
 			name:     "a transaction cannot point at the account of another tenant",
 			tenant:   tenantB.ID,
-			sql:      `INSERT INTO transactions (tenant_id, account_id, provider, external_id, status, amount, currency) VALUES ($1, $2, 'mock', 'x', 'booked', 1, 'EUR')`,
+			sql:      `INSERT INTO transactions (tenant_id, account_id, source, external_id, status, amount, currency) VALUES ($1, $2, 'provider', 'x', 'booked', 1, 'EUR')`,
 			args:     []any{tenantB.ID, accountA},
 			wantCode: "23503",
 		},
 		{
 			name:           "the same provider id is booked once",
 			tenant:         tenantA.ID,
-			sql:            `INSERT INTO transactions (tenant_id, account_id, provider, external_id, status, amount, currency) VALUES ($1, $2, 'mock', 'tx-1', 'booked', 1, 'EUR')`,
+			sql:            `INSERT INTO transactions (tenant_id, account_id, source, external_id, status, amount, currency) VALUES ($1, $2, 'provider', 'tx-1', 'booked', 1, 'EUR')`,
 			args:           []any{tenantA.ID, accountA},
 			wantCode:       "23505",
 			wantConstraint: "transactions_provider_external_key",
@@ -353,10 +393,40 @@ func TestConstraints(t *testing.T) {
 		{
 			name:           "a share percent above 100 is refused",
 			tenant:         tenantA.ID,
-			sql:            `INSERT INTO accounts (tenant_id, name, currency, kind, share_percent) VALUES ($1, 'Giro', 'EUR', 'mock', 100.01)`,
-			args:           []any{tenantA.ID},
+			sql:            `INSERT INTO accounts (tenant_id, connection_id, name, currency, kind, share_percent) VALUES ($1, $2, 'Giro', 'EUR', 'checking', 100.01)`,
+			args:           []any{tenantA.ID, connectionA},
 			wantCode:       "23514",
 			wantConstraint: "accounts_share_percent_range",
+		},
+		{
+			name:     "a provider kind is not an account kind",
+			tenant:   tenantA.ID,
+			sql:      `INSERT INTO accounts (tenant_id, connection_id, name, currency, kind) VALUES ($1, $2, 'Giro', 'EUR', 'mock')`,
+			args:     []any{tenantA.ID, connectionA},
+			wantCode: "23514",
+		},
+		{
+			name:     "an account cannot use the connection of another tenant",
+			tenant:   tenantB.ID,
+			sql:      `INSERT INTO accounts (tenant_id, connection_id, name, currency, kind) VALUES ($1, $2, 'Giro', 'EUR', 'checking')`,
+			args:     []any{tenantB.ID, connectionA},
+			wantCode: "23503",
+		},
+		{
+			name:           "a provider transaction needs its external id",
+			tenant:         tenantA.ID,
+			sql:            `INSERT INTO transactions (tenant_id, account_id, source, status, amount, currency) VALUES ($1, $2, 'provider', 'booked', 1, 'EUR')`,
+			args:           []any{tenantA.ID, accountA},
+			wantCode:       "23514",
+			wantConstraint: "transactions_source_external_id",
+		},
+		{
+			name:           "a manual field outside the contract is refused",
+			tenant:         tenantA.ID,
+			sql:            `INSERT INTO transactions (tenant_id, account_id, source, status, amount, currency, manual_fields) VALUES ($1, $2, 'manual', 'booked', 1, 'EUR', ARRAY['amount'])`,
+			args:           []any{tenantA.ID, accountA},
+			wantCode:       "23514",
+			wantConstraint: "transactions_manual_fields_known",
 		},
 	}
 
