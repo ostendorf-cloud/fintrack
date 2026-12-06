@@ -110,8 +110,8 @@ A connection links one provider to the tenant.
 - `status` is `pending`, `active`, `expiring`, `expired` or `error`.
 - `pending` is a connection of kind `enablebanking` whose consent is not granted yet.
   It has no `consent_expires_at`.
-- `expiring` is computed when a connection is read: the consent ends within 14 days.
-  The stored status is never `expiring` by the read path alone.
+- `expiring` is also computed when a connection is read: the consent ends within 14 days.
+  The answer shows `expiring` for such a connection, whatever status the last sync stored.
 - `consent_expires_at` is null for a kind without a consent.
 - A sync starts in the background and covers every account of the connection.
 - The sync limit is four calls in 24 hours per connection, which is four per account.
