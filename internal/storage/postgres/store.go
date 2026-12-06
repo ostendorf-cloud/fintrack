@@ -71,6 +71,21 @@ func (s *Store) Tenants() storage.TenantRepository { return tenants{} }
 // Users returns the user repository.
 func (s *Store) Users() storage.UserRepository { return users{} }
 
+// Connections returns the connection repository.
+func (s *Store) Connections() storage.ConnectionRepository { return connections{} }
+
+// Accounts returns the account repository.
+func (s *Store) Accounts() storage.AccountRepository { return accounts{} }
+
+// Balances returns the balance repository.
+func (s *Store) Balances() storage.BalanceRepository { return balances{} }
+
+// Transactions returns the transaction repository.
+func (s *Store) Transactions() storage.TransactionRepository { return transactions{} }
+
+// SyncRuns returns the sync run repository.
+func (s *Store) SyncRuns() storage.SyncRunRepository { return syncRuns{} }
+
 // txContextKey keys the scoped transaction on a context. Nothing outside
 // this package can build it.
 type txContextKey struct{}

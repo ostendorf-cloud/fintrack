@@ -52,7 +52,7 @@ END $$`
 	shippedRole = "fintrack_app"
 )
 
-var ledgerTables = []string{"tenants", "users", "provider_connections", "accounts", "categories", "projects", "rules", "transactions", "tags", "transaction_tags"}
+var ledgerTables = []string{"tenants", "users", "provider_connections", "accounts", "categories", "projects", "rules", "transactions", "tags", "transaction_tags", "balances", "sync_runs"}
 
 // grantStatements reads the shipped grants files, so the test role holds
 // exactly what the real role holds and nothing more.
@@ -191,6 +191,9 @@ func (e env) seedLedger(t *testing.T, tenantID uuid.UUID) (accountID, connection
 		{`INSERT INTO tags (id, tenant_id, name) VALUES ($1, $2, 'Holiday')`, []any{tagID, tenantID}},
 		{`INSERT INTO transaction_tags (tenant_id, transaction_id, tag_id)
 		  SELECT tenant_id, id, $2 FROM transactions WHERE tenant_id = $1`, []any{tenantID, tagID}},
+		{`INSERT INTO balances (tenant_id, account_id, amount, currency, as_of, source)
+		  VALUES ($1, $2, 1500.25, 'EUR', DATE '2026-12-01', 'provider')`, []any{tenantID, accountID}},
+		{`INSERT INTO sync_runs (tenant_id, connection_id, started_at) VALUES ($1, $2, now())`, []any{tenantID, connectionID}},
 	}
 
 	for _, s := range stmts {
@@ -431,6 +434,43 @@ func TestConstraints(t *testing.T) {
 			args:           []any{tenantA.ID, accountA},
 			wantCode:       "23514",
 			wantConstraint: "transactions_manual_fields_known",
+		},
+		{
+			name:           "a provider balance exists once per day",
+			tenant:         tenantA.ID,
+			sql:            `INSERT INTO balances (tenant_id, account_id, amount, currency, as_of, source) VALUES ($1, $2, 1, 'EUR', DATE '2026-12-01', 'provider')`,
+			args:           []any{tenantA.ID, accountA},
+			wantCode:       "23505",
+			wantConstraint: "balances_day_key",
+		},
+		{
+			name:     "a balance cannot point at the account of another tenant",
+			tenant:   tenantB.ID,
+			sql:      `INSERT INTO balances (tenant_id, account_id, amount, currency, as_of, source) VALUES ($1, $2, 1, 'EUR', DATE '2026-12-02', 'manual')`,
+			args:     []any{tenantB.ID, accountA},
+			wantCode: "23503",
+		},
+		{
+			name:     "a balance source outside the contract is refused",
+			tenant:   tenantA.ID,
+			sql:      `INSERT INTO balances (tenant_id, account_id, amount, currency, as_of, source) VALUES ($1, $2, 1, 'EUR', DATE '2026-12-02', 'bank')`,
+			args:     []any{tenantA.ID, accountA},
+			wantCode: "23514",
+		},
+		{
+			name:     "a sync run cannot point at the connection of another tenant",
+			tenant:   tenantB.ID,
+			sql:      `INSERT INTO sync_runs (tenant_id, connection_id, started_at) VALUES ($1, $2, now())`,
+			args:     []any{tenantB.ID, connectionA},
+			wantCode: "23503",
+		},
+		{
+			name:           "an account external id is unique per connection",
+			tenant:         tenantA.ID,
+			sql:            `INSERT INTO accounts (tenant_id, connection_id, external_id, name, currency, kind) VALUES ($1, $2, 'ext-1', 'A', 'EUR', 'checking'), ($1, $2, 'ext-1', 'B', 'EUR', 'checking')`,
+			args:           []any{tenantA.ID, connectionA},
+			wantCode:       "23505",
+			wantConstraint: "accounts_connection_external_key",
 		},
 	}
 

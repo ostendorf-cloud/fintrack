@@ -34,6 +34,9 @@ const (
 )
 
 type fakeStore struct {
+	// Store stays nil. The tests below reach tenants and users only.
+	storage.Store
+
 	users map[string]storage.User
 
 	// ledger backs the classification repositories, see store_classify_test.go.

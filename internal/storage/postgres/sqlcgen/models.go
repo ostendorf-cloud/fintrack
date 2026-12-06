@@ -19,6 +19,19 @@ type Account struct {
 	SharePercent pgtype.Numeric
 	Archived     bool
 	CreatedAt    pgtype.Timestamptz
+	ExternalID   pgtype.Text
+	SyncCursor   string
+}
+
+type Balance struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	AccountID uuid.UUID
+	Amount    pgtype.Numeric
+	Currency  string
+	AsOf      pgtype.Date
+	Source    string
+	CreatedAt pgtype.Timestamptz
 }
 
 type Category struct {
@@ -60,6 +73,18 @@ type Rule struct {
 	TaxNote    string
 	Priority   int32
 	CreatedAt  pgtype.Timestamptz
+}
+
+type SyncRun struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	ConnectionID uuid.UUID
+	StartedAt    pgtype.Timestamptz
+	FinishedAt   pgtype.Timestamptz
+	Status       string
+	ErrorCode    string
+	Inserted     int32
+	Updated      int32
 }
 
 type Tag struct {
