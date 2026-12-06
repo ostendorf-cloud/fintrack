@@ -7,9 +7,9 @@ The decisions behind it are ADR 0001 (providers) and ADR 0002 (tenants).
 
 This contract is the first milestone. The concept doc covers more. These goals have no route yet:
 
-- Tags on transactions.
+- Passkey login for the iOS app.
+- The real versus inflation view of fixed costs.
 - Receipts on the tax flag, and document search.
-- The flow that explains a balance change of a balance-only account by a transaction.
 - Foreign currency at the booking day rate. No transaction field holds a rate yet.
 - Forecast, net worth, savings goals and budgets beyond a project budget.
 - Retirement projection and what-if calculator.
@@ -133,20 +133,25 @@ Implemented by #4.
 
 ## Transactions
 
-Read routes are implemented by #4. The patch route is implemented by #5.
+The read routes and the manual entry routes (`POST`, `DELETE`, patch of a manual transaction's
+own fields) are implemented by #4. The patch of category, project, tax flag and tags is
+implemented by #5.
 
-| Method | Path                        | Request                                 | Response             |
-| ------ | --------------------------- | --------------------------------------- | -------------------- |
-| GET    | `/api/v1/transactions`      | filter query, see below                 | list of transactions |
-| GET    | `/api/v1/transactions/{id}` | none                                    | transaction          |
-| PATCH  | `/api/v1/transactions/{id}` | `category_id`, `project_id`, `tax_flag` | transaction          |
+| Method | Path                                 | Request                                            | Response             |
+| ------ | ------------------------------------ | -------------------------------------------------- | -------------------- |
+| GET    | `/api/v1/transactions`               | filter query, see below                            | list of transactions |
+| GET    | `/api/v1/transactions/{id}`          | none                                               | transaction          |
+| PATCH  | `/api/v1/transactions/{id}`          | `category_id`, `project_id`, `tax_flag`, `tag_ids` | transaction          |
+| POST   | `/api/v1/accounts/{id}/transactions` | transaction without `id` and `source`              | `201` transaction    |
+| DELETE | `/api/v1/transactions/{id}`          | none                                               | `204`                |
 
-- Filters: `account_id`, `category_id`, `project_id`, `status`, `from`, `to`, `min_amount`,
-  `max_amount`, `tax_flag`, `q` (text search in creditor, debtor and remittance text).
+- Filters: `account_id`, `category_id`, `project_id`, `tag_id`, `status`, `from`, `to`,
+  `min_amount`, `max_amount`, `tax_flag`, `q` (text search in creditor, debtor and remittance).
 - A transaction is
   `{"id","account_id","status","amount","currency","creditor","debtor","remittance","bank_code",
   "external_id","booking_date","value_date","category_id","project_id","tax_flag",
-  "manual_fields"}`.
+  "manual_fields","tag_ids","source"}`.
+- `source` is `provider` or `manual`. `tag_ids` is a list of tag ids.
 - `manual_fields` lists the fields a user set by a patch: `category_id`, `project_id`, `tax_flag`.
 - `status` is `booked` or `pending`.
 - The raw payload is never part of the response.
@@ -154,7 +159,14 @@ Read routes are implemented by #4. The patch route is implemented by #5.
 - A patch sets only the fields it names and adds them to `manual_fields`.
 - A patch with `null` clears the field and removes it from `manual_fields`.
 - A transaction belongs to zero or one project.
-- The amount, the dates and the parties are read only. They come from the provider.
+- A `POST` needs an account whose connection is of kind `manual` or `balance_only`.
+  Any other account answers `409 conflict`.
+- A manual transaction has `source` `manual`. Its patch may also change amount, currency,
+  creditor, debtor, remittance, status and the dates.
+- `DELETE` removes a manual transaction only. A provider transaction answers `409 conflict`.
+- On a `balance_only` account, creating a transaction explains a balance change.
+- For a provider transaction the amount, the dates and the parties are read only.
+  They come from the provider.
 
 ## Categories
 
@@ -169,6 +181,19 @@ Implemented by #5.
 
 - A category is `{"id","name","parent_id"}`.
 - A delete of a used category answers `409 conflict`.
+
+## Tags
+
+Implemented by #5. Tags are set on a transaction through its patch with `tag_ids`.
+
+| Method | Path                | Request    | Response     |
+| ------ | ------------------- | ---------- | ------------ |
+| GET    | `/api/v1/tags`      | none       | list of tags |
+| POST   | `/api/v1/tags`      | `{"name"}` | `201` tag    |
+| DELETE | `/api/v1/tags/{id}` | none       | `204`        |
+
+- A tag is `{"id","name"}`. A name is unique per tenant. A duplicate answers `409 conflict`.
+- Deleting a tag removes it from its transactions.
 
 ## Projects
 
