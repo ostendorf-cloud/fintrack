@@ -35,6 +35,9 @@ const (
 
 type fakeStore struct {
 	users map[string]storage.User
+
+	// ledger backs the classification repositories, see store_classify_test.go.
+	ledger memLedger
 }
 
 func (f *fakeStore) WithTenant(ctx context.Context, _ uuid.UUID, fn func(context.Context) error) error {
@@ -76,6 +79,13 @@ func newHandlers(t *testing.T, loginBurst int) httpapi.Handlers {
 func newHandlersWithRate(t *testing.T, loginBurst, rateBurst int) httpapi.Handlers {
 	t.Helper()
 
+	return newHandlersWithStore(t, loginBurst, rateBurst, &fakeStore{})
+}
+
+// newHandlersWithStore builds the handlers on store, so a test can seed it.
+func newHandlersWithStore(t *testing.T, loginBurst, rateBurst int, store *fakeStore) httpapi.Handlers {
+	t.Helper()
+
 	hasher, err := account.NewHasher(account.HasherConfig{})
 	if err != nil {
 		t.Fatalf("NewHasher: %v", err)
@@ -91,9 +101,9 @@ func newHandlersWithRate(t *testing.T, loginBurst, rateBurst int) httpapi.Handle
 		t.Fatalf("session.New: %v", err)
 	}
 
-	store := &fakeStore{users: map[string]storage.User{
+	store.users = map[string]storage.User{
 		userEmail: {ID: uuid.New(), TenantID: uuid.New(), Email: userEmail, PasswordHash: hash},
-	}}
+	}
 
 	h, err := httpapi.NewHandler(httpapi.Deps{
 		Logger:         slog.New(slog.DiscardHandler),
@@ -402,6 +412,11 @@ func TestEveryDocumentedRouteIsServed(t *testing.T) {
 		"POST /api/v1/auth/login":  true,
 		"POST /api/v1/auth/logout": true,
 		"GET /api/v1/me":           true,
+	}
+
+	// The routes of issue 5 have their own tests in classify_test.go.
+	for _, route := range classifyRoutes {
+		implemented[route] = true
 	}
 
 	for _, route := range documentedRoutes(t) {
