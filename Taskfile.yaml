@@ -1,5 +1,10 @@
 version: "3"
 
+includes:
+  web:
+    taskfile: Taskfile.web.yaml
+    flatten: true
+
 tasks:
   setup:
     desc: Install the pinned toolchain
