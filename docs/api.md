@@ -3,6 +3,20 @@
 The HTTP contract of the backend. The design lives in `docs/concepts/fintrack.md`.
 The decisions behind it are ADR 0001 (providers) and ADR 0002 (tenants).
 
+## Later goals
+
+This contract is the first milestone. The concept doc covers more. These goals have no route yet:
+
+- Tags on transactions.
+- Receipts on the tax flag, and document search.
+- The flow that explains a balance change of a balance-only account by a transaction.
+- Foreign currency at the booking day rate. No transaction field holds a rate yet.
+- Forecast, net worth, savings goals and budgets beyond a project budget.
+- Retirement projection and what-if calculator.
+- Contracts with notice periods, alerts, and the yearly review report.
+- The AI interface.
+- The full export and the backup.
+
 ## Rules for every endpoint
 
 - Base path `/api/v1`. JSON in and out, UTF-8, unless an endpoint says otherwise.
@@ -17,7 +31,9 @@ The decisions behind it are ADR 0001 (providers) and ADR 0002 (tenants).
 - Percentages are decimal strings, `"50.00"` is half.
 - Dates are ISO 8601 `YYYY-MM-DD`. Timestamps are RFC 3339 in UTC.
 - Ids are UUIDs.
-- A JSON body is limited to 1 MiB. Unknown JSON fields are refused with `400`.
+- A JSON body is limited to 1 MiB, an import file to 10 MiB. A larger one answers
+  `413 payload_too_large`.
+- Unknown JSON fields are refused with `400`.
 - Lists take `limit` (default 100, maximum 500) and `cursor`.
   They answer `{"items": [...], "next_cursor": "..."}`. A missing `next_cursor` ends the list.
 - There is no register route. The operator is created by `fintrack operator create`.
@@ -43,6 +59,8 @@ One shape for every error:
 - `403 permission_denied`: the CSRF check failed.
 - `404 not_found`: no such row in this tenant.
 - `409 conflict`: the change clashes with the current state.
+- `413 payload_too_large`: the body or an import file exceeds its limit.
+- `429 rate_limited`: a limit is reached. The `Retry-After` header names the seconds to wait.
 - `501 not_implemented`: the route is reserved and not built yet.
 
 ## Session and me
@@ -62,21 +80,24 @@ Implemented by #2.
 
 Implemented by #4. A connection links one provider to the tenant.
 
-| Method | Path                                     | Request           | Response            |
-| ------ | ---------------------------------------- | ----------------- | ------------------- |
-| GET    | `/api/v1/provider-connections`           | none              | list of connections |
-| POST   | `/api/v1/provider-connections`           | `{"kind","name"}` | `201` connection    |
-| GET    | `/api/v1/provider-connections/{id}`      | none              | connection          |
-| DELETE | `/api/v1/provider-connections/{id}`      | none              | `204`               |
-| POST   | `/api/v1/provider-connections/{id}/sync` | none              | `202` connection    |
+| Method | Path                                       | Request           | Response                 |
+| ------ | ------------------------------------------ | ----------------- | ------------------------ |
+| GET    | `/api/v1/provider-connections`             | none              | list of connections      |
+| POST   | `/api/v1/provider-connections`             | `{"kind","name"}` | `201` connection         |
+| GET    | `/api/v1/provider-connections/{id}`        | none              | connection               |
+| DELETE | `/api/v1/provider-connections/{id}`        | none              | `204`                    |
+| POST   | `/api/v1/provider-connections/{id}/sync`   | none              | `202` connection         |
+| POST   | `/api/v1/provider-connections/{id}/import` | multipart `file`  | `{"imported","skipped"}` |
 
 - `kind` is one of `mock`, `manual`, `balance_only`, `file_import`, `enablebanking`, `paypal`.
 - A connection is `{"id","kind","name","status","consent_expires_at","last_synced_at"}`.
 - `status` is `active`, `expiring`, `expired` or `error`.
 - `consent_expires_at` is null for a kind without a consent.
-- A sync starts in the background. Sync runs at most four times a day per account.
-- File import uses `POST /api/v1/provider-connections/{id}/import` with `multipart/form-data`.
-  The part `file` holds a CSV or CAMT.053 file. The answer is `{"imported","skipped"}`.
+- A sync starts in the background and covers every account of the connection.
+- The sync limit is four calls in 24 hours per connection, which is four per account.
+  The fifth call answers `429 rate_limited` with `Retry-After`.
+- Import takes `multipart/form-data`. The part `file` holds a CSV or CAMT.053 file.
+- Import answers `409 conflict` for a connection that is not of kind `file_import`.
 
 ## Accounts
 
@@ -91,6 +112,7 @@ Implemented by #4.
 
 - An account is
   `{"id","connection_id","name","currency","kind","share_percent","archived"}`.
+- `kind` is one of `checking`, `savings`, `card`, `depot`, `wallet`, `prepaid`, `cash`, `other`.
 - `share_percent` is a decimal string from `"0.01"` to `"100"`. The default is `"100"`.
 - Only that share of an account enters the statistics.
 - The ledger keeps the full amounts. The share applies when statistics are computed.
@@ -105,7 +127,9 @@ Implemented by #4.
 | POST   | `/api/v1/accounts/{id}/balances` | `{"amount","currency","as_of"}` | `201` balance    |
 
 - A balance is `{"id","account_id","amount","currency","as_of","source"}`.
-- `source` is `provider` or `manual`. Only a manual or balance-only account accepts a `POST`.
+- `source` is `provider` or `manual`.
+- A `POST` needs an account whose connection is of kind `manual` or `balance_only`.
+- Any other account answers `409 conflict`. Its balances come from the provider.
 
 ## Transactions
 
@@ -121,11 +145,14 @@ Read routes are implemented by #4. The patch route is implemented by #5.
   `max_amount`, `tax_flag`, `q` (text search in creditor, debtor and remittance text).
 - A transaction is
   `{"id","account_id","status","amount","currency","creditor","debtor","remittance","bank_code",
-  "external_id","booking_date","value_date","category_id","project_id","tax_flag"}`.
+  "external_id","booking_date","value_date","category_id","project_id","tax_flag",
+  "manual_fields"}`.
+- `manual_fields` lists the fields a user set by a patch: `category_id`, `project_id`, `tax_flag`.
 - `status` is `booked` or `pending`.
 - The raw payload is never part of the response.
 - `tax_flag` is null or `{"tax_year": 2026, "note": ""}`.
-- A patch sets only the fields it names. `null` clears a field.
+- A patch sets only the fields it names and adds them to `manual_fields`.
+- A patch with `null` clears the field and removes it from `manual_fields`.
 - A transaction belongs to zero or one project.
 - The amount, the dates and the parties are read only. They come from the provider.
 
@@ -175,7 +202,8 @@ Implemented by #5. A rule sets category, project and tax flag on matching transa
 - A rule is `{"id","match","category_id","project_id","tax_flag","priority"}`.
 - `match` holds optional `creditor`, `debtor`, `remittance_contains`, `min_amount` and
   `max_amount`. All set fields must match.
-- A lower `priority` runs first. A transaction a user set by hand is never overwritten.
+- A lower `priority` runs first. A rule never sets a field listed in the
+  transaction's `manual_fields`.
 
 ## Tax
 
@@ -193,7 +221,8 @@ Implemented by #5.
 
 ## Statistics
 
-Implemented by #5. Every figure counts only the share percent of each account.
+Implemented by #5. It covers leftover, trend, spending by category and subscriptions.
+Every figure counts only the share percent of each account.
 
 | Method | Path                          | Query                 | Response                   |
 | ------ | ----------------------------- | --------------------- | -------------------------- |
