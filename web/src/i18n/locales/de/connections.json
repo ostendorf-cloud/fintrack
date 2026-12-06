@@ -1,0 +1,33 @@
+{
+  "nav": "Verbindungen",
+  "title": "Verbindungen",
+  "lead": "Deine Anbieter-Verbindungen und der Stand ihrer Zustimmung.",
+  "empty": {
+    "title": "Noch keine Verbindungen",
+    "description": "Eine Verbindung erscheint, sobald du eine Bank oder einen Import einrichtest."
+  },
+  "columns": {
+    "name": "Verbindung",
+    "kind": "Typ",
+    "status": "Status"
+  },
+  "kind": {
+    "mock": "Mock",
+    "manual": "Manuell",
+    "balance_only": "Nur Salden",
+    "file_import": "Dateiimport",
+    "enablebanking": "Bank",
+    "paypal": "PayPal"
+  },
+  "status": {
+    "pending": "Ausstehend",
+    "active": "Aktiv",
+    "expiring": "Läuft bald ab",
+    "expired": "Abgelaufen",
+    "error": "Fehler"
+  },
+  "expiringIn": "Die Zustimmung endet in {days} Tagen. Erneuere sie bald.",
+  "expiredOn": "Die Zustimmung endete am {date}. Erneuere sie, um wieder zu synchronisieren.",
+  "validUntil": "Zustimmung gültig bis {date}",
+  "listCut": "Die Liste zeigt die ersten 500 Verbindungen. Es gibt weitere."
+}

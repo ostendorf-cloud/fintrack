@@ -10,6 +10,7 @@ import './meta'
 import { createAuthGuard } from './guard'
 import { withLocale } from './locale'
 import { accountRoutes } from './routes/accounts'
+import { connectionRoutes } from './routes/connections'
 import { dashboardRoutes } from './routes/dashboard'
 import { loginRoutes } from './routes/login'
 import { projectRoutes } from './routes/projects'
@@ -26,6 +27,7 @@ export const routeModules: Record<string, RouteRecordRaw[]> = {
   transactions: transactionRoutes,
   projects: projectRoutes,
   tax: taxRoutes,
+  connections: connectionRoutes,
 }
 
 // The feature routes, written without a language prefix. withLocale puts them under /de

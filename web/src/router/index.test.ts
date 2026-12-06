@@ -48,7 +48,14 @@ describe('routes', () => {
 
   it('lists the navigation in order, without the login', () => {
     const entries = navigationEntries(routes).map((e) => e.name)
-    expect(entries).toEqual(['dashboard', 'accounts', 'transactions', 'projects', 'tax'])
+    expect(entries).toEqual([
+      'dashboard',
+      'accounts',
+      'transactions',
+      'projects',
+      'tax',
+      'connections',
+    ])
   })
 })
 
