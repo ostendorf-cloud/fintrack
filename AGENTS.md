@@ -55,6 +55,8 @@ Migration timestamp reservation:
 
 - The repository is public. Never commit an account number, a token, a key or a real bank payload.
 - Registration stays disabled. The app runs for one operator, see the concept doc.
+- Known limit: sessions live in memory, so a restart logs the operator out. The database does not
+  enforce a single operator, only the missing register route and `operator create` do.
 - Bank sources sit behind one provider interface. No provider specific type leaks into the ledger.
 
 ## Deviations
