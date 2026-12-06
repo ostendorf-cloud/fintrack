@@ -26,7 +26,7 @@
     "expired": "Abgelaufen",
     "error": "Fehler"
   },
-  "expiringIn": "Die Zustimmung endet in {days} Tagen. Erneuere sie bald.",
+  "expiringIn": "Die Zustimmung endet in {days} Tag. Erneuere sie bald. | Die Zustimmung endet in {days} Tagen. Erneuere sie bald.",
   "expiredOn": "Die Zustimmung endete am {date}. Erneuere sie, um wieder zu synchronisieren.",
   "validUntil": "Zustimmung gültig bis {date}",
   "listCut": "Die Liste zeigt die ersten 500 Verbindungen. Es gibt weitere."

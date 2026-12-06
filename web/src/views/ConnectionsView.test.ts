@@ -39,6 +39,12 @@ describe('ConnectionsView', () => {
     expect(warning).toHaveClass('text-danger-text')
   })
 
+  it('uses the singular for one day left', async () => {
+    await renderView(ConnectionsView, apiWith([connection('Savings bank', 'expiring', 0.5)]))
+
+    expect(await screen.findByText('Consent ends in 1 day. Renew it soon.')).toBeInTheDocument()
+  })
+
   it('shows an expired connection with the date its consent ended', async () => {
     await renderView(ConnectionsView, apiWith([connection('Old bank', 'expired', -3)]))
 

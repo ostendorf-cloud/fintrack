@@ -43,7 +43,8 @@ function consentText(connection: ProviderConnection): string | undefined {
     return undefined
   }
   if (connection.status === 'expiring') {
-    return t('connections.expiringIn', { days: daysLeft(connection) ?? 0 })
+    const days = daysLeft(connection) ?? 0
+    return t('connections.expiringIn', { days }, days)
   }
   const date = format.date(connection.consent_expires_at.slice(0, 10))
   if (connection.status === 'expired') {

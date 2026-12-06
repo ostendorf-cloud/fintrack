@@ -26,7 +26,7 @@
     "expired": "Expired",
     "error": "Error"
   },
-  "expiringIn": "Consent ends in {days} days. Renew it soon.",
+  "expiringIn": "Consent ends in {days} day. Renew it soon. | Consent ends in {days} days. Renew it soon.",
   "expiredOn": "Consent ended on {date}. Renew it to sync again.",
   "validUntil": "Consent valid until {date}",
   "listCut": "The list shows the first 500 connections. More exist."
