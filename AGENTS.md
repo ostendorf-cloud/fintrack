@@ -10,7 +10,7 @@ The global baseline already applies here and is not repeated below.
 - `docs/adr/0001-provider-interface.md` fixes the provider interface and its neutral types.
 - `docs/adr/0002-tenant-model.md` fixes the tenant model and row level security.
 - `docs/api.md` is the JSON contract under `/api/v1`. Each endpoint names its issue.
-- No application code exists yet. The packages below are the planned layout.
+- The service skeleton exists. Packages not yet present below are the planned layout.
 - `cmd/fintrack` wires the service. Subcommands include `fintrack operator create`.
 - `internal/config` loads and validates the environment once at startup.
 - `internal/httpapi` holds the server and one `routes_<resource>.go` per resource.
