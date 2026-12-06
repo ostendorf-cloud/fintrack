@@ -33,12 +33,21 @@ export interface ProviderConnection {
   last_synced_at: string | null
 }
 
+export type AccountKind =
+  'checking' | 'savings' | 'card' | 'depot' | 'wallet' | 'prepaid' | 'cash' | 'other'
+
+/** The result of an import: rows written and rows skipped as duplicates or invalid. */
+export interface ImportResult {
+  imported: number
+  skipped: number
+}
+
 export interface Account {
   id: string
   connection_id: string
   name: string
   currency: string
-  kind: string
+  kind: AccountKind
   share_percent: string
   archived: boolean
 }
@@ -63,10 +72,17 @@ export interface TaxFlag {
   note: string
 }
 
+export type TransactionSource = 'provider' | 'manual'
+
+export type TransactionStatus = 'booked' | 'pending'
+
+/** The fields a user set by a patch. A rule never overwrites them. */
+export type ManualField = 'category_id' | 'project_id' | 'tax_flag'
+
 export interface Transaction {
   id: string
   account_id: string
-  status: 'booked' | 'pending'
+  status: TransactionStatus
   amount: string
   currency: string
   creditor: string
@@ -79,13 +95,25 @@ export interface Transaction {
   category_id: string | null
   project_id: string | null
   tax_flag: TaxFlag | null
+  manual_fields: ManualField[]
+  tag_ids: string[]
+  source: TransactionSource
+}
+
+/** The body of POST /accounts/{id}/transactions: a transaction without id and source. */
+export type TransactionCreate = Omit<Transaction, 'id' | 'source'>
+
+export interface Tag {
+  id: string
+  name: string
 }
 
 export type TransactionFilter = ListQuery & {
   account_id?: string
   category_id?: string
   project_id?: string
-  status?: 'booked' | 'pending'
+  tag_id?: string
+  status?: TransactionStatus
   from?: string
   to?: string
   min_amount?: string
@@ -94,11 +122,23 @@ export type TransactionFilter = ListQuery & {
   q?: string
 }
 
-/** A patch sets only the fields it names. null clears a field. */
+/**
+ * A patch sets only the fields it names. null clears a field and removes it from
+ * manual_fields. The last group is accepted for a manual transaction only.
+ */
 export interface TransactionPatch {
   category_id?: string | null
   project_id?: string | null
   tax_flag?: TaxFlag | null
+  tag_ids?: string[]
+  amount?: string
+  currency?: string
+  creditor?: string
+  debtor?: string
+  remittance?: string
+  status?: TransactionStatus
+  booking_date?: string
+  value_date?: string
 }
 
 export interface Category {
