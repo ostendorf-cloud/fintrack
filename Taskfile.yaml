@@ -86,8 +86,8 @@ tasks:
     cmds:
       - go test -tags=integration -race -count=1 ./internal/...
 
-  check:
-    desc: Every check a pull request runs
+  lint:
+    desc: Every linter
     cmds:
       - task: lint:markdown
       - task: lint:yaml
@@ -97,7 +97,18 @@ tasks:
       - task: lint:golangci-config
       - task: lint:vet
       - task: lint:golangci
-      - task: generate:check
+
+  # The integration tests need a database and run through test:integration.
+  test:
+    desc: Every test that needs no database
+    cmds:
       - task: test:go
+
+  check:
+    desc: Every check a pull request runs
+    cmds:
+      - task: lint
+      - task: generate:check
+      - task: test
       - task: web:lint
       - task: web:test
