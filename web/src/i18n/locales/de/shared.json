@@ -1,0 +1,9 @@
+{
+  "loading": "Lädt",
+  "loadError": {
+    "title": "Laden fehlgeschlagen",
+    "message": "Die Daten konnten nicht geladen werden. Versuche es gleich noch einmal.",
+    "retry": "Erneut versuchen"
+  },
+  "showTable": "Als Tabelle anzeigen"
+}

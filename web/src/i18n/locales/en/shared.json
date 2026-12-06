@@ -1,0 +1,9 @@
+{
+  "loading": "Loading",
+  "loadError": {
+    "title": "Loading failed",
+    "message": "The data could not be loaded. Try again in a moment.",
+    "retry": "Try again"
+  },
+  "showTable": "Show as table"
+}
