@@ -794,6 +794,47 @@ func TestFinishAuthorisation_expiredConnectionReauthorises(t *testing.T) {
 	e.noSecrets()
 }
 
+func TestStartAuthorisation_lapsedConsent(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		status string
+		left   time.Duration
+		want   int
+	}{
+		{"stored expiring and lapsed", storage.StatusExpiring, -time.Hour, http.StatusOK},
+		{"stored active and lapsed", storage.StatusActive, -time.Hour, http.StatusOK},
+		{"stored expiring and running", storage.StatusExpiring, time.Hour, http.StatusConflict},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			e := newEBEnv(t, true)
+			conn := e.connection("enablebanking")
+			c := e.stored(conn)
+			tenant := e.store.users[userEmail].TenantID
+
+			err := e.store.WithTenant(context.Background(), tenant, func(ctx context.Context) error {
+				_, err := e.store.Connections().SetSync(ctx, c.ID, storage.ConnectionSync{
+					Status: tt.status, ConsentExpiresAt: e.clock.Now().Add(tt.left),
+				})
+
+				return err
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if rec := e.start(conn); rec.Code != tt.want {
+				t.Fatalf("start = %d, want %d: %s", rec.Code, tt.want, rec.Body)
+			}
+		})
+	}
+}
+
 func TestEnableBankingRoutes_needASession(t *testing.T) {
 	t.Parallel()
 
