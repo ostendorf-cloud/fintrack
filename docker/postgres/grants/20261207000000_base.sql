@@ -8,4 +8,4 @@
 
 GRANT SELECT, INSERT ON tenants TO fintrack_app;
 GRANT SELECT, INSERT ON users TO fintrack_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON accounts, categories, projects, rules, transactions TO fintrack_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON provider_connections, accounts, categories, projects, rules, transactions TO fintrack_app;

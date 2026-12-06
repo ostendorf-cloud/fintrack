@@ -12,6 +12,7 @@ import (
 type Account struct {
 	ID           uuid.UUID
 	TenantID     uuid.UUID
+	ConnectionID uuid.UUID
 	Name         string
 	Currency     string
 	Kind         string
@@ -38,6 +39,17 @@ type Project struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type ProviderConnection struct {
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	Kind             string
+	Name             string
+	Status           string
+	ConsentExpiresAt pgtype.Timestamptz
+	LastSyncedAt     pgtype.Timestamptz
+	CreatedAt        pgtype.Timestamptz
+}
+
 type Rule struct {
 	ID         uuid.UUID
 	TenantID   uuid.UUID
@@ -57,27 +69,27 @@ type Tenant struct {
 }
 
 type Transaction struct {
-	ID             uuid.UUID
-	TenantID       uuid.UUID
-	AccountID      uuid.UUID
-	Provider       string
-	ExternalID     string
-	Status         string
-	Amount         pgtype.Numeric
-	Currency       string
-	Creditor       string
-	Debtor         string
-	Remittance     string
-	BankCode       string
-	BookingDate    pgtype.Date
-	ValueDate      pgtype.Date
-	CategoryID     pgtype.UUID
-	ProjectID      pgtype.UUID
-	TaxYear        pgtype.Int4
-	TaxNote        string
-	ManuallyEdited bool
-	RawPayload     []byte
-	CreatedAt      pgtype.Timestamptz
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	AccountID    uuid.UUID
+	Source       string
+	ExternalID   pgtype.Text
+	Status       string
+	Amount       pgtype.Numeric
+	Currency     string
+	Creditor     string
+	Debtor       string
+	Remittance   string
+	BankCode     string
+	BookingDate  pgtype.Date
+	ValueDate    pgtype.Date
+	CategoryID   pgtype.UUID
+	ProjectID    pgtype.UUID
+	TaxYear      pgtype.Int4
+	TaxNote      string
+	ManualFields []string
+	RawPayload   []byte
+	CreatedAt    pgtype.Timestamptz
 }
 
 type User struct {
