@@ -7,4 +7,9 @@ export const projectRoutes: RouteRecordRaw[] = [
     component: () => import('../../views/ProjectsView.vue'),
     meta: { nav: { labelKey: 'projects.nav', order: 40 } },
   },
+  {
+    path: '/projects/:id',
+    name: 'project',
+    component: () => import('../../views/ProjectDetailView.vue'),
+  },
 ]

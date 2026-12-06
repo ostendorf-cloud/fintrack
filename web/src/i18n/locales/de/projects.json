@@ -1,5 +1,30 @@
 {
   "nav": "Projekte",
   "title": "Projekte",
-  "lead": "Kosten pro Projekt gegen das Budget."
+  "lead": "Kosten pro Projekt gegen das Budget.",
+  "empty": {
+    "title": "Noch keine Projekte",
+    "description": "Ein Projekt fasst Umsätze zusammen, zum Beispiel einen Urlaub."
+  },
+  "columns": {
+    "name": "Projekt",
+    "cost": "Gesamtkosten",
+    "budget": "Budget",
+    "usage": "Budget verbraucht"
+  },
+  "noBudget": "Kein Budget",
+  "archived": "Archiviert",
+  "meter": "Anteil des verbrauchten Budgets",
+  "overBudget": "Über Budget",
+  "detail": {
+    "title": "Projekt",
+    "lead": "Kosten, Budget und die Umsätze dieses Projekts.",
+    "back": "Zurück zu den Projekten",
+    "summary": "Zusammenfassung",
+    "remaining": "Noch im Budget",
+    "overBy": "Über Budget um",
+    "transactions": "Umsätze",
+    "emptyTitle": "Keine Umsätze in diesem Projekt",
+    "emptyDescription": "Ordne einen Umsatz in der Umsatzliste diesem Projekt zu."
+  }
 }
