@@ -239,7 +239,7 @@ func (s *Service) Trend(ctx context.Context, from, to Month) ([]Leftover, error)
 	}
 
 	fixed := fixedCharges(entries)
-	expected := expectedFixedCosts(entries, currency, now)
+	expected := settleRunningMonth(entries, fixed, currency, now)
 
 	var out []Leftover
 
@@ -247,7 +247,7 @@ func (s *Service) Trend(ctx context.Context, from, to Month) ([]Leftover, error)
 		l := leftoverOf(entries, fixed, m, currency)
 
 		if m == MonthOf(now) {
-			l.addFixed(expected[m])
+			l.addFixed(expected)
 		}
 
 		out = append(out, l)

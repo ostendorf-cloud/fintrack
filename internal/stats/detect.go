@@ -236,21 +236,37 @@ func activeSubscriptions(entries []entry, currency string, asOf time.Time) []Sub
 	return out
 }
 
-// expectedFixedCosts sums, per month, the running recurring charges whose
-// next due date falls in that month while their last charge lies in an
-// earlier month, so the charge is not booked yet. Only the month of asOf is
-// of interest to the caller, because a later month has no figure yet.
-func expectedFixedCosts(entries []entry, currency string, asOf time.Time) map[Month]money.Decimal {
-	out := map[Month]money.Decimal{}
+// settleRunningMonth handles the running recurring charges of the month of
+// asOf whose next due date falls in that month while their last charge of
+// the run lies in an earlier month. A creditor with a booking in the month
+// has that booking counted once as a fixed cost with its booked amount,
+// whatever the amount or the day gap, and is never also expected. Without a
+// booking the charge is expected, and the sum of those is returned.
+func settleRunningMonth(entries []entry, fixed map[int]bool, currency string, asOf time.Time) money.Decimal {
+	month := MonthOf(asOf)
+
+	var expected money.Decimal
 
 	for _, s := range activeSubscriptions(entries, currency, asOf) {
 		due := MonthOf(addMonths(s.LastBookingDate, s.Interval.months()))
-		if !MonthOf(s.LastBookingDate).before(due) {
+		if due != month || !MonthOf(s.LastBookingDate).before(due) {
 			continue
 		}
 
-		out[due] = out[due].Add(s.Amount)
+		key := strings.ToLower(strings.TrimSpace(s.Creditor))
+		booked := false
+
+		for i, e := range entries {
+			if e.amount.Sign() < 0 && MonthOf(e.date) == month && strings.ToLower(strings.TrimSpace(e.creditor)) == key {
+				fixed[i] = true
+				booked = true
+			}
+		}
+
+		if !booked {
+			expected = expected.Add(s.Amount)
+		}
 	}
 
-	return out
+	return expected
 }
