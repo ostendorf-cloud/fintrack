@@ -304,6 +304,84 @@ func TestBalances_manualConflictAndProviderUpsert(t *testing.T) {
 	}
 }
 
+func TestConnections_authorisation(t *testing.T) {
+	e := setUp(t)
+	ctx := context.Background()
+	tenant, _ := e.seedTenant(t)
+
+	expires := time.Now().Add(15 * time.Minute).UTC().Truncate(time.Microsecond)
+	consent := time.Now().Add(90 * 24 * time.Hour).UTC().Truncate(time.Microsecond)
+
+	err := e.store.WithTenant(ctx, tenant.ID, func(ctx context.Context) error {
+		repo := e.store.Connections()
+
+		conn, err := repo.Create(ctx, storage.Connection{Kind: storage.KindEnableBanking, Name: "Bank"})
+		if err != nil {
+			return err
+		}
+
+		if conn.Status != storage.StatusPending || conn.Auth.Started() {
+			t.Errorf("new connection = status %q, auth %+v, want pending without authorisation", conn.Status, conn.Auth)
+		}
+
+		mock, err := repo.Create(ctx, storage.Connection{Kind: storage.KindMock, Name: "Mock"})
+		if err != nil {
+			return err
+		}
+
+		if mock.Status != storage.StatusActive {
+			t.Errorf("mock status = %q, want active", mock.Status)
+		}
+
+		got, err := repo.SetAuthorisation(ctx, conn.ID, storage.ConnectionAuth{
+			StateHash: []byte{1, 2, 3}, ExpiresAt: expires, BankName: "Test Bank", BankCountry: "DE",
+		})
+		if err != nil {
+			return err
+		}
+
+		if !got.Auth.Started() || got.Auth.BankName != "Test Bank" || got.Auth.BankCountry != "DE" || !got.Auth.ExpiresAt.Equal(expires) {
+			t.Errorf("stored authorisation = %+v", got.Auth)
+		}
+
+		cleared, err := repo.ClearAuthorisation(ctx, conn.ID)
+		if err != nil {
+			return err
+		}
+
+		if cleared.Auth.Started() {
+			t.Errorf("cleared authorisation = %+v", cleared.Auth)
+		}
+
+		if _, err := repo.SetAuthorisation(ctx, conn.ID, storage.ConnectionAuth{
+			StateHash: []byte{4}, ExpiresAt: expires, BankName: "Test Bank", BankCountry: "DE",
+		}); err != nil {
+			return err
+		}
+
+		done, err := repo.CompleteAuthorisation(ctx, conn.ID, []byte("sealed"), consent)
+		if err != nil {
+			return err
+		}
+
+		if done.Status != storage.StatusActive || !done.ConsentExpiresAt.Equal(consent) ||
+			string(done.ProviderSession) != "sealed" || done.Auth.Started() {
+			t.Errorf("completed connection = %+v", done)
+		}
+
+		if _, err := repo.SetAuthorisation(ctx, uuid.New(), storage.ConnectionAuth{
+			StateHash: []byte{5}, ExpiresAt: expires, BankName: "Test Bank", BankCountry: "DE",
+		}); !errors.Is(err, storage.ErrNotFound) {
+			t.Errorf("unknown connection: %v, want ErrNotFound", err)
+		}
+
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("authorisation: %v", err)
+	}
+}
+
 func TestConnections_deleteRemovesItsLedger(t *testing.T) {
 	e := setUp(t)
 	ctx := context.Background()

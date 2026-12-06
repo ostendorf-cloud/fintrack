@@ -115,6 +115,13 @@ func toConnection(row sqlcgen.ProviderConnection) storage.Connection {
 		ConsentExpiresAt: fromTimestamp(row.ConsentExpiresAt),
 		LastSyncedAt:     fromTimestamp(row.LastSyncedAt),
 		CreatedAt:        row.CreatedAt.Time,
+		ProviderSession:  row.ProviderSession,
+		Auth: storage.ConnectionAuth{
+			StateHash:   row.AuthStateHash,
+			ExpiresAt:   fromTimestamp(row.AuthStateExpiresAt),
+			BankName:    row.AuthBankName.String,
+			BankCountry: row.AuthBankCountry.String,
+		},
 	}
 }
 
@@ -128,6 +135,7 @@ func (connections) Create(ctx context.Context, c storage.Connection) (storage.Co
 	row, err := q.CreateConnection(ctx, sqlcgen.CreateConnectionParams{
 		Kind:             string(c.Kind),
 		Name:             c.Name,
+		Status:           pgtype.Text{String: c.Kind.InitialStatus(), Valid: true},
 		ConsentExpiresAt: toTimestamp(c.ConsentExpiresAt),
 	})
 	if err != nil {
@@ -199,6 +207,63 @@ func (connections) SetSync(ctx context.Context, id uuid.UUID, s storage.Connecti
 		Status:           s.Status,
 		ConsentExpiresAt: toTimestamp(s.ConsentExpiresAt),
 		LastSyncedAt:     toTimestamp(s.LastSyncedAt),
+	})
+	if err != nil {
+		return storage.Connection{}, mapError(err)
+	}
+
+	return toConnection(row), nil
+}
+
+// SetAuthorisation stores the state hash and the bank of a started
+// authorisation.
+func (connections) SetAuthorisation(ctx context.Context, id uuid.UUID, a storage.ConnectionAuth) (storage.Connection, error) {
+	q, err := queries(ctx)
+	if err != nil {
+		return storage.Connection{}, err
+	}
+
+	row, err := q.SetConnectionAuthorisation(ctx, sqlcgen.SetConnectionAuthorisationParams{
+		ID:                 id,
+		AuthStateHash:      a.StateHash,
+		AuthStateExpiresAt: toTimestamp(a.ExpiresAt),
+		AuthBankName:       optText(a.BankName),
+		AuthBankCountry:    optText(a.BankCountry),
+	})
+	if err != nil {
+		return storage.Connection{}, mapError(err)
+	}
+
+	return toConnection(row), nil
+}
+
+// ClearAuthorisation drops a stored authorisation.
+func (connections) ClearAuthorisation(ctx context.Context, id uuid.UUID) (storage.Connection, error) {
+	q, err := queries(ctx)
+	if err != nil {
+		return storage.Connection{}, err
+	}
+
+	row, err := q.ClearConnectionAuthorisation(ctx, id)
+	if err != nil {
+		return storage.Connection{}, mapError(err)
+	}
+
+	return toConnection(row), nil
+}
+
+// CompleteAuthorisation stores the session, activates the connection and
+// drops the authorisation.
+func (connections) CompleteAuthorisation(ctx context.Context, id uuid.UUID, session []byte, consentExpiresAt time.Time) (storage.Connection, error) {
+	q, err := queries(ctx)
+	if err != nil {
+		return storage.Connection{}, err
+	}
+
+	row, err := q.CompleteConnectionAuthorisation(ctx, sqlcgen.CompleteConnectionAuthorisationParams{
+		ID:               id,
+		ProviderSession:  session,
+		ConsentExpiresAt: toTimestamp(consentExpiresAt),
 	})
 	if err != nil {
 		return storage.Connection{}, mapError(err)

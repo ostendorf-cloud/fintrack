@@ -40,6 +40,16 @@ func (k ConnectionKind) Valid() bool {
 // Entered reports whether the user enters the data of this kind by hand.
 func (k ConnectionKind) Entered() bool { return k == KindManual || k == KindBalanceOnly }
 
+// InitialStatus is the status of a new connection of this kind. A kind with a
+// consent starts pending, every other kind starts active.
+func (k ConnectionKind) InitialStatus() string {
+	if k == KindEnableBanking {
+		return StatusPending
+	}
+
+	return StatusActive
+}
+
 // Connection statuses.
 const (
 	StatusPending  = "pending"
@@ -64,7 +74,25 @@ type Connection struct {
 	ConsentExpiresAt time.Time
 	LastSyncedAt     time.Time
 	CreatedAt        time.Time
+
+	// ProviderSession is the session id of the provider, encrypted. It is
+	// empty for a kind without one. Never put it in a response or a log.
+	ProviderSession []byte
+	// Auth is the started authorisation. The zero value means none.
+	Auth ConnectionAuth
 }
+
+// ConnectionAuth is the authorisation a connection has started at its bank.
+// The state itself is never stored, only its hash.
+type ConnectionAuth struct {
+	StateHash   []byte
+	ExpiresAt   time.Time
+	BankName    string
+	BankCountry string
+}
+
+// Started reports whether an authorisation is stored.
+func (a ConnectionAuth) Started() bool { return len(a.StateHash) > 0 }
 
 // ConnectionSync is what a sync writes back to its connection.
 type ConnectionSync struct {
@@ -256,6 +284,13 @@ type ConnectionRepository interface {
 	Lock(ctx context.Context, id uuid.UUID) (Connection, error)
 	// SetSync writes the outcome of a sync.
 	SetSync(ctx context.Context, id uuid.UUID, s ConnectionSync) (Connection, error)
+	// SetAuthorisation stores a started authorisation, replacing an earlier one.
+	SetAuthorisation(ctx context.Context, id uuid.UUID, a ConnectionAuth) (Connection, error)
+	// ClearAuthorisation drops a stored authorisation.
+	ClearAuthorisation(ctx context.Context, id uuid.UUID) (Connection, error)
+	// CompleteAuthorisation stores the encrypted provider session and the end
+	// of the consent, sets the status active and drops the authorisation.
+	CompleteAuthorisation(ctx context.Context, id uuid.UUID, session []byte, consentExpiresAt time.Time) (Connection, error)
 	// Delete removes the connection with its accounts, balances,
 	// transactions and sync runs.
 	Delete(ctx context.Context, id uuid.UUID) error

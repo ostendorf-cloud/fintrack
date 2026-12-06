@@ -6,6 +6,7 @@ package httpapi
 import (
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -29,6 +30,9 @@ type app struct {
 	hasher       PasswordVerifier
 	sync         *ledgersync.Service
 	csrfKey      []byte
+	bank         EnableBankingClient
+	sessionKey   []byte
+	now          func() time.Time
 	clientIPs    *clientip.Resolver
 	loginByIP    *ratelimit.Limiter
 	loginByEmail *ratelimit.Limiter
