@@ -102,7 +102,13 @@ describe('AccountsView', () => {
     expect(screen.queryByLabelText(/Share of Shared account in percent/)).toBeNull()
   })
 
-  it('refuses a share outside 0.01 to 100 without calling the api', async () => {
+  it.each([
+    ['above 100', '100.5'],
+    ['zero', '0'],
+    ['negative', '-5'],
+    ['not a number', 'abc'],
+    ['empty', ''],
+  ])('refuses a share that is %s without calling the api', async (_name, value) => {
     const api = createFixtureApi()
     const patch = vi.spyOn(api, 'patchAccount')
     await renderView(AccountsView, api)
@@ -111,7 +117,7 @@ describe('AccountsView', () => {
 
     const input = screen.getByLabelText(/Share of Shared account in percent/)
     await user.clear(input)
-    await user.type(input, '100.5')
+    if (value !== '') await user.type(input, value)
     await user.click(screen.getByRole('button', { name: accounts.share.save }))
 
     expect(await screen.findByText(accounts.share.invalid)).toBeInTheDocument()
