@@ -1,0 +1,17 @@
+{
+  "title": "Sign in",
+  "lead": "Sign in with your fintrack account.",
+  "email": "Email",
+  "password": "Password",
+  "submit": "Sign in",
+  "submitting": "Signing in",
+  "validation": {
+    "email": "Please enter your email address.",
+    "password": "Please enter your password."
+  },
+  "errors": {
+    "unauthenticated": "The email or the password is wrong.",
+    "network": "The server cannot be reached. Check the connection.",
+    "generic": "Signing in failed. Try again."
+  }
+}

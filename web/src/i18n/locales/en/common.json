@@ -1,0 +1,14 @@
+{
+  "appName": "fintrack",
+  "skipToContent": "Skip to content",
+  "mainNavigation": "Main navigation",
+  "menu": "Menu",
+  "signedInAs": "Signed in as {email}",
+  "logout": "Sign out",
+  "loggingOut": "Signing out",
+  "logoutError": "Signing out failed.",
+  "placeholder": {
+    "title": "Not built yet",
+    "description": "This view follows in a later step."
+  }
+}
