@@ -1,0 +1,23 @@
+name: renovate
+
+# Per repository Renovate run, delegating to the organisation's shared reusable workflow.
+on:
+  schedule:
+    - cron: "27 * * * *"
+  workflow_dispatch:
+  issues:
+    types: [edited]
+  pull_request_target:
+    types: [edited]
+  workflow_run:
+    workflows: [checks]
+    types: [completed]
+    branches: ["renovate/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  renovate:
+    uses: ostendorf-cloud/workflows/.github/workflows/reusable-renovate.yaml@v0
+    secrets: inherit
