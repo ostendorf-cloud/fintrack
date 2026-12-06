@@ -44,8 +44,6 @@ const sessionNoHashJSON = `{"session_id":"fake-session-id","status":"AUTHORIZED"
 const sessionNoEndJSON = `{"session_id":"fake-session-id","status":"AUTHORIZED",` +
 	`"accounts":["uid-main"],"accounts_data":[{"uid":"uid-main","identification_hash":"hash-main"}]}`
 
-const sessionRevokedJSON = `{"session_id":"fake-session-id","status":"REVOKED"}`
-
 const mainDetailsJSON = `{"uid":"uid-main","account_id":{"iban":"DE00000000000000000000"},` +
 	`"name":"Main account","currency":"EUR","cash_account_type":"CACC"}`
 
@@ -630,20 +628,59 @@ func TestProvider_errorMapping(t *testing.T) {
 	}
 }
 
-func TestProvider_sessionStatusMapsToConsentExpired(t *testing.T) {
+func TestProvider_sessionStatus(t *testing.T) {
 	t.Parallel()
 
-	f := defaultAPI()
-	f.session = sessionRevokedJSON
-
-	p := newProvider(t, f)
-
-	if _, err := p.Accounts(context.Background()); !errors.Is(err, provider.ErrConsentExpired) {
-		t.Errorf("Accounts err = %v, want provider.ErrConsentExpired", err)
+	tests := []struct {
+		name   string
+		status string
+		want   error
+	}{
+		{"expired", "EXPIRED", provider.ErrConsentExpired},
+		{"closed", "CLOSED", provider.ErrConsentExpired},
+		{"revoked", "REVOKED", provider.ErrConsentExpired},
+		{"cancelled", "CANCELLED", provider.ErrConsentExpired},
+		{"invalid", "INVALID", provider.ErrConsentExpired},
+		{"pending authorization", "PENDING_AUTHORIZATION", enablebanking.ErrSessionNotAuthorised},
+		{"returned from bank", "RETURNED_FROM_BANK", enablebanking.ErrSessionNotAuthorised},
+		{"unknown status", "SOMETHING_NEW", enablebanking.ErrSessionNotAuthorised},
+		{"empty status", "", enablebanking.ErrSessionNotAuthorised},
 	}
 
-	if _, _, err := p.ConsentExpiry(context.Background()); !errors.Is(err, provider.ErrConsentExpired) {
-		t.Errorf("ConsentExpiry err = %v, want provider.ErrConsentExpired", err)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			f := defaultAPI()
+			f.session = `{"session_id":"fake-session-id","status":"` + tt.status + `"}`
+
+			p := newProvider(t, f)
+
+			calls := map[string]func() error{
+				"Accounts": func() error { _, err := p.Accounts(context.Background()); return err },
+				"ConsentExpiry": func() error {
+					_, _, err := p.ConsentExpiry(context.Background())
+
+					return err
+				},
+			}
+
+			for name, call := range calls {
+				err := call()
+				if !errors.Is(err, tt.want) {
+					t.Errorf("%s err = %v, want %v", name, err, tt.want)
+				}
+
+				// A session that ended is not one to authorise, and the reverse.
+				if errors.Is(err, provider.ErrConsentExpired) == errors.Is(err, enablebanking.ErrSessionNotAuthorised) {
+					t.Errorf("%s err = %v matches the other sentinel", name, err)
+				}
+
+				if err != nil && strings.Contains(err.Error(), "fake-session-id") {
+					t.Errorf("%s error carries the session id: %v", name, err)
+				}
+			}
+		})
 	}
 }
 

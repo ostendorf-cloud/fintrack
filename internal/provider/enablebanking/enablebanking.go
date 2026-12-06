@@ -53,6 +53,11 @@ var ErrNoTransactionID = errors.New("transaction has no entry reference and no t
 // map. The text never carries the value.
 var ErrInvalidResponse = errors.New("invalid response")
 
+// ErrSessionNotAuthorised means the session is not authorised yet, or its
+// status is unknown. The user has nothing to renew, so it is not
+// provider.ErrConsentExpired.
+var ErrSessionNotAuthorised = errors.New("session not authorised")
+
 // ErrUnknownAccount means the account id is not one of the session's accounts.
 var ErrUnknownAccount = errors.New("enablebanking: unknown account")
 
@@ -121,11 +126,20 @@ func (p *Provider) load(ctx context.Context) (*sessionInfo, error) {
 		return nil, mapError("get session", err)
 	}
 
-	// An expired or revoked session can come back as a value and not as an
-	// error.
+	// Only an authorised session is usable. A session that ended can come back
+	// as a value and not as an error. One that is not yet authorised has
+	// nothing to renew, and reading it would show no accounts as a success.
 	switch s.Status {
+	case eb.SessionAuthorized:
 	case eb.SessionExpired, eb.SessionClosed, eb.SessionRevoked, eb.SessionCancelled, eb.SessionInvalid:
-		return nil, fmt.Errorf("enablebanking: get session: %w", provider.ErrConsentExpired)
+		return nil, fmt.Errorf("enablebanking: get session: status %s: %w", s.Status, provider.ErrConsentExpired)
+	default:
+		name := string(s.Status)
+		if name == "" {
+			name = "empty"
+		}
+
+		return nil, fmt.Errorf("enablebanking: get session: status %s: %w", name, ErrSessionNotAuthorised)
 	}
 
 	info := &sessionInfo{uids: map[string]string{}, validUntil: s.ValidUntil}
