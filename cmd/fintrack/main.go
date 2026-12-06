@@ -151,14 +151,14 @@ func run() error {
 		return fmt.Errorf("fintrack: build http handler: %w", err)
 	}
 
-	err = httpserver.RunAdmin(ctx, httpserver.Config{
+	err = httpserver.RunMetrics(ctx, httpserver.Config{
 		Addr:    cfg.ListenAddr,
 		Handler: handlers.Public,
 		Logger:  logger,
 		// Failing readiness first lets a load balancer stop sending traffic
 		// before either listener stops accepting connections.
 		BeforeShutdown: healthRegistry.Drain,
-	}, httpserver.AdminConfig{
+	}, httpserver.MetricsConfig{
 		Addr:    cfg.AdminListenAddr,
 		Handler: handlers.Admin,
 	})
