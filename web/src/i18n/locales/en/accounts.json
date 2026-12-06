@@ -24,5 +24,18 @@
   },
   "archived": "Archived",
   "asOf": "as of {date}",
-  "noBalance": "No balance yet"
+  "noBalance": "No balance in the last {days} days",
+  "windowMore": "The last {days} days hold more balances than one page shows. The balance shown may not be the newest.",
+  "share": {
+    "label": "Share of {name} in percent",
+    "hint": "From 0.01 to 100",
+    "invalid": "Enter a number from 0.01 to 100, such as 50 or 33.33.",
+    "edit": "Edit share of {name}",
+    "editButton": "Edit",
+    "save": "Save",
+    "saving": "Saving",
+    "cancel": "Cancel",
+    "error": "Saving failed. Try again.",
+    "networkError": "The server is not reachable. Check your connection."
+  }
 }

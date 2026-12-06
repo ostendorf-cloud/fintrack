@@ -24,5 +24,18 @@
   },
   "archived": "Archiviert",
   "asOf": "Stand {date}",
-  "noBalance": "Noch kein Kontostand"
+  "noBalance": "Kein Kontostand in den letzten {days} Tagen",
+  "windowMore": "In den letzten {days} Tagen gibt es mehr Kontostände, als eine Seite zeigt. Der gezeigte ist womöglich nicht der neueste.",
+  "share": {
+    "label": "Anteil von {name} in Prozent",
+    "hint": "Von 0,01 bis 100",
+    "invalid": "Gib eine Zahl von 0.01 bis 100 ein, zum Beispiel 50 oder 33.33.",
+    "edit": "Anteil von {name} bearbeiten",
+    "editButton": "Bearbeiten",
+    "save": "Speichern",
+    "saving": "Speichert",
+    "cancel": "Abbrechen",
+    "error": "Speichern fehlgeschlagen. Versuche es erneut.",
+    "networkError": "Der Server ist nicht erreichbar. Prüfe deine Verbindung."
+  }
 }

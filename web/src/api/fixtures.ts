@@ -236,6 +236,12 @@ export function createFixtureApi(overrides: Partial<FintrackApi> = {}): FixtureA
         transactions[index] = next
         return Promise.resolve(next)
       },
+      patchAccount(id, patch) {
+        const found = fixtureAccounts.find((a) => a.id === id)
+        return found
+          ? Promise.resolve({ ...found, ...patch })
+          : Promise.reject(new Error(`no fixture account ${id}`))
+      },
       createRule(rule) {
         const created: Rule = { id: `rule-${rules.length + 1}`, ...rule }
         rules.push(created)

@@ -1,11 +1,14 @@
-import { screen, within } from '@testing-library/vue'
-import { describe, expect, it } from 'vitest'
+import { ApiError } from '@ostendorf-cloud/govue'
+import userEvent from '@testing-library/user-event'
+import { screen, waitFor, within } from '@testing-library/vue'
+import { describe, expect, it, vi } from 'vitest'
 
 import { createFixtureApi, fixtureIds } from '../api/fixtures'
-import type { Balance } from '../api/types'
 import accounts from '../i18n/locales/en/accounts.json'
 import { renderView } from '../testing/render'
 import AccountsView from './AccountsView.vue'
+
+const noBalance = accounts.noBalance.replace('{days}', '90')
 
 describe('AccountsView', () => {
   it('shows the latest balance and the share of each account', async () => {
@@ -23,47 +26,45 @@ describe('AccountsView', () => {
     expect(shared).toHaveTextContent(accounts.kind.checking)
   })
 
-  it('follows the cursor to find the latest balance', async () => {
-    const pages: Record<string, { items: Balance[]; next_cursor?: string }> = {
-      first: {
-        items: [
-          {
-            id: 'b1',
-            account_id: fixtureIds.checking,
-            amount: '10.00',
-            currency: 'EUR',
-            as_of: '2026-01-01',
-            source: 'manual',
-          },
-        ],
-        next_cursor: 'second',
-      },
-      second: {
-        items: [
-          {
-            id: 'b2',
-            account_id: fixtureIds.checking,
-            amount: '99.00',
-            currency: 'EUR',
-            as_of: '2026-12-01',
-            source: 'manual',
-          },
-        ],
-      },
-    }
+  it('asks for a window of the last 90 days, not for every page', async () => {
+    const api = createFixtureApi()
+    const list = vi.spyOn(api, 'listBalances')
+    await renderView(AccountsView, api)
+    await screen.findByRole('row', { name: /Main account/ })
+
+    const from = new Date(Date.now() - 90 * 86_400_000).toISOString().slice(0, 10)
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(list).toHaveBeenCalledWith(fixtureIds.checking, { from, limit: 500 })
+    expect(screen.queryByText(/more balances than one page/)).toBeNull()
+  })
+
+  it('says when the window holds more balances than one page', async () => {
     const api = createFixtureApi({
-      listBalances: (_id, range) => Promise.resolve(pages[range?.cursor ?? 'first']),
+      listBalances: (id) =>
+        Promise.resolve({
+          items: [
+            {
+              id: 'b1',
+              account_id: id,
+              amount: '10.00',
+              currency: 'EUR',
+              as_of: '2026-12-01',
+              source: 'manual',
+            },
+          ],
+          next_cursor: 'more',
+        }),
     })
     await renderView(AccountsView, api)
 
-    expect(await screen.findAllByText('€99.00')).not.toHaveLength(0)
+    expect(await screen.findAllByText(/more balances than one page/)).toHaveLength(1)
   })
 
-  it('says so for an account without a balance', async () => {
+  it('says so for an account without a balance in the window', async () => {
     const api = createFixtureApi({ listBalances: () => Promise.resolve({ items: [] }) })
     await renderView(AccountsView, api)
 
-    expect(await screen.findAllByText(accounts.noBalance)).toHaveLength(2)
+    expect(await screen.findAllByText(noBalance)).toHaveLength(2)
   })
 
   it('shows an empty state without accounts', async () => {
@@ -79,5 +80,59 @@ describe('AccountsView', () => {
     const shared = await screen.findByRole('row', { name: /Shared account/ })
     expect(shared).toHaveTextContent(/50\s?%/)
     expect(shared).toHaveTextContent('Girokonto')
+  })
+
+  it('edits the share inline and patches only the share', async () => {
+    const api = createFixtureApi()
+    const patch = vi.spyOn(api, 'patchAccount')
+    await renderView(AccountsView, api)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit share of Shared account' }))
+
+    const input = screen.getByLabelText(/Share of Shared account in percent/)
+    await user.clear(input)
+    await user.type(input, '33.33')
+    await user.click(screen.getByRole('button', { name: accounts.share.save }))
+
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith(fixtureIds.shared, { share_percent: '33.33' }),
+    )
+    const row = await screen.findByRole('row', { name: /Shared account/ })
+    await waitFor(() => expect(row).toHaveTextContent('33.33%'))
+    expect(screen.queryByLabelText(/Share of Shared account in percent/)).toBeNull()
+  })
+
+  it('refuses a share outside 0.01 to 100 without calling the api', async () => {
+    const api = createFixtureApi()
+    const patch = vi.spyOn(api, 'patchAccount')
+    await renderView(AccountsView, api)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit share of Shared account' }))
+
+    const input = screen.getByLabelText(/Share of Shared account in percent/)
+    await user.clear(input)
+    await user.type(input, '100.5')
+    await user.click(screen.getByRole('button', { name: accounts.share.save }))
+
+    expect(await screen.findByText(accounts.share.invalid)).toBeInTheDocument()
+    expect(patch).not.toHaveBeenCalled()
+  })
+
+  it('keeps the old share and shows the error when saving fails', async () => {
+    const api = createFixtureApi({
+      patchAccount: () =>
+        Promise.reject(new ApiError({ code: 'internal', message: 'boom', status: 500 })),
+    })
+    await renderView(AccountsView, api)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Edit share of Shared account' }))
+    const input = screen.getByLabelText(/Share of Shared account in percent/)
+    await user.clear(input)
+    await user.type(input, '40')
+    await user.click(screen.getByRole('button', { name: accounts.share.save }))
+
+    expect(await screen.findByText(accounts.share.error)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: accounts.share.cancel }))
+    expect(await screen.findByRole('row', { name: /Shared account/ })).toHaveTextContent('50%')
   })
 })
