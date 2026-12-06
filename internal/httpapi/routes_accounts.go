@@ -98,12 +98,12 @@ type createBalanceRequest struct {
 }
 
 func registerAccounts(mux *http.ServeMux, route func(http.Handler) http.Handler, a *app) {
-	mux.Handle("GET /api/v1/accounts", route(handle(a.listAccounts)))
-	mux.Handle("POST /api/v1/accounts", route(handle(a.createAccount)))
-	mux.Handle("GET /api/v1/accounts/{id}", route(handle(a.getAccount)))
-	mux.Handle("PATCH /api/v1/accounts/{id}", route(handle(a.patchAccount)))
-	mux.Handle("GET /api/v1/accounts/{id}/balances", route(handle(a.listBalances)))
-	mux.Handle("POST /api/v1/accounts/{id}/balances", route(handle(a.createBalance)))
+	mux.Handle("GET /api/v1/accounts", route(handle(a.requireSession(a.listAccounts))))
+	mux.Handle("POST /api/v1/accounts", route(handle(a.requireSession(a.createAccount))))
+	mux.Handle("GET /api/v1/accounts/{id}", route(handle(a.requireSession(a.getAccount))))
+	mux.Handle("PATCH /api/v1/accounts/{id}", route(handle(a.requireSession(a.patchAccount))))
+	mux.Handle("GET /api/v1/accounts/{id}/balances", route(handle(a.requireSession(a.listBalances))))
+	mux.Handle("POST /api/v1/accounts/{id}/balances", route(handle(a.requireSession(a.createBalance))))
 }
 
 // parseShare reads a share percent from "0.01" to "100".

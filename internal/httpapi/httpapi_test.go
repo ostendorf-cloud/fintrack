@@ -437,12 +437,11 @@ func TestEveryDocumentedRouteIsServed(t *testing.T) {
 		implemented[route] = true
 	}
 
-	// The routes of issue 4 have their own tests in ledger_test.go.
-	for _, route := range documentedRoutes(t) {
-		if strings.Contains(route, "/provider-connections") || strings.Contains(route, "/accounts") ||
-			strings.Contains(route, "/transactions") {
-			implemented[route] = true
-		}
+	// The routes of issue 4 have their own tests in ledger_test.go. They still
+	// answer 401 without a session, before any validation.
+	ledger := func(route string) bool {
+		return strings.Contains(route, "/provider-connections") || strings.Contains(route, "/accounts") ||
+			strings.Contains(route, "/transactions")
 	}
 
 	for _, route := range documentedRoutes(t) {
@@ -455,6 +454,10 @@ func TestEveryDocumentedRouteIsServed(t *testing.T) {
 
 		if rec := do(h.Public, method, path, "", nil, nil); rec.Code != http.StatusUnauthorized {
 			t.Errorf("%s without session = %d, want 401", route, rec.Code)
+		}
+
+		if ledger(route) {
+			continue
 		}
 
 		rec := do(h.Public, method, path, "", cookies, header)

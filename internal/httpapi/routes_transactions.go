@@ -112,11 +112,11 @@ type patchTransactionRequest struct {
 }
 
 func registerTransactions(mux *http.ServeMux, route func(http.Handler) http.Handler, a *app) {
-	mux.Handle("GET /api/v1/transactions", route(handle(a.listTransactions)))
-	mux.Handle("GET /api/v1/transactions/{id}", route(handle(a.getTransaction)))
-	mux.Handle("PATCH /api/v1/transactions/{id}", route(handle(a.patchManualTransaction)))
-	mux.Handle("POST /api/v1/accounts/{id}/transactions", route(handle(a.createTransaction)))
-	mux.Handle("DELETE /api/v1/transactions/{id}", route(handle(a.deleteTransaction)))
+	mux.Handle("GET /api/v1/transactions", route(handle(a.requireSession(a.listTransactions))))
+	mux.Handle("GET /api/v1/transactions/{id}", route(handle(a.requireSession(a.getTransaction))))
+	mux.Handle("PATCH /api/v1/transactions/{id}", route(handle(a.requireSession(a.patchManualTransaction))))
+	mux.Handle("POST /api/v1/accounts/{id}/transactions", route(handle(a.requireSession(a.createTransaction))))
+	mux.Handle("DELETE /api/v1/transactions/{id}", route(handle(a.requireSession(a.deleteTransaction))))
 }
 
 func checkStatus(field, s string) (string, error) {

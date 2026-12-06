@@ -44,6 +44,18 @@ type list[T any] struct {
 	NextCursor string `json:"next_cursor,omitempty"`
 }
 
+// requireSession answers 401 before the handler reads a path, a query or a
+// body, so an unauthenticated call never sees a validation error.
+func (a *app) requireSession(h api.HandlerFunc) api.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		if _, err := a.requireCaller(r); err != nil {
+			return err
+		}
+
+		return h(w, r)
+	}
+}
+
 // scoped runs fn in the tenant scope of the caller. A storage sentinel leaves
 // as the matching API error.
 func (a *app) scoped(r *http.Request, fn func(ctx context.Context) error) error {

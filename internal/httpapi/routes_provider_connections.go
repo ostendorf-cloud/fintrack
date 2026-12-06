@@ -64,12 +64,12 @@ type importResponse struct {
 }
 
 func registerProviderConnections(mux *http.ServeMux, route func(http.Handler) http.Handler, a *app) {
-	mux.Handle("GET /api/v1/provider-connections", route(handle(a.listConnections)))
-	mux.Handle("POST /api/v1/provider-connections", route(handle(a.createConnection)))
-	mux.Handle("GET /api/v1/provider-connections/{id}", route(handle(a.getConnection)))
-	mux.Handle("DELETE /api/v1/provider-connections/{id}", route(handle(a.deleteConnection)))
-	mux.Handle("POST /api/v1/provider-connections/{id}/sync", route(handle(a.syncConnection)))
-	mux.Handle("POST /api/v1/provider-connections/{id}/import", route(handle(a.importConnection)))
+	mux.Handle("GET /api/v1/provider-connections", route(handle(a.requireSession(a.listConnections))))
+	mux.Handle("POST /api/v1/provider-connections", route(handle(a.requireSession(a.createConnection))))
+	mux.Handle("GET /api/v1/provider-connections/{id}", route(handle(a.requireSession(a.getConnection))))
+	mux.Handle("DELETE /api/v1/provider-connections/{id}", route(handle(a.requireSession(a.deleteConnection))))
+	mux.Handle("POST /api/v1/provider-connections/{id}/sync", route(handle(a.requireSession(a.syncConnection))))
+	mux.Handle("POST /api/v1/provider-connections/{id}/import", route(handle(a.requireSession(a.importConnection))))
 }
 
 func (a *app) listConnections(w http.ResponseWriter, r *http.Request) error {
@@ -253,7 +253,9 @@ func (a *app) importConnection(w http.ResponseWriter, r *http.Request) error {
 		return storageError(err)
 	}
 
-	return api.Write(w, http.StatusOK, importResponse{Imported: res.Imported, Skipped: res.Skipped})
+	// The contract has no third counter, so a row the file changed counts as
+	// imported. Skipped rows are the unchanged ones.
+	return api.Write(w, http.StatusOK, importResponse{Imported: res.Imported + res.Updated, Skipped: res.Skipped})
 }
 
 // readImportForm streams the multipart body. It keeps the part file in memory
