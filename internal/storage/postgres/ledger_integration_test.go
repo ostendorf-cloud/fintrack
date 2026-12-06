@@ -304,6 +304,59 @@ func TestBalances_manualConflictAndProviderUpsert(t *testing.T) {
 	}
 }
 
+func TestConnections_retryNotBefore(t *testing.T) {
+	e := setUp(t)
+	ctx := context.Background()
+	tenant, _ := e.seedTenant(t)
+
+	until := time.Now().Add(90 * time.Second).UTC().Truncate(time.Microsecond)
+
+	err := e.store.WithTenant(ctx, tenant.ID, func(ctx context.Context) error {
+		repo := e.store.Connections()
+
+		conn, err := repo.Create(ctx, storage.Connection{Kind: storage.KindMock, Name: "Mock"})
+		if err != nil {
+			return err
+		}
+
+		if !conn.RetryNotBefore.IsZero() {
+			t.Errorf("new connection RetryNotBefore = %v, want zero", conn.RetryNotBefore)
+		}
+
+		set, err := repo.SetRetryNotBefore(ctx, conn.ID, until)
+		if err != nil {
+			return err
+		}
+
+		got, err := repo.Get(ctx, conn.ID)
+		if err != nil {
+			return err
+		}
+
+		if !set.RetryNotBefore.Equal(until) || !got.RetryNotBefore.Equal(until) {
+			t.Errorf("RetryNotBefore = %v and %v, want %v", set.RetryNotBefore, got.RetryNotBefore, until)
+		}
+
+		cleared, err := repo.SetRetryNotBefore(ctx, conn.ID, time.Time{})
+		if err != nil {
+			return err
+		}
+
+		if !cleared.RetryNotBefore.IsZero() {
+			t.Errorf("cleared RetryNotBefore = %v, want zero", cleared.RetryNotBefore)
+		}
+
+		if _, err := repo.SetRetryNotBefore(ctx, uuid.New(), until); !errors.Is(err, storage.ErrNotFound) {
+			t.Errorf("unknown connection: %v, want ErrNotFound", err)
+		}
+
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("retry not before: %v", err)
+	}
+}
+
 func TestConnections_authorisation(t *testing.T) {
 	e := setUp(t)
 	ctx := context.Background()

@@ -24,6 +24,12 @@ SET status = sqlc.arg(status),
 WHERE id = sqlc.arg(id)
 RETURNING *;
 
+-- name: SetConnectionRetryNotBefore :one
+UPDATE provider_connections
+SET retry_not_before = sqlc.narg(retry_not_before)
+WHERE id = sqlc.arg(id)
+RETURNING *;
+
 -- name: SetConnectionAuthorisation :one
 UPDATE provider_connections
 SET auth_state_hash = sqlc.arg(auth_state_hash),

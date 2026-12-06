@@ -66,6 +66,7 @@ type ProviderConnection struct {
 	AuthStateExpiresAt pgtype.Timestamptz
 	AuthBankName       pgtype.Text
 	AuthBankCountry    pgtype.Text
+	RetryNotBefore     pgtype.Timestamptz
 }
 
 type Rule struct {

@@ -19,7 +19,7 @@ SET auth_state_hash = NULL,
     auth_bank_name = NULL,
     auth_bank_country = NULL
 WHERE id = $1
-RETURNING id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country
+RETURNING id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country, retry_not_before
 `
 
 func (q *Queries) ClearConnectionAuthorisation(ctx context.Context, id uuid.UUID) (ProviderConnection, error) {
@@ -39,6 +39,7 @@ func (q *Queries) ClearConnectionAuthorisation(ctx context.Context, id uuid.UUID
 		&i.AuthStateExpiresAt,
 		&i.AuthBankName,
 		&i.AuthBankCountry,
+		&i.RetryNotBefore,
 	)
 	return i, err
 }
@@ -53,7 +54,7 @@ SET provider_session = $1,
     auth_bank_name = NULL,
     auth_bank_country = NULL
 WHERE id = $3
-RETURNING id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country
+RETURNING id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country, retry_not_before
 `
 
 type CompleteConnectionAuthorisationParams struct {
@@ -79,6 +80,7 @@ func (q *Queries) CompleteConnectionAuthorisation(ctx context.Context, arg Compl
 		&i.AuthStateExpiresAt,
 		&i.AuthBankName,
 		&i.AuthBankCountry,
+		&i.RetryNotBefore,
 	)
 	return i, err
 }
@@ -86,7 +88,7 @@ func (q *Queries) CompleteConnectionAuthorisation(ctx context.Context, arg Compl
 const createConnection = `-- name: CreateConnection :one
 INSERT INTO provider_connections (tenant_id, kind, name, status, consent_expires_at)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, COALESCE($3::text, 'active'), $4)
-RETURNING id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country
+RETURNING id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country, retry_not_before
 `
 
 type CreateConnectionParams struct {
@@ -118,6 +120,7 @@ func (q *Queries) CreateConnection(ctx context.Context, arg CreateConnectionPara
 		&i.AuthStateExpiresAt,
 		&i.AuthBankName,
 		&i.AuthBankCountry,
+		&i.RetryNotBefore,
 	)
 	return i, err
 }
@@ -176,7 +179,7 @@ func (q *Queries) DeleteConnectionTransactions(ctx context.Context, connectionID
 }
 
 const getConnection = `-- name: GetConnection :one
-SELECT id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country FROM provider_connections
+SELECT id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country, retry_not_before FROM provider_connections
 WHERE id = $1
 `
 
@@ -197,12 +200,13 @@ func (q *Queries) GetConnection(ctx context.Context, id uuid.UUID) (ProviderConn
 		&i.AuthStateExpiresAt,
 		&i.AuthBankName,
 		&i.AuthBankCountry,
+		&i.RetryNotBefore,
 	)
 	return i, err
 }
 
 const listConnections = `-- name: ListConnections :many
-SELECT id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country FROM provider_connections
+SELECT id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country, retry_not_before FROM provider_connections
 ORDER BY created_at, id
 `
 
@@ -229,6 +233,7 @@ func (q *Queries) ListConnections(ctx context.Context) ([]ProviderConnection, er
 			&i.AuthStateExpiresAt,
 			&i.AuthBankName,
 			&i.AuthBankCountry,
+			&i.RetryNotBefore,
 		); err != nil {
 			return nil, err
 		}
@@ -241,7 +246,7 @@ func (q *Queries) ListConnections(ctx context.Context) ([]ProviderConnection, er
 }
 
 const lockConnection = `-- name: LockConnection :one
-SELECT id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country FROM provider_connections
+SELECT id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country, retry_not_before FROM provider_connections
 WHERE id = $1
 FOR UPDATE
 `
@@ -263,6 +268,7 @@ func (q *Queries) LockConnection(ctx context.Context, id uuid.UUID) (ProviderCon
 		&i.AuthStateExpiresAt,
 		&i.AuthBankName,
 		&i.AuthBankCountry,
+		&i.RetryNotBefore,
 	)
 	return i, err
 }
@@ -274,7 +280,7 @@ SET auth_state_hash = $1,
     auth_bank_name = $3,
     auth_bank_country = $4
 WHERE id = $5
-RETURNING id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country
+RETURNING id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country, retry_not_before
 `
 
 type SetConnectionAuthorisationParams struct {
@@ -308,6 +314,41 @@ func (q *Queries) SetConnectionAuthorisation(ctx context.Context, arg SetConnect
 		&i.AuthStateExpiresAt,
 		&i.AuthBankName,
 		&i.AuthBankCountry,
+		&i.RetryNotBefore,
+	)
+	return i, err
+}
+
+const setConnectionRetryNotBefore = `-- name: SetConnectionRetryNotBefore :one
+UPDATE provider_connections
+SET retry_not_before = $1
+WHERE id = $2
+RETURNING id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country, retry_not_before
+`
+
+type SetConnectionRetryNotBeforeParams struct {
+	RetryNotBefore pgtype.Timestamptz
+	ID             uuid.UUID
+}
+
+func (q *Queries) SetConnectionRetryNotBefore(ctx context.Context, arg SetConnectionRetryNotBeforeParams) (ProviderConnection, error) {
+	row := q.db.QueryRow(ctx, setConnectionRetryNotBefore, arg.RetryNotBefore, arg.ID)
+	var i ProviderConnection
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Kind,
+		&i.Name,
+		&i.Status,
+		&i.ConsentExpiresAt,
+		&i.LastSyncedAt,
+		&i.CreatedAt,
+		&i.ProviderSession,
+		&i.AuthStateHash,
+		&i.AuthStateExpiresAt,
+		&i.AuthBankName,
+		&i.AuthBankCountry,
+		&i.RetryNotBefore,
 	)
 	return i, err
 }
@@ -318,7 +359,7 @@ SET status = $1,
     consent_expires_at = $2,
     last_synced_at = COALESCE($3, last_synced_at)
 WHERE id = $4
-RETURNING id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country
+RETURNING id, tenant_id, kind, name, status, consent_expires_at, last_synced_at, created_at, provider_session, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country, retry_not_before
 `
 
 type UpdateConnectionSyncParams struct {
@@ -350,6 +391,7 @@ func (q *Queries) UpdateConnectionSync(ctx context.Context, arg UpdateConnection
 		&i.AuthStateExpiresAt,
 		&i.AuthBankName,
 		&i.AuthBankCountry,
+		&i.RetryNotBefore,
 	)
 	return i, err
 }
