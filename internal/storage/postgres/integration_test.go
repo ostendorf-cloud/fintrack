@@ -52,7 +52,7 @@ END $$`
 	shippedRole = "fintrack_app"
 )
 
-var ledgerTables = []string{"tenants", "users", "provider_connections", "accounts", "categories", "projects", "rules", "transactions"}
+var ledgerTables = []string{"tenants", "users", "provider_connections", "accounts", "categories", "projects", "rules", "transactions", "tags", "transaction_tags"}
 
 // grantStatements reads the shipped grants files, so the test role holds
 // exactly what the real role holds and nothing more.
@@ -175,6 +175,7 @@ func (e env) seedLedger(t *testing.T, tenantID uuid.UUID) (accountID, connection
 	connectionID = uuid.New()
 	categoryID := uuid.New()
 	projectID := uuid.New()
+	tagID := uuid.New()
 
 	stmts := []struct {
 		sql  string
@@ -187,6 +188,9 @@ func (e env) seedLedger(t *testing.T, tenantID uuid.UUID) (accountID, connection
 		{`INSERT INTO rules (tenant_id, category_id) VALUES ($1, $2)`, []any{tenantID, categoryID}},
 		{`INSERT INTO transactions (tenant_id, account_id, source, external_id, status, amount, currency)
 		  VALUES ($1, $2, 'provider', 'tx-1', 'booked', -12.50, 'EUR')`, []any{tenantID, accountID}},
+		{`INSERT INTO tags (id, tenant_id, name) VALUES ($1, $2, 'Holiday')`, []any{tagID, tenantID}},
+		{`INSERT INTO transaction_tags (tenant_id, transaction_id, tag_id)
+		  SELECT tenant_id, id, $2 FROM transactions WHERE tenant_id = $1`, []any{tenantID, tagID}},
 	}
 
 	for _, s := range stmts {

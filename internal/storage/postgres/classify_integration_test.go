@@ -196,16 +196,23 @@ func TestClassification_repositories(t *testing.T) {
 				t.Errorf("Tags.List = %v, %v, want none", tags, err)
 			}
 
-			// A category of another tenant is no valid reference either.
-			_, err := e.store.Categories().Create(ctx, storage.Category{Name: "Child", ParentID: &cat.ID})
-			if !errors.Is(err, storage.ErrBadReference) {
-				t.Errorf("Create with foreign parent = %v, want ErrBadReference", err)
-			}
-
 			return nil
 		})
 		if err != nil {
 			t.Fatal(err)
+		}
+	})
+
+	t.Run("a foreign parent category is a bad reference", func(t *testing.T) {
+		// The failed insert aborts the transaction, so the scope must return
+		// the error instead of trying to commit.
+		err := e.store.WithTenant(ctx, other.ID, func(ctx context.Context) error {
+			_, err := e.store.Categories().Create(ctx, storage.Category{Name: "Child", ParentID: &cat.ID})
+
+			return err
+		})
+		if !errors.Is(err, storage.ErrBadReference) {
+			t.Errorf("Create with foreign parent = %v, want ErrBadReference", err)
 		}
 	})
 
