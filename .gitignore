@@ -1,0 +1,33 @@
+# macOS
+.DS_Store
+
+# Agents
+.claude/settings.local.json
+.claude/.cc-writes/
+.claude/worktrees/
+
+# Go
+*.exe
+*.test
+*.out
+*.prof
+coverage.out
+bin/
+
+# Node
+node_modules/
+dist/
+coverage/
+*.log
+*.tsbuildinfo
+.eslintcache
+.pnpm-store/
+
+# Local secrets. .env.example stays tracked, nothing else named *.env does.
+*.env
+.env
+*.pem
+*.key
+
+# Task's scratch directory
+.task/
