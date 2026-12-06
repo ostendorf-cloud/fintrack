@@ -252,7 +252,7 @@ func TestClassification_repositories(t *testing.T) {
 	})
 
 	t.Run("a rule run keeps a field set by hand after the read", func(t *testing.T) {
-		id := e.seedTransaction(t, tenant.ID, accountID, "-30.00", "2026-03-06", "Fixture Cafe")
+		id := e.seedTransaction(t, tenant.ID, accountID, "-30.00", "2026-04-06", "Fixture Cafe")
 
 		err := e.store.WithTenant(ctx, tenant.ID, func(ctx context.Context) error {
 			// The rule run read the row without a manual field.
