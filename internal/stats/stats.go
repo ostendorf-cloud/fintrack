@@ -8,7 +8,13 @@
 //
 // Definitions:
 //
-//   - A booked transaction with a positive amount is income.
+//   - A booked transaction with a positive amount is a refund when its
+//     creditor equals, ignoring case and outer space, the creditor of a
+//     negative transaction booked on the same day or earlier. The latest
+//     such charge is the one it refunds. Any other positive amount is income.
+//   - A refund lowers the cost sum its charge belongs to: fixed costs for a
+//     recurring charge, spent for any other. It lowers the category amount of
+//     its own category. A net negative sum is a net credit.
 //   - A recurring charge is a run of negative transactions of one creditor
 //     with the same interval and a similar amount, see detect.go.
 //     Its charges are the fixed costs of their months.
@@ -240,11 +246,12 @@ func (s *Service) Trend(ctx context.Context, from, to Month) ([]Leftover, error)
 
 	fixed := fixedCharges(entries)
 	expected := settleRunningMonth(entries, fixed, currency, now)
+	refunds := refundLinks(entries)
 
 	var out []Leftover
 
 	for m := from; !to.before(m); m = m.next() {
-		l := leftoverOf(entries, fixed, m, currency)
+		l := leftoverOf(entries, fixed, refunds, m, currency)
 
 		if m == MonthOf(now) {
 			l.addFixed(expected)
@@ -266,9 +273,43 @@ func monthsBetween(from, to Month) int {
 	return (to.Year-from.Year)*12 + int(to.Month) - int(from.Month)
 }
 
+// refundLinks maps the index of every refund to the index of the charge it
+// refunds. A positive entry is a refund when a negative entry of the same
+// creditor lies on the same day or earlier. The latest such charge wins.
+func refundLinks(entries []entry) map[int]int {
+	links := map[int]int{}
+
+	for i, e := range entries {
+		name := strings.ToLower(strings.TrimSpace(e.creditor))
+		if name == "" || e.amount.Sign() <= 0 {
+			continue
+		}
+
+		best, found := 0, false
+
+		for j, c := range entries {
+			if c.amount.Sign() >= 0 || c.date.After(e.date) ||
+				strings.ToLower(strings.TrimSpace(c.creditor)) != name {
+				continue
+			}
+
+			if !found || c.date.After(entries[best].date) {
+				best, found = j, true
+			}
+		}
+
+		if found {
+			links[i] = best
+		}
+	}
+
+	return links
+}
+
 // leftoverOf sums one month. fixed marks the entries that are recurring
-// charges, by index into entries.
-func leftoverOf(entries []entry, fixed map[int]bool, m Month, currency string) Leftover {
+// charges and refunds links each refund to its charge, both by index into
+// entries.
+func leftoverOf(entries []entry, fixed map[int]bool, refunds map[int]int, m Month, currency string) Leftover {
 	l := Leftover{Month: m, Currency: currency}
 
 	for i, e := range entries {
@@ -276,7 +317,13 @@ func leftoverOf(entries []entry, fixed map[int]bool, m Month, currency string) L
 			continue
 		}
 
+		charge, refund := refunds[i]
+
 		switch {
+		case refund && fixed[charge]:
+			l.FixedCosts = l.FixedCosts.Sub(e.amount)
+		case refund:
+			l.Spent = l.Spent.Sub(e.amount)
 		case e.amount.Sign() > 0:
 			l.Income = l.Income.Add(e.amount)
 		case fixed[i]:
@@ -292,16 +339,22 @@ func leftoverOf(entries []entry, fixed map[int]bool, m Month, currency string) L
 }
 
 // Categories answers the spending per category from from to to, both
-// inclusive, largest first. Only negative amounts count.
+// inclusive, largest first. An expense counts positive and a refund lowers
+// the amount of its own category. A positive amount that refunds nothing is
+// income and is left out. The history before from is read to find the charge
+// of a refund.
 func (s *Service) Categories(ctx context.Context, from, to time.Time) ([]CategorySpend, error) {
 	if to.Before(from) {
 		return nil, ErrRange
 	}
 
-	entries, currency, err := s.load(ctx, from, to)
+	entries, currency, err := s.load(ctx, dateOnly(from).AddDate(0, -lookbackMonths, 0), to)
 	if err != nil {
 		return nil, err
 	}
+
+	refunds := refundLinks(entries)
+	from, to = dateOnly(from), dateOnly(to)
 
 	type key struct {
 		id  uuid.UUID
@@ -310,8 +363,12 @@ func (s *Service) Categories(ctx context.Context, from, to time.Time) ([]Categor
 
 	sums := map[key]money.Decimal{}
 
-	for _, e := range entries {
-		if e.amount.Sign() >= 0 {
+	for i, e := range entries {
+		if e.date.Before(from) || e.date.After(to) {
+			continue
+		}
+
+		if _, refund := refunds[i]; !refund && e.amount.Sign() >= 0 {
 			continue
 		}
 
@@ -320,7 +377,7 @@ func (s *Service) Categories(ctx context.Context, from, to time.Time) ([]Categor
 			k = key{id: *e.categoryID, set: true}
 		}
 
-		sums[k] = sums[k].Add(e.amount.Neg())
+		sums[k] = sums[k].Sub(e.amount)
 	}
 
 	out := make([]CategorySpend, 0, len(sums))
