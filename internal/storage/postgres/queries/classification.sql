@@ -21,12 +21,17 @@ UPDATE transactions
 SET category_id = $2, project_id = $3, tax_year = $4, tax_note = $5, manual_fields = $6
 WHERE id = $1;
 
--- A rule run leaves manual_fields alone.
+-- A rule run leaves manual_fields alone. It also keeps every column whose field
+-- is in manual_fields at the moment of the write. The update re-reads the row
+-- after a concurrent patch commits, so a manual value is never overwritten.
 
 -- name: ApplyRuleResult :exec
 UPDATE transactions
-SET category_id = $2, project_id = $3, tax_year = $4, tax_note = $5
-WHERE id = $1;
+SET category_id = CASE WHEN 'category_id' = ANY (manual_fields) THEN category_id ELSE sqlc.narg('category_id')::uuid END,
+    project_id  = CASE WHEN 'project_id' = ANY (manual_fields) THEN project_id ELSE sqlc.narg('project_id')::uuid END,
+    tax_year    = CASE WHEN 'tax_flag' = ANY (manual_fields) THEN tax_year ELSE sqlc.narg('tax_year')::integer END,
+    tax_note    = CASE WHEN 'tax_flag' = ANY (manual_fields) THEN tax_note ELSE sqlc.arg('tax_note')::text END
+WHERE id = sqlc.arg('id');
 
 -- name: ClearTransactionTags :exec
 DELETE FROM transaction_tags WHERE transaction_id = $1;

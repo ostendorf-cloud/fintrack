@@ -251,6 +251,46 @@ func TestClassification_repositories(t *testing.T) {
 		}
 	})
 
+	t.Run("a rule run keeps a field set by hand after the read", func(t *testing.T) {
+		id := e.seedTransaction(t, tenant.ID, accountID, "-30.00", "2026-03-06", "Fixture Cafe")
+
+		err := e.store.WithTenant(ctx, tenant.ID, func(ctx context.Context) error {
+			// The rule run read the row without a manual field.
+			inputs, err := e.store.Classification().RuleInputs(ctx)
+			if err != nil || len(inputs) == 0 {
+				return errors.Join(err, errors.New("no rule inputs"))
+			}
+
+			// A patch commits between the read and the write.
+			if _, err := e.admin.Exec(ctx,
+				`UPDATE transactions SET category_id = $2, manual_fields = ARRAY['category_id'] WHERE id = $1`,
+				id, cat.ID); err != nil {
+				return err
+			}
+
+			return e.store.Classification().Apply(ctx, []storage.ClassificationUpdate{{ID: id, TaxFlag: &storage.TaxFlag{TaxYear: 2026}}})
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var category *uuid.UUID
+
+		var year *int
+
+		if err := e.admin.QueryRow(ctx, `SELECT category_id, tax_year FROM transactions WHERE id = $1`, id).Scan(&category, &year); err != nil {
+			t.Fatal(err)
+		}
+
+		if category == nil || *category != cat.ID {
+			t.Errorf("category = %v, want the manual value %v", category, cat.ID)
+		}
+
+		if year == nil || *year != 2026 {
+			t.Errorf("tax_year = %v, want 2026 from the rule", year)
+		}
+	})
+
 	t.Run("stats entries carry the account share", func(t *testing.T) {
 		if _, err := e.admin.Exec(ctx, `UPDATE accounts SET share_percent = 50 WHERE id = $1`, accountID); err != nil {
 			t.Fatal(err)
