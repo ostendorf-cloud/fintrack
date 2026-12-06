@@ -7,8 +7,20 @@
 // whichever the header uses. Column names are case insensitive. Required
 // columns are booking_date, amount and currency. Optional ones are
 // value_date, creditor, debtor, remittance, bank_code, status and
-// external_id. Dates are YYYY-MM-DD or DD.MM.YYYY. An amount uses a dot or a
-// comma as decimal separator.
+// external_id. Dates are YYYY-MM-DD or DD.MM.YYYY.
+//
+// The file must be valid UTF-8 without NUL bytes. A file in another encoding
+// is rejected, never guessed.
+//
+// An amount uses a dot or a comma as decimal separator. The other one may
+// group thousands. The separator is chosen once per file from the whole
+// amount column. A value with both separators names it (the last one is the
+// decimal), a value with one separator and one to two or four and more digits
+// behind it names it, and a separator that repeats ("1.234.567") groups
+// thousands. A value with a single separator followed by exactly three digits
+// ("1.234", "-1,500") is ambiguous. It takes the separator of the file. When
+// no other value names one, the file is rejected with a row error. Values that
+// name different decimal separators reject the file too.
 //
 // A row without external_id gets a stable id derived from its content and
 // from how often the same content occurred before it in the file, so a second
@@ -26,6 +38,7 @@ import (
 	"io"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ostendorf-cloud/fintrack/internal/money"
 	"github.com/ostendorf-cloud/fintrack/internal/provider"
@@ -59,6 +72,14 @@ func Parse(r io.Reader) (provider.Statement, error) {
 		return provider.Statement{}, fmt.Errorf("%w: the file is empty", provider.ErrInvalidFile)
 	}
 
+	if !utf8.Valid(data) {
+		return provider.Statement{}, fmt.Errorf("%w: the file is not valid UTF-8", provider.ErrInvalidFile)
+	}
+
+	if bytes.IndexByte(data, 0) >= 0 {
+		return provider.Statement{}, fmt.Errorf("%w: the file contains a NUL byte", provider.ErrInvalidFile)
+	}
+
 	reader := csv.NewReader(bytes.NewReader(data))
 	reader.Comma = delimiter(data)
 	reader.TrimLeadingSpace = true
@@ -77,6 +98,7 @@ func Parse(r io.Reader) (provider.Statement, error) {
 		stmt    provider.Statement
 		seen    = map[string]int{}
 		rawKeys = make([]string, len(header))
+		rows    []row
 	)
 
 	for i, h := range header {
@@ -94,10 +116,18 @@ func Parse(r io.Reader) (provider.Statement, error) {
 		}
 
 		line, _ := reader.FieldPos(0)
+		rows = append(rows, row{line: line, fields: record})
+	}
 
-		tx, err := parseRecord(record, columns, rawKeys)
+	decimal, err := fileDecimal(rows, columns["amount"])
+	if err != nil {
+		return provider.Statement{}, fmt.Errorf("%w: %w", provider.ErrInvalidFile, err)
+	}
+
+	for _, rw := range rows {
+		tx, err := parseRecord(rw.fields, columns, rawKeys, decimal)
 		if err != nil {
-			return provider.Statement{}, fmt.Errorf("%w: line %d: %w", provider.ErrInvalidFile, line, err)
+			return provider.Statement{}, fmt.Errorf("%w: line %d: %w", provider.ErrInvalidFile, rw.line, err)
 		}
 
 		if tx.ExternalID == "" {
@@ -151,7 +181,13 @@ func mapHeader(header []string) (map[string]int, error) {
 	return columns, nil
 }
 
-func parseRecord(record []string, columns map[string]int, rawKeys []string) (provider.Transaction, error) {
+// row is one data record with the line it starts on.
+type row struct {
+	line   int
+	fields []string
+}
+
+func parseRecord(record []string, columns map[string]int, rawKeys []string, decimal byte) (provider.Transaction, error) {
 	get := func(name string) string {
 		i, ok := columns[name]
 		if !ok || i >= len(record) {
@@ -174,7 +210,7 @@ func parseRecord(record []string, columns map[string]int, rawKeys []string) (pro
 		}
 	}
 
-	amount, err := parseAmount(get("amount"))
+	amount, err := parseAmount(get("amount"), decimal)
 	if err != nil {
 		return provider.Transaction{}, fmt.Errorf("amount: %w", err)
 	}
@@ -232,16 +268,118 @@ func parseDate(s string) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("%q is not YYYY-MM-DD or DD.MM.YYYY", s)
 }
 
-// parseAmount accepts "1234.56", "1234,56", "1.234,56" and "1,234.56". The
-// separator that comes last is the decimal one.
-func parseAmount(s string) (money.Decimal, error) {
+// shape is how one amount text uses the separators.
+type shape int
+
+const (
+	shapePlain     shape = iota // no separator
+	shapeDecimal                // one separator with a decimal part: 12.5, 1,2345
+	shapeBoth                   // both separators: the last is the decimal one
+	shapeGrouped                // a repeated separator groups thousands: 1.234.567
+	shapeAmbiguous              // one separator and three digits behind it: 1.234
+)
+
+// classify reports the shape of an amount text and the separator that
+// decides it. The sign is ignored.
+func classify(s string) (shape, byte) {
+	body := strings.TrimLeft(s, "+-")
+	dots, commas := strings.Count(body, "."), strings.Count(body, ",")
+
+	switch {
+	case dots == 0 && commas == 0:
+		return shapePlain, 0
+	case dots > 0 && commas > 0:
+		if strings.LastIndex(body, ",") > strings.LastIndex(body, ".") {
+			return shapeBoth, ','
+		}
+
+		return shapeBoth, '.'
+	}
+
+	sep := byte('.')
+	if commas > 0 {
+		sep = ','
+	}
+
+	if dots+commas > 1 {
+		return shapeGrouped, sep
+	}
+
+	whole, frac, _ := strings.Cut(body, string(sep))
+	if len(frac) == 3 && len(whole) >= 1 && len(whole) <= 3 && whole[0] != '0' {
+		return shapeAmbiguous, sep
+	}
+
+	return shapeDecimal, sep
+}
+
+// other returns the separator that is not sep.
+func other(sep byte) byte {
+	if sep == '.' {
+		return ','
+	}
+
+	return '.'
+}
+
+// fileDecimal picks the decimal separator of the file from the amounts that
+// name one. It returns zero when none does.
+func fileDecimal(rows []row, column int) (byte, error) {
+	var decimal byte
+
+	for _, rw := range rows {
+		if column >= len(rw.fields) {
+			continue
+		}
+
+		s := strings.ReplaceAll(strings.TrimSpace(rw.fields[column]), " ", "")
+
+		kind, sep := classify(s)
+
+		var named byte
+
+		switch kind {
+		case shapeDecimal, shapeBoth:
+			named = sep
+		case shapeGrouped:
+			named = other(sep)
+		default:
+			continue
+		}
+
+		if decimal != 0 && decimal != named {
+			return 0, fmt.Errorf("line %d: the amounts mix %q and %q as decimal separator", rw.line, decimal, named)
+		}
+
+		decimal = named
+	}
+
+	return decimal, nil
+}
+
+// parseAmount reads one amount. decimal is the separator of the file, see
+// fileDecimal.
+func parseAmount(s string, decimal byte) (money.Decimal, error) {
 	s = strings.ReplaceAll(strings.TrimSpace(s), " ", "")
 
-	if strings.LastIndex(s, ",") > strings.LastIndex(s, ".") {
-		s = strings.ReplaceAll(s, ".", "")
-		s = strings.Replace(s, ",", ".", 1)
-	} else {
-		s = strings.ReplaceAll(s, ",", "")
+	kind, sep := classify(s)
+
+	switch kind {
+	case shapePlain:
+	case shapeDecimal, shapeBoth:
+		s = strings.ReplaceAll(s, string(other(sep)), "")
+		s = strings.Replace(s, string(sep), ".", 1)
+	case shapeGrouped:
+		s = strings.ReplaceAll(s, string(sep), "")
+	case shapeAmbiguous:
+		switch decimal {
+		case 0:
+			return money.Decimal{}, fmt.Errorf("%q is ambiguous, no other amount of the file names the decimal separator", s)
+		case sep:
+			s = strings.Replace(s, string(sep), ".", 1)
+		default:
+			s = strings.Replace(s, string(sep), "", 1)
+		}
 	}
 
 	d, err := money.Parse(s)

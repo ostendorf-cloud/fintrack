@@ -21,6 +21,7 @@ import (
 	"io"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ostendorf-cloud/fintrack/internal/money"
 	"github.com/ostendorf-cloud/fintrack/internal/provider"
@@ -104,6 +105,14 @@ func Parse(r io.Reader) (provider.Statement, error) {
 		return provider.Statement{}, fmt.Errorf("read camt.053: %w", err)
 	}
 
+	if !utf8.Valid(data) {
+		return provider.Statement{}, fmt.Errorf("%w: the file is not valid UTF-8", provider.ErrInvalidFile)
+	}
+
+	if bytes.IndexByte(data, 0) >= 0 {
+		return provider.Statement{}, fmt.Errorf("%w: the file contains a NUL byte", provider.ErrInvalidFile)
+	}
+
 	var doc document
 
 	dec := xml.NewDecoder(bytes.NewReader(data))
@@ -173,6 +182,10 @@ func Parse(r io.Reader) (provider.Statement, error) {
 		out.Account.Currency = out.Transactions[0].Currency
 	}
 
+	if out.Account.Currency == "" {
+		return provider.Statement{}, fmt.Errorf("%w: the statement names no currency and has no entries", provider.ErrInvalidFile)
+	}
+
 	return out, nil
 }
 
@@ -196,11 +209,15 @@ func convertEntry(e entry) (provider.Transaction, error) {
 		return provider.Transaction{}, err
 	}
 
-	// A reversal flips the sign of the booking.
-	if strings.EqualFold(strings.TrimSpace(e.Reversal), "true") {
-		value = value.Neg()
-	}
-
+	// A reversal keeps the sign of its own credit debit indicator. The
+	// indicator already tells the direction of the money that moves, so a
+	// reversal of a debit arrives as CRDT with RvslInd true and books a plus.
+	// Sources: ISO 20022 change request CR0023 (CRDT with RvslInd true means
+	// the original operation was a debit, DBIT with RvslInd true a credit), as
+	// quoted in a web search result since iso20022.org answered 403, and the
+	// ex_iso20022 camt.053 entry documentation on hex.pm ("the credit_debit
+	// indicator already reflects the net effect of the reversal"). The raw
+	// entry keeps RvslInd.
 	booking, err := parseDate(firstNonEmpty(e.Booking, e.BookingDT))
 	if err != nil {
 		return provider.Transaction{}, fmt.Errorf("booking date: %w", err)
@@ -281,9 +298,17 @@ func convertEntry(e entry) (provider.Transaction, error) {
 
 // parseAmount applies the credit or debit indicator to the unsigned amount.
 func parseAmount(a amount, indicator string) (money.Decimal, error) {
-	d, err := money.Parse(strings.TrimSpace(a.Value))
+	text := strings.TrimSpace(a.Value)
+
+	// ISO 20022 amounts are unsigned, the indicator carries the direction.
+	// A sign would silently turn a debit into a credit.
+	if strings.HasPrefix(text, "-") || strings.HasPrefix(text, "+") {
+		return money.Decimal{}, fmt.Errorf("amount %q is signed, want an unsigned amount", text)
+	}
+
+	d, err := money.Parse(text)
 	if err != nil {
-		return money.Decimal{}, fmt.Errorf("amount %q: %w", strings.TrimSpace(a.Value), err)
+		return money.Decimal{}, fmt.Errorf("amount %q: %w", text, err)
 	}
 
 	if len(strings.TrimSpace(a.Currency)) != 3 {

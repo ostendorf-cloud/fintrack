@@ -36,6 +36,26 @@ func TestParse(t *testing.T) {
 			input: "\xef\xbb\xbfBooking Date, Amount, Currency\n2026-11-03, 5 ,EUR\n",
 			want:  []string{"5 EUR"},
 		},
+		{
+			name:  "ambiguous value takes the dot of the file",
+			input: "booking_date,amount,currency\n2026-11-03,1.234,EUR\n2026-11-04,-1.500,EUR\n2026-11-05,2.5,EUR\n",
+			want:  []string{"1.234 EUR", "-1.500 EUR", "2.5 EUR"},
+		},
+		{
+			name:  "ambiguous value takes the comma of the file",
+			input: "booking_date;amount;currency\n2026-11-03;1.234;EUR\n2026-11-04;-1.500;EUR\n2026-11-05;2,5;EUR\n",
+			want:  []string{"1234 EUR", "-1500 EUR", "2.5 EUR"},
+		},
+		{
+			name:  "a repeated separator groups thousands and names the other",
+			input: "booking_date;amount;currency\n2026-11-03;1.234;EUR\n2026-11-04;1.234.567;EUR\n",
+			want:  []string{"1234 EUR", "1234567 EUR"},
+		},
+		{
+			name:  "a leading zero is never a group",
+			input: "booking_date,amount,currency\n2026-11-03,0.500,EUR\n",
+			want:  []string{"0.500 EUR"},
+		},
 		{name: "header only", input: "booking_date,amount,currency\n", want: nil},
 		{name: "quoted field with a comma", input: "booking_date,amount,currency,remittance\n2026-11-03,1,EUR,\"a, b\"\n", want: []string{"1 EUR"}},
 	}
@@ -87,6 +107,12 @@ func TestParse_invalid(t *testing.T) {
 		{"bad status", "booking_date,amount,currency,status\n2026-11-03,1,EUR,done\n"},
 		{"row with too many fields", "booking_date,amount,currency\n2026-11-03,1,EUR,extra\n"},
 		{"float exponent", "booking_date,amount,currency\n2026-11-03,1e3,EUR\n"},
+		{"ambiguous alone", "booking_date,amount,currency\n2026-11-03,1.234,EUR\n"},
+		{"ambiguous negative alone", "booking_date;amount;currency\n2026-11-03;-1,500;EUR\n"},
+		{"ambiguous with only integers", "booking_date,amount,currency\n2026-11-03,1.234,EUR\n2026-11-04,5,EUR\n"},
+		{"mixed decimal separators", "booking_date;amount;currency\n2026-11-03;1.5;EUR\n2026-11-04;2,5;EUR\n"},
+		{"latin 1 text", "booking_date,amount,currency,creditor\n2026-11-03,1,EUR,M\xfcller\n"},
+		{"nul byte", "booking_date,amount,currency,creditor\n2026-11-03,1,EUR,a\x00b\n"},
 	}
 
 	for _, tt := range tests {

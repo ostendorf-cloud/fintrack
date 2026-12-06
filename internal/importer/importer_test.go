@@ -14,7 +14,7 @@ import (
 
 const (
 	csvFile  = "booking_date,amount,currency\n2026-11-03,1.00,EUR\n"
-	camtFile = `<?xml version="1.0"?><Document><BkToCstmrStmt><Stmt><Acct><Id><Othr><Id>X1</Id></Othr></Id></Acct></Stmt></BkToCstmrStmt></Document>`
+	camtFile = `<?xml version="1.0"?><Document><BkToCstmrStmt><Stmt><Acct><Id><Othr><Id>X1</Id></Othr></Id><Ccy>EUR</Ccy></Acct></Stmt></BkToCstmrStmt></Document>`
 )
 
 func TestDetect(t *testing.T) {
@@ -58,6 +58,10 @@ func TestParse(t *testing.T) {
 		{name: "detected camt", input: camtFile, wantAcc: true},
 		{name: "forced csv on xml", input: camtFile, format: importer.CSV, wantErr: provider.ErrInvalidFile},
 		{name: "unknown format", input: csvFile, format: "ofx", wantErr: provider.ErrInvalidFile},
+		{name: "too long creditor", input: "booking_date,amount,currency,creditor\n2026-11-03,1,EUR," + strings.Repeat("x", 1001) + "\n", wantErr: provider.ErrInvalidFile},
+		{name: "long creditor at the limit", input: "booking_date,amount,currency,creditor\n2026-11-03,1,EUR," + strings.Repeat("x", 1000) + "\n", wantTx: 1},
+		{name: "latin 1 file", input: "booking_date,amount,currency,creditor\n2026-11-03,1,EUR,M\xfcller\n", wantErr: provider.ErrInvalidFile},
+		{name: "nul in a text", input: "booking_date,amount,currency,creditor\n2026-11-03,1,EUR,a\x00b\n", wantErr: provider.ErrInvalidFile},
 		{name: "too large", input: strings.Repeat("a", importer.MaxSize+1), wantErr: provider.ErrInvalidFile},
 	}
 

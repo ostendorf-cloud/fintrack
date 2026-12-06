@@ -54,12 +54,24 @@ func Parse(r io.Reader, format Format) (provider.Statement, error) {
 		format = Detect(data)
 	}
 
+	var st provider.Statement
+
 	switch format {
 	case CSV:
-		return csv.Parse(bytes.NewReader(data))
+		st, err = csv.Parse(bytes.NewReader(data))
 	case CAMT053:
-		return camt053.Parse(bytes.NewReader(data))
+		st, err = camt053.Parse(bytes.NewReader(data))
 	default:
 		return provider.Statement{}, fmt.Errorf("%w: unknown format %q", provider.ErrInvalidFile, format)
 	}
+
+	if err != nil {
+		return provider.Statement{}, err
+	}
+
+	if err := validate(st); err != nil {
+		return provider.Statement{}, err
+	}
+
+	return st, nil
 }

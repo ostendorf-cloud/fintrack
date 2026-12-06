@@ -147,6 +147,12 @@ func TestParse_invalid(t *testing.T) {
 		{"missing currency", head + `<Stmt>` + acct + `<Ntry><Amt>1</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2026-11-01</Dt></BookgDt></Ntry></Stmt>` + tail},
 		{"bad date", head + `<Stmt>` + acct + `<Ntry><Amt Ccy="EUR">1</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>soon</Dt></BookgDt></Ntry></Stmt>` + tail},
 		{"unsupported status", head + `<Stmt>` + acct + `<Ntry><Amt Ccy="EUR">1</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts>INFO</Sts><BookgDt><Dt>2026-11-01</Dt></BookgDt></Ntry></Stmt>` + tail},
+		{"signed debit", head + `<Stmt>` + acct + `<Ntry><Amt Ccy="EUR">-50.00</Amt><CdtDbtInd>DBIT</CdtDbtInd><BookgDt><Dt>2026-11-01</Dt></BookgDt></Ntry></Stmt>` + tail},
+		{"plus signed credit", head + `<Stmt>` + acct + `<Ntry><Amt Ccy="EUR">+5</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2026-11-01</Dt></BookgDt></Ntry></Stmt>` + tail},
+		{"signed balance", head + `<Stmt>` + acct + `<Bal><Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">-5</Amt><CdtDbtInd>DBIT</CdtDbtInd><Dt><Dt>2026-11-30</Dt></Dt></Bal></Stmt>` + tail},
+		{"no currency and no entries", head + `<Stmt>` + acct + `</Stmt>` + tail},
+		{"latin 1 text", head + "<Stmt><Acct><Id><Othr><Id>X1</Id></Othr></Id><Nm>M\xfcller</Nm></Acct></Stmt>" + tail},
+		{"nul byte", head + "<Stmt><Acct><Id><Othr><Id>X\x001</Id></Othr></Id></Acct></Stmt>" + tail},
 		{"two accounts", head + `<Stmt>` + acct + `</Stmt><Stmt><Acct><Id><Othr><Id>X2</Id></Othr></Id></Acct></Stmt>` + tail},
 	}
 
@@ -156,6 +162,47 @@ func TestParse_invalid(t *testing.T) {
 
 			if _, err := camt053.Parse(strings.NewReader(tt.input)); !errors.Is(err, provider.ErrInvalidFile) {
 				t.Fatalf("error = %v, want ErrInvalidFile", err)
+			}
+		})
+	}
+}
+
+// A reversal keeps the direction of its own indicator. CRDT with RvslInd true
+// reverses a debit and books a plus.
+func TestParse_reversal(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		indicator string
+		reversal  string
+		want      string
+	}{
+		{"CRDT", "true", "50"},
+		{"DBIT", "true", "-50"},
+		{"CRDT", "false", "50"},
+		{"DBIT", "", "-50"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.indicator+"/"+tt.reversal, func(t *testing.T) {
+			t.Parallel()
+
+			rvsl := ""
+			if tt.reversal != "" {
+				rvsl = "<RvslInd>" + tt.reversal + "</RvslInd>"
+			}
+
+			doc := `<Document><BkToCstmrStmt><Stmt><Acct><Id><Othr><Id>X1</Id></Othr></Id></Acct>` +
+				`<Ntry><Amt Ccy="EUR">50.00</Amt><CdtDbtInd>` + tt.indicator + `</CdtDbtInd>` + rvsl +
+				`<BookgDt><Dt>2026-11-01</Dt></BookgDt><AcctSvcrRef>R1</AcctSvcrRef></Ntry></Stmt></BkToCstmrStmt></Document>`
+
+			stmt, err := camt053.Parse(strings.NewReader(doc))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got := stmt.Transactions[0].Amount; !got.Equal(money.MustParse(tt.want)) {
+				t.Errorf("amount = %s, want %s", got, tt.want)
 			}
 		})
 	}

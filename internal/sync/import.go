@@ -14,10 +14,12 @@ import (
 	"github.com/ostendorf-cloud/fintrack/internal/storage"
 )
 
-// ImportResult counts the rows of one import. Skipped rows were already in
-// the ledger.
+// ImportResult counts the rows of one import. Imported rows are new. Updated
+// rows were in the ledger and changed. Skipped rows were in the ledger and are
+// the same.
 type ImportResult struct {
 	Imported int
+	Updated  int
 	Skipped  int
 }
 
@@ -49,9 +51,12 @@ func (s *Service) Import(ctx context.Context, tenantID, connectionID uuid.UUID, 
 				return fmt.Errorf("store transaction: %w", err)
 			}
 
-			if r == storage.Inserted {
+			switch r {
+			case storage.Inserted:
 				res.Imported++
-			} else {
+			case storage.Updated:
+				res.Updated++
+			default:
 				res.Skipped++
 			}
 		}

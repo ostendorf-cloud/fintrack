@@ -64,6 +64,29 @@ func TestService_Import(t *testing.T) {
 		}
 	})
 
+	t.Run("a changed row counts as updated", func(t *testing.T) {
+		t.Parallel()
+
+		e := newEnv(t)
+		c := e.connection(t, storage.KindFileImport)
+
+		if _, err := e.svc.Import(context.Background(), e.tenant, c.ID, nil, statement(true)); err != nil {
+			t.Fatalf("Import: %v", err)
+		}
+
+		changed := statement(true)
+		changed.Transactions[0].Creditor = "Other Shop"
+
+		got, err := e.svc.Import(context.Background(), e.tenant, c.ID, nil, changed)
+		if err != nil {
+			t.Fatalf("second Import: %v", err)
+		}
+
+		if want := (sync.ImportResult{Updated: 1, Skipped: 1}); got != want {
+			t.Errorf("result = %+v, want %+v", got, want)
+		}
+	})
+
 	t.Run("a file without an account needs one", func(t *testing.T) {
 		t.Parallel()
 
