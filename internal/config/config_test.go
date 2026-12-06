@@ -4,14 +4,36 @@
 package config_test
 
 import (
+	"bytes"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/pem"
+	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/ostendorf-cloud/fintrack/internal/config"
 )
+
+// fakeKeyPEM generates one RSA key per test binary. It is a fixture and
+// protects nothing.
+var fakeKeyPEM = sync.OnceValue(func() string {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		panic(err)
+	}
+
+	return string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}))
+})
+
+// secretMarker is a value no error, string or log line may carry.
+const secretMarker = "marker-not-a-real-secret"
 
 // testKey is 32 bytes of hex, a fixture and not a secret.
 const testKey = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
@@ -166,6 +188,245 @@ func TestOperatorPassword(t *testing.T) {
 
 	if _, err := config.OperatorPassword(env(nil)); err == nil {
 		t.Error("OperatorPassword accepted an empty environment")
+	}
+}
+
+func enableBankingEnv() map[string]string {
+	m := validEnv()
+	m["ENABLEBANKING_APP_ID"] = "00000000-fake-app-id"
+	m["ENABLEBANKING_PRIVATE_KEY"] = fakeKeyPEM()
+	m["ENABLEBANKING_SESSION_KEY"] = testKey
+
+	return m
+}
+
+func TestLoad_enableBankingOff(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load(env(validEnv()))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.EnableBanking.Enabled || cfg.EnableBanking.PrivateKeyPEM != nil || cfg.EnableBanking.SessionKey != nil {
+		t.Errorf("EnableBanking = %v, want the zero value", cfg.EnableBanking)
+	}
+}
+
+func TestLoad_enableBankingOn(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	keyPath := filepath.Join(dir, "key.pem")
+
+	if err := os.WriteFile(keyPath, []byte(fakeKeyPEM()+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name    string
+		set     func(m map[string]string)
+		wantURL string
+	}{
+		{"all three set", func(map[string]string) {}, ""},
+		{"key from file", func(m map[string]string) {
+			delete(m, "ENABLEBANKING_PRIVATE_KEY")
+			m["ENABLEBANKING_PRIVATE_KEY_FILE"] = keyPath
+		}, ""},
+		{"https base url", func(m map[string]string) {
+			m["ENABLEBANKING_BASE_URL"] = "https://sandbox.example.test/"
+		}, "https://sandbox.example.test"},
+		{"loopback http base url", func(m map[string]string) {
+			m["ENABLEBANKING_BASE_URL"] = "http://127.0.0.1:9000"
+		}, "http://127.0.0.1:9000"},
+		{"localhost http base url", func(m map[string]string) {
+			m["ENABLEBANKING_BASE_URL"] = "http://localhost:9000"
+		}, "http://localhost:9000"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			m := enableBankingEnv()
+			tt.set(m)
+
+			cfg, err := config.Load(env(m))
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+
+			eb := cfg.EnableBanking
+			if !eb.Enabled || eb.AppID != "00000000-fake-app-id" {
+				t.Errorf("EnableBanking = %v, want enabled with the app id", eb)
+			}
+
+			if !bytes.Contains(eb.PrivateKeyPEM, []byte("RSA PRIVATE KEY")) {
+				t.Error("PrivateKeyPEM does not hold the key")
+			}
+
+			if len(eb.SessionKey) != 32 {
+				t.Errorf("SessionKey has %d bytes, want 32", len(eb.SessionKey))
+			}
+
+			if eb.BaseURL != tt.wantURL {
+				t.Errorf("BaseURL = %q, want %q", eb.BaseURL, tt.wantURL)
+			}
+		})
+	}
+}
+
+func TestLoad_enableBankingInvalid(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		set  map[string]string
+		del  []string
+		want []string
+	}{
+		{
+			"only app id", nil,
+			[]string{"ENABLEBANKING_PRIVATE_KEY", "ENABLEBANKING_SESSION_KEY"},
+			[]string{"ENABLEBANKING_PRIVATE_KEY", "ENABLEBANKING_SESSION_KEY"},
+		},
+		{
+			"only private key", nil,
+			[]string{"ENABLEBANKING_APP_ID", "ENABLEBANKING_SESSION_KEY"},
+			[]string{"ENABLEBANKING_APP_ID", "ENABLEBANKING_SESSION_KEY"},
+		},
+		{
+			"only session key", nil,
+			[]string{"ENABLEBANKING_APP_ID", "ENABLEBANKING_PRIVATE_KEY"},
+			[]string{"ENABLEBANKING_APP_ID", "ENABLEBANKING_PRIVATE_KEY"},
+		},
+		{
+			"private key is not pem",
+			map[string]string{"ENABLEBANKING_PRIVATE_KEY": secretMarker},
+			nil,
+			[]string{"ENABLEBANKING_PRIVATE_KEY"},
+		},
+		{
+			"session key is not hex",
+			map[string]string{"ENABLEBANKING_SESSION_KEY": "zz" + secretMarker},
+			nil,
+			[]string{"ENABLEBANKING_SESSION_KEY"},
+		},
+		{
+			"session key too short",
+			map[string]string{"ENABLEBANKING_SESSION_KEY": "0011"},
+			nil,
+			[]string{"ENABLEBANKING_SESSION_KEY"},
+		},
+		{
+			"session key too long",
+			map[string]string{"ENABLEBANKING_SESSION_KEY": testKey + "00"},
+			nil,
+			[]string{"ENABLEBANKING_SESSION_KEY"},
+		},
+		{
+			"base url over plain http",
+			map[string]string{"ENABLEBANKING_BASE_URL": "http://bank.example.test"},
+			nil,
+			[]string{"ENABLEBANKING_BASE_URL"},
+		},
+		{
+			"base url with credentials",
+			map[string]string{"ENABLEBANKING_BASE_URL": "https://user:" + secretMarker + "@bank.example.test"},
+			nil,
+			[]string{"ENABLEBANKING_BASE_URL"},
+		},
+		{
+			"base url is not a url",
+			map[string]string{"ENABLEBANKING_BASE_URL": "not a url " + secretMarker},
+			nil,
+			[]string{"ENABLEBANKING_BASE_URL"},
+		},
+		{
+			"base url with other scheme",
+			map[string]string{"ENABLEBANKING_BASE_URL": "ftp://bank.example.test"},
+			nil,
+			[]string{"ENABLEBANKING_BASE_URL"},
+		},
+		{
+			"key file missing",
+			map[string]string{"ENABLEBANKING_PRIVATE_KEY_FILE": "/nonexistent/" + secretMarker},
+			[]string{"ENABLEBANKING_PRIVATE_KEY"},
+			[]string{"ENABLEBANKING_PRIVATE_KEY"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			m := enableBankingEnv()
+			for _, k := range tt.del {
+				delete(m, k)
+			}
+
+			for k, v := range tt.set {
+				m[k] = v
+			}
+
+			_, err := config.Load(env(m))
+			if err == nil {
+				t.Fatal("Load accepted an invalid Enable Banking setting")
+			}
+
+			for _, name := range tt.want {
+				if !strings.Contains(err.Error(), name) {
+					t.Errorf("error does not name %s: %v", name, err)
+				}
+			}
+
+			if strings.Contains(err.Error(), secretMarker) || strings.Contains(err.Error(), "PRIVATE KEY-----") {
+				t.Errorf("error carries a value: %v", err)
+			}
+		})
+	}
+}
+
+func TestLoad_baseURLAloneKeepsEnableBankingOff(t *testing.T) {
+	t.Parallel()
+
+	m := validEnv()
+	m["ENABLEBANKING_BASE_URL"] = "https://sandbox.example.test"
+
+	cfg, err := config.Load(env(m))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	if cfg.EnableBanking.Enabled {
+		t.Error("a base URL alone switched Enable Banking on")
+	}
+}
+
+func TestEnableBanking_neverPrintsSecrets(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.Load(env(enableBankingEnv()))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+
+	var logged bytes.Buffer
+
+	slog.New(slog.NewTextHandler(&logged, nil)).Info("config", "enablebanking", cfg.EnableBanking)
+
+	outputs := map[string]string{
+		"%v":   fmt.Sprintf("%v", cfg.EnableBanking),
+		"%+v":  fmt.Sprintf("%+v", cfg.EnableBanking),
+		"%#v":  fmt.Sprintf("%#v", cfg.EnableBanking),
+		"%v/c": fmt.Sprintf("%v", cfg),
+		"slog": logged.String(),
+	}
+
+	for name, out := range outputs {
+		if strings.Contains(out, "PRIVATE KEY") || strings.Contains(out, testKey) {
+			t.Errorf("%s output carries a secret", name)
+		}
 	}
 }
 

@@ -17,6 +17,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/ostendorf-cloud/enablebanking-go"
 	"github.com/ostendorf-cloud/govue/clientip"
 	"github.com/ostendorf-cloud/govue/envconf"
 	"github.com/ostendorf-cloud/govue/logging"
@@ -55,6 +56,51 @@ type Config struct {
 	// LoginBurst and LoginPer are the stricter bucket of the login route.
 	LoginBurst int
 	LoginPer   time.Duration
+
+	// EnableBanking is the zero value unless Enable Banking is configured.
+	EnableBanking EnableBanking
+}
+
+// sessionKeyBytes is the length of the key that encrypts a stored bank
+// session id, an AES-256 key.
+const sessionKeyBytes = 32
+
+// EnableBanking holds the settings of the Enable Banking provider. It is on
+// when any of the application id, the private key or the session key is set.
+// Then all three are valid.
+//
+// The private key and the session key are secrets. String, GoString and
+// LogValue redact them, so a log line or a failure message never shows them.
+type EnableBanking struct {
+	Enabled bool
+
+	// AppID is the application id the API knows the key under.
+	AppID string
+
+	// PrivateKeyPEM is the PEM of the RSA application key. Load has checked
+	// that the Enable Banking client accepts it.
+	PrivateKeyPEM []byte
+
+	// SessionKey encrypts the session id of a bank consent at rest. It is
+	// exactly sessionKeyBytes long.
+	SessionKey []byte
+
+	// BaseURL overrides the API host. Empty means the client default. It is
+	// https, or http for a loopback host.
+	BaseURL string
+}
+
+// String implements fmt.Stringer without any secret.
+func (e EnableBanking) String() string {
+	return fmt.Sprintf("EnableBanking{enabled=%t base_url=%q}", e.Enabled, e.BaseURL)
+}
+
+// GoString implements fmt.GoStringer without any secret.
+func (e EnableBanking) GoString() string { return e.String() }
+
+// LogValue implements slog.LogValuer without any secret.
+func (e EnableBanking) LogValue() slog.Value {
+	return slog.GroupValue(slog.Bool("enabled", e.Enabled), slog.String("base_url", e.BaseURL))
 }
 
 // Load reads every setting through getenv and returns every problem at once.
@@ -106,11 +152,85 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.LoginBurst = l.Int("LOGIN_RATE_BURST", 5, 1, 1000)
 	cfg.LoginPer = l.Duration("LOGIN_RATE_PER", time.Minute, time.Second, time.Hour)
 
+	eb, ebProblems := loadEnableBanking(l)
+	cfg.EnableBanking = eb
+	problems = append(problems, ebProblems...)
+
 	if err := errors.Join(append(problems, l.Err())...); err != nil {
 		return Config{}, fmt.Errorf("config: load: %w", err)
 	}
 
 	return cfg, nil
+}
+
+// loadEnableBanking reads the Enable Banking settings. No problem text carries
+// a value.
+func loadEnableBanking(l *envconf.Loader) (EnableBanking, []error) {
+	var problems []error
+
+	appID := l.String("ENABLEBANKING_APP_ID", "")
+	privateKey := l.SecretOrFile("ENABLEBANKING_PRIVATE_KEY")
+	sessionKey := l.SecretOrFile("ENABLEBANKING_SESSION_KEY")
+
+	var eb EnableBanking
+
+	// The base URL alone does not switch the provider on, but a bad one is a
+	// problem whenever it is set.
+	if l.String("ENABLEBANKING_BASE_URL", "") != "" {
+		if u := l.URL("ENABLEBANKING_BASE_URL", ""); u != nil {
+			if u.Scheme == "http" && !isLoopbackHost(u.Hostname()) {
+				problems = append(problems, errors.New("ENABLEBANKING_BASE_URL: http is allowed for a loopback host only (the value is not shown)"))
+			} else {
+				eb.BaseURL = u.String()
+			}
+		}
+	}
+
+	if appID == "" && privateKey == "" && sessionKey == "" {
+		return eb, problems
+	}
+
+	eb.Enabled = true
+	eb.AppID = appID
+
+	if appID == "" {
+		problems = append(problems, errors.New("ENABLEBANKING_APP_ID: is required when Enable Banking is configured"))
+	}
+
+	if privateKey == "" {
+		problems = append(problems, errors.New("ENABLEBANKING_PRIVATE_KEY or ENABLEBANKING_PRIVATE_KEY_FILE: is required when Enable Banking is configured"))
+	} else if _, err := enablebanking.NewSigner("validate", []byte(privateKey)); err != nil {
+		// The signer applies the rules of the client, so a key that passes here
+		// is one the client accepts. Its error text is dropped on purpose.
+		problems = append(problems, errors.New("ENABLEBANKING_PRIVATE_KEY: must be an RSA private key in PEM form (the value is not shown)"))
+	} else {
+		eb.PrivateKeyPEM = []byte(privateKey)
+	}
+
+	if sessionKey == "" {
+		problems = append(problems, errors.New("ENABLEBANKING_SESSION_KEY or ENABLEBANKING_SESSION_KEY_FILE: is required when Enable Banking is configured"))
+
+		return eb, problems
+	}
+
+	key, err := hex.DecodeString(sessionKey)
+
+	switch {
+	case err != nil:
+		problems = append(problems, errors.New("ENABLEBANKING_SESSION_KEY: must be hex encoded (the value is not shown)"))
+	case len(key) != sessionKeyBytes:
+		problems = append(problems, fmt.Errorf("ENABLEBANKING_SESSION_KEY: decodes to %d bytes, exactly %d are required", len(key), sessionKeyBytes))
+	default:
+		eb.SessionKey = key
+	}
+
+	return eb, problems
+}
+
+// isLoopbackHost matches the hosts the Enable Banking client allows over plain
+// HTTP.
+func isLoopbackHost(host string) bool {
+	return host == "127.0.0.1" || host == "::1" || host == "localhost"
 }
 
 // Database is the part of the configuration a command needs that only talks
