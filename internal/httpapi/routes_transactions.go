@@ -17,5 +17,8 @@ func registerTransactions(mux *http.ServeMux, route func(http.Handler) http.Hand
 		a.stub(mux, route, file, pattern, "issue #4")
 	}
 
-	a.stub(mux, route, file, "PATCH /api/v1/transactions/{id}", "issue #5")
+	// Issue 4 extends this handler with the own fields of a manual
+	// transaction. The classification fields live in
+	// routes_transactions_classify.go.
+	mux.Handle("PATCH /api/v1/transactions/{id}", route(a.authed(a.patchTransaction)))
 }

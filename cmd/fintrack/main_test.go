@@ -22,6 +22,9 @@ func (fakeHasher) HashPassword(_ context.Context, password string) (string, erro
 }
 
 type fakeStore struct {
+	// The classification repositories are not used here. A call panics.
+	storage.ClassificationStore
+
 	tenants []storage.Tenant
 	users   []storage.User
 	scopes  int
