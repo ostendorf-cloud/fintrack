@@ -1,0 +1,10 @@
+.git
+.github
+.claude
+docs
+db
+bin
+docker
+*.md
+web
+.env
