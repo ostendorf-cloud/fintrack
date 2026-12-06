@@ -190,7 +190,8 @@ func TestService_Categories(t *testing.T) {
 	b.add(day(2026, time.June, 3), "-10.00", "B", "EUR", "100", &food)
 	b.add(day(2026, time.June, 4), "-100.00", "C", "EUR", "50", &travel)
 	b.add(day(2026, time.June, 5), "-5.00", "D", "EUR", "100", nil)
-	b.add(day(2026, time.June, 6), "20.00", "Refund", "EUR", "100", &food)
+	b.add(day(2026, time.June, 6), "20.00", "a", "EUR", "100", &food)
+	b.add(day(2026, time.June, 7), "500.00", "Fixture Employer", "EUR", "100", &food)
 	b.add(day(2026, time.July, 1), "-999.00", "Outside", "EUR", "100", &food)
 
 	got, err := stats.New(fixture{b.entries}, nil).Categories(context.Background(), day(2026, time.June, 1), day(2026, time.June, 30))
@@ -206,8 +207,8 @@ func TestService_Categories(t *testing.T) {
 		t.Errorf("first = %+v, want travel at the half share", got[0])
 	}
 
-	if *got[1].CategoryID != food || got[1].Amount.String() != "40.00" {
-		t.Errorf("second = %+v, want food 40.00 without the refund", got[1])
+	if *got[1].CategoryID != food || got[1].Amount.String() != "20.00" {
+		t.Errorf("second = %+v, want food 20.00 after the refund, income left out", got[1])
 	}
 
 	if got[2].CategoryID != nil || got[2].Amount.String() != "5.00" {
@@ -216,6 +217,90 @@ func TestService_Categories(t *testing.T) {
 
 	if _, err := stats.New(fixture{}, nil).Categories(context.Background(), day(2026, time.June, 2), day(2026, time.June, 1)); !errors.Is(err, stats.ErrRange) {
 		t.Errorf("reversed range = %v", err)
+	}
+}
+
+func TestService_Categories_netCredit(t *testing.T) {
+	t.Parallel()
+
+	food := uuid.New()
+	b := &builder{t: t}
+	// The charge lies before the range, the refund inside it.
+	b.add(day(2026, time.May, 20), "-10.00", "Fixture Market", "EUR", "100", &food)
+	b.add(day(2026, time.June, 5), "25.00", "Fixture Market", "EUR", "100", &food)
+
+	got, err := stats.New(fixture{b.entries}, nil).Categories(context.Background(), day(2026, time.June, 1), day(2026, time.June, 30))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(got) != 1 || got[0].Amount.String() != "-25.00" {
+		t.Errorf("got %+v, want one category at -25.00", got)
+	}
+}
+
+func TestService_Leftover_refunds(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name                       string
+		build                      func(b *builder)
+		income, fixed, spent, left string
+	}{
+		{
+			name: "refund lowers spent",
+			build: func(b *builder) {
+				b.add(day(2026, time.June, 2), "-80.00", "Fixture Shop", "EUR", "100", nil)
+				b.add(day(2026, time.June, 9), "30.00", "fixture shop", "EUR", "100", nil)
+			},
+			income: "0.00", fixed: "0.00", spent: "50.00", left: "-50.00",
+		},
+		{
+			name: "refund lowers fixed costs",
+			build: func(b *builder) {
+				b.monthly(2026, time.January, 3, 6, "-12.00", "Fixture Stream")
+				b.add(day(2026, time.June, 10), "5.00", "Fixture Stream", "EUR", "100", nil)
+			},
+			income: "0.00", fixed: "7.00", spent: "0.00", left: "-7.00",
+		},
+		{
+			name: "net credit stays negative",
+			build: func(b *builder) {
+				b.add(day(2026, time.May, 2), "-20.00", "Fixture Shop", "EUR", "100", nil)
+				b.add(day(2026, time.June, 9), "35.00", "Fixture Shop", "EUR", "100", nil)
+			},
+			income: "0.00", fixed: "0.00", spent: "-35.00", left: "35.00",
+		},
+		{
+			name: "payment of an unknown creditor is income",
+			build: func(b *builder) {
+				b.add(day(2026, time.June, 2), "-80.00", "Fixture Shop", "EUR", "100", nil)
+				b.add(day(2026, time.June, 9), "30.00", "Fixture Employer", "EUR", "100", nil)
+			},
+			income: "30.00", fixed: "0.00", spent: "80.00", left: "-50.00",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			b := &builder{t: t}
+			tt.build(b)
+
+			now := func() time.Time { return day(2026, time.June, 30) }
+
+			got, err := stats.New(fixture{b.entries}, now).Leftover(context.Background(), stats.Month{Year: 2026, Month: time.June})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got.Income.String() != tt.income || got.FixedCosts.String() != tt.fixed ||
+				got.Spent.String() != tt.spent || got.Leftover.String() != tt.left {
+				t.Errorf("leftover = %+v, want income %s fixed %s spent %s leftover %s",
+					got, tt.income, tt.fixed, tt.spent, tt.left)
+			}
+		})
 	}
 }
 
