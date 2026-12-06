@@ -67,6 +67,11 @@ services:
       DATABASE_PASSWORD: "${APP_DB_PASSWORD:?set in .env, see .env.example}"
       CSRF_KEY: "${CSRF_KEY:?set in .env, see .env.example}"
       SESSION_ALLOW_PLAIN_HTTP: "true"
+      # Empty keeps Enable Banking off. See .env.example.
+      ENABLEBANKING_APP_ID: "${ENABLEBANKING_APP_ID:-}"
+      ENABLEBANKING_PRIVATE_KEY: "${ENABLEBANKING_PRIVATE_KEY:-}"
+      ENABLEBANKING_SESSION_KEY: "${ENABLEBANKING_SESSION_KEY:-}"
+      ENABLEBANKING_BASE_URL: "${ENABLEBANKING_BASE_URL:-}"
     ports:
       - "127.0.0.1:8080:8080"
 
