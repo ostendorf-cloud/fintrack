@@ -42,6 +42,7 @@ func (k ConnectionKind) Entered() bool { return k == KindManual || k == KindBala
 
 // Connection statuses.
 const (
+	StatusPending  = "pending"
 	StatusActive   = "active"
 	StatusExpiring = "expiring"
 	StatusExpired  = "expired"

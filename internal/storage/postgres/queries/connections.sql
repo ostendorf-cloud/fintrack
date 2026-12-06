@@ -1,6 +1,6 @@
 -- name: CreateConnection :one
-INSERT INTO provider_connections (tenant_id, kind, name, consent_expires_at)
-VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, sqlc.arg(kind), sqlc.arg(name), sqlc.narg(consent_expires_at))
+INSERT INTO provider_connections (tenant_id, kind, name, status, consent_expires_at)
+VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, sqlc.arg(kind), sqlc.arg(name), COALESCE(sqlc.narg(status)::text, 'active'), sqlc.narg(consent_expires_at))
 RETURNING *;
 
 -- name: ListConnections :many
@@ -21,6 +21,36 @@ UPDATE provider_connections
 SET status = sqlc.arg(status),
     consent_expires_at = sqlc.narg(consent_expires_at),
     last_synced_at = COALESCE(sqlc.narg(last_synced_at), last_synced_at)
+WHERE id = sqlc.arg(id)
+RETURNING *;
+
+-- name: SetConnectionAuthorisation :one
+UPDATE provider_connections
+SET auth_state_hash = sqlc.arg(auth_state_hash),
+    auth_state_expires_at = sqlc.arg(auth_state_expires_at),
+    auth_bank_name = sqlc.arg(auth_bank_name),
+    auth_bank_country = sqlc.arg(auth_bank_country)
+WHERE id = sqlc.arg(id)
+RETURNING *;
+
+-- name: ClearConnectionAuthorisation :one
+UPDATE provider_connections
+SET auth_state_hash = NULL,
+    auth_state_expires_at = NULL,
+    auth_bank_name = NULL,
+    auth_bank_country = NULL
+WHERE id = sqlc.arg(id)
+RETURNING *;
+
+-- name: CompleteConnectionAuthorisation :one
+UPDATE provider_connections
+SET provider_session = sqlc.arg(provider_session),
+    consent_expires_at = sqlc.arg(consent_expires_at),
+    status = 'active',
+    auth_state_hash = NULL,
+    auth_state_expires_at = NULL,
+    auth_bank_name = NULL,
+    auth_bank_country = NULL
 WHERE id = sqlc.arg(id)
 RETURNING *;
 

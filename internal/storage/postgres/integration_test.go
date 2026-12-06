@@ -472,6 +472,30 @@ func TestConstraints(t *testing.T) {
 			wantCode:       "23505",
 			wantConstraint: "accounts_connection_external_key",
 		},
+		{
+			name:           "an authorisation with only a state hash is refused",
+			tenant:         tenantA.ID,
+			sql:            `INSERT INTO provider_connections (tenant_id, kind, name, status, auth_state_hash) VALUES ($1, 'enablebanking', 'Bank', 'pending', '\x01')`,
+			args:           []any{tenantA.ID},
+			wantCode:       "23514",
+			wantConstraint: "provider_connections_auth_all_or_none",
+		},
+		{
+			name:           "an authorisation without a bank country is refused",
+			tenant:         tenantA.ID,
+			sql:            `INSERT INTO provider_connections (tenant_id, kind, name, status, auth_state_hash, auth_state_expires_at, auth_bank_name) VALUES ($1, 'enablebanking', 'Bank', 'pending', '\x01', now(), 'Test Bank')`,
+			args:           []any{tenantA.ID},
+			wantCode:       "23514",
+			wantConstraint: "provider_connections_auth_all_or_none",
+		},
+		{
+			name:           "a bank country must be two upper case letters",
+			tenant:         tenantA.ID,
+			sql:            `INSERT INTO provider_connections (tenant_id, kind, name, status, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country) VALUES ($1, 'enablebanking', 'Bank', 'pending', '\x01', now(), 'Test Bank', 'de')`,
+			args:           []any{tenantA.ID},
+			wantCode:       "23514",
+			wantConstraint: "provider_connections_auth_bank_country_format",
+		},
 	}
 
 	for _, tt := range tests {
@@ -491,5 +515,34 @@ func TestConstraints(t *testing.T) {
 				t.Errorf("constraint = %q, want %q", pgErr.ConstraintName, tt.wantConstraint)
 			}
 		})
+	}
+}
+
+func TestConstraints_pendingConnection(t *testing.T) {
+	e := setUp(t)
+	ctx := context.Background()
+
+	tenant, _ := e.seedTenant(t)
+
+	tx, err := e.restricted.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+
+	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err := tx.Exec(ctx, "SELECT set_config('app.tenant_id', $1, true)", tenant.ID.String()); err != nil {
+		t.Fatalf("set scope: %v", err)
+	}
+
+	stmts := []string{
+		`INSERT INTO provider_connections (tenant_id, kind, name, status) VALUES ($1, 'enablebanking', 'Bank', 'pending')`,
+		`INSERT INTO provider_connections (tenant_id, kind, name, status, auth_state_hash, auth_state_expires_at, auth_bank_name, auth_bank_country) VALUES ($1, 'enablebanking', 'Bank', 'pending', '\x01', now(), 'Test Bank', 'DE')`,
+	}
+
+	for _, sql := range stmts {
+		if _, err := tx.Exec(ctx, sql, tenant.ID); err != nil {
+			t.Errorf("insert %q: %v", sql, err)
+		}
 	}
 }
