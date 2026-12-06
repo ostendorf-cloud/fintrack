@@ -1,7 +1,7 @@
 import { ApiError, ErrorCode } from '@ostendorf-cloud/govue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createFintrackApi } from './client'
+import { createFintrackApi, isPayloadTooLarge, isRateLimited } from './client'
 import { createMockApi, mockOperator } from './mock'
 
 interface Call {
@@ -147,6 +147,140 @@ describe('createFintrackApi', () => {
 
     expect(calls[0]?.url).toBe('/api/v1/accounts/a%2Fb')
   })
+
+  it('filters transactions by tag_id', async () => {
+    respond = () => json(200, { items: [] })
+    const api = createFintrackApi({ fetch: fetchStub })
+    await api.listTransactions({ tag_id: 'tag-1' })
+
+    const url = new URL(calls[0]?.url ?? '', 'http://localhost')
+    expect(url.searchParams.get('tag_id')).toBe('tag-1')
+  })
+
+  it('patches tag_ids and null clears a field', async () => {
+    respond = () => json(200, {})
+    const api = createFintrackApi({ fetch: fetchStub })
+    await api.patchTransaction('tx-1', { tag_ids: ['t1', 't2'], category_id: null })
+
+    expect(calls[0]?.method).toBe('PATCH')
+    expect(calls[0]?.url).toBe('/api/v1/transactions/tx-1')
+    expect(JSON.parse(calls[0]?.body ?? '{}')).toEqual({ tag_ids: ['t1', 't2'], category_id: null })
+  })
+
+  it('creates and deletes a manual transaction', async () => {
+    respond = () => json(201, {})
+    const api = createFintrackApi({ fetch: fetchStub })
+    await api.createTransaction('acc-1', {
+      account_id: 'acc-1',
+      status: 'booked',
+      amount: '-12.50',
+      currency: 'EUR',
+      creditor: 'Bakery',
+      debtor: '',
+      remittance: 'bread',
+      bank_code: '',
+      external_id: '',
+      booking_date: '2026-12-01',
+      value_date: '2026-12-01',
+      category_id: null,
+      project_id: null,
+      tax_flag: null,
+      manual_fields: [],
+      tag_ids: [],
+    })
+    respond = () => json(204)
+    await api.deleteTransaction('tx-1')
+
+    expect(calls[0]?.method).toBe('POST')
+    expect(calls[0]?.url).toBe('/api/v1/accounts/acc-1/transactions')
+    expect(JSON.parse(calls[0]?.body ?? '{}')).toMatchObject({ amount: '-12.50' })
+    expect(calls[1]?.method).toBe('DELETE')
+    expect(calls[1]?.url).toBe('/api/v1/transactions/tx-1')
+  })
+
+  it('lists, creates and deletes tags', async () => {
+    respond = () => json(200, { items: [] })
+    const api = createFintrackApi({ fetch: fetchStub })
+    await api.listTags()
+    respond = () => json(201, { id: 't1', name: 'holiday' })
+    await api.createTag('holiday')
+    respond = () => json(204)
+    await api.deleteTag('t1')
+
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      'GET /api/v1/tags',
+      'POST /api/v1/tags',
+      'DELETE /api/v1/tags/t1',
+    ])
+    expect(JSON.parse(calls[1]?.body ?? '{}')).toEqual({ name: 'holiday' })
+  })
+
+  it('uploads an import file as multipart form data', async () => {
+    respond = () => json(200, { imported: 3, skipped: 1 })
+    const api = createFintrackApi({ fetch: fetchStub })
+    const result = await api.importFile('conn-1', new Blob(['a;b'], { type: 'text/csv' }))
+
+    expect(result).toEqual({ imported: 3, skipped: 1 })
+    expect(calls[0]?.method).toBe('POST')
+    expect(calls[0]?.url).toBe('/api/v1/provider-connections/conn-1/import')
+  })
+
+  it.each([
+    {
+      name: 'a 429 with the error shape',
+      status: 429,
+      body: { error: { code: 'rate_limited', message: 'sync limit reached' } },
+      code: 'rate_limited',
+    },
+    {
+      name: 'a 429 without a body',
+      status: 429,
+      body: undefined,
+      code: 'rate_limited',
+    },
+    {
+      name: 'a 413 with the error shape',
+      status: 413,
+      body: { error: { code: 'payload_too_large', message: 'file too large' } },
+      code: 'payload_too_large',
+    },
+    {
+      name: 'a 413 without a body',
+      status: 413,
+      body: undefined,
+      code: 'payload_too_large',
+    },
+  ])('gives $name the contract code $code', async ({ status, body, code }) => {
+    respond = () => json(status, body)
+    const api = createFintrackApi({ fetch: fetchStub })
+    const failure = await api.syncConnection('conn-1').catch((e) => e)
+
+    expect(failure).toBeInstanceOf(ApiError)
+    expect((failure as ApiError).code).toBe(code)
+    expect((failure as ApiError).status).toBe(status)
+    expect(isRateLimited(failure)).toBe(status === 429)
+    expect(isPayloadTooLarge(failure)).toBe(status === 413)
+  })
+
+  it('keeps the Retry-After seconds of a 429', async () => {
+    respond = () =>
+      new Response(JSON.stringify({ error: { code: 'rate_limited', message: 'limit' } }), {
+        status: 429,
+        headers: { 'Content-Type': 'application/json', 'Retry-After': '120' },
+      })
+    const api = createFintrackApi({ fetch: fetchStub })
+    const failure = await api.syncConnection('conn-1').catch((e) => e)
+
+    expect((failure as ApiError).retryAfter).toBe(120)
+  })
+
+  it('keeps a 409 conflict code untouched', async () => {
+    respond = () => json(409, { error: { code: 'conflict', message: 'not a manual account' } })
+    const api = createFintrackApi({ fetch: fetchStub })
+    const failure = await api.deleteTransaction('tx-1').catch((e) => e)
+
+    expect((failure as ApiError).code).toBe(ErrorCode.conflict)
+  })
 })
 
 describe('createMockApi', () => {
@@ -163,6 +297,12 @@ describe('createMockApi', () => {
       status: 401,
     })
     expect(api.signedIn).toBe(false)
+  })
+
+  it('answers empty tag and transaction lists', async () => {
+    const api = createMockApi()
+    await expect(api.listTags()).resolves.toEqual({ items: [] })
+    await expect(api.deleteTransaction('tx-1')).rejects.toMatchObject({ status: 404 })
   })
 
   it('lets a test override one method', async () => {

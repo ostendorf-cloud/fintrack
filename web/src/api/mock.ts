@@ -28,6 +28,10 @@ function notFound(): ApiError {
   return new ApiError({ code: ErrorCode.notFound, message: 'no such row', status: 404 })
 }
 
+function notImplemented(): ApiError {
+  return new ApiError({ code: 'not_implemented', message: 'not implemented', status: 501 })
+}
+
 export function createMockApi(
   overrides: Partial<FintrackApi> = {},
   options: { signedIn?: boolean } = {},
@@ -56,6 +60,7 @@ export function createMockApi(
     },
     listConnections: empty,
     syncConnection: () => Promise.reject(notFound()),
+    importFile: () => Promise.reject(notFound()),
     listAccounts: empty,
     getAccount: () => Promise.reject(notFound()),
     patchAccount: () => Promise.reject(notFound()),
@@ -63,12 +68,14 @@ export function createMockApi(
     listTransactions: empty,
     getTransaction: () => Promise.reject(notFound()),
     patchTransaction: () => Promise.reject(notFound()),
+    createTransaction: () => Promise.reject(notFound()),
+    deleteTransaction: () => Promise.reject(notFound()),
     listCategories: empty,
+    listTags: empty,
+    createTag: () => Promise.reject(notImplemented()),
+    deleteTag: () => Promise.reject(notFound()),
     listProjects: empty,
-    createProject: () =>
-      Promise.reject(
-        new ApiError({ code: 'not_implemented', message: 'not implemented', status: 501 }),
-      ),
+    createProject: () => Promise.reject(notImplemented()),
     patchProject: () => Promise.reject(notFound()),
     deleteProject: () => Promise.reject(notFound()),
     listRules: empty,
