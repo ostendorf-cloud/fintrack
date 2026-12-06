@@ -34,30 +34,30 @@ func TestParse(t *testing.T) {
 		{
 			name:  "byte order mark and header spaces",
 			input: "\xef\xbb\xbfBooking Date, Amount, Currency\n2026-11-03, 5 ,EUR\n",
-			want:  []string{"5 EUR"},
+			want:  []string{"5.00 EUR"},
 		},
 		{
 			name:  "ambiguous value takes the dot of the file",
 			input: "booking_date,amount,currency\n2026-11-03,1.234,EUR\n2026-11-04,-1.500,EUR\n2026-11-05,2.5,EUR\n",
-			want:  []string{"1.234 EUR", "-1.500 EUR", "2.5 EUR"},
+			want:  []string{"1.234 EUR", "-1.50 EUR", "2.50 EUR"},
 		},
 		{
 			name:  "ambiguous value takes the comma of the file",
 			input: "booking_date;amount;currency\n2026-11-03;1.234;EUR\n2026-11-04;-1.500;EUR\n2026-11-05;2,5;EUR\n",
-			want:  []string{"1234 EUR", "-1500 EUR", "2.5 EUR"},
+			want:  []string{"1234.00 EUR", "-1500.00 EUR", "2.50 EUR"},
 		},
 		{
 			name:  "a repeated separator groups thousands and names the other",
 			input: "booking_date;amount;currency\n2026-11-03;1.234;EUR\n2026-11-04;1.234.567;EUR\n",
-			want:  []string{"1234 EUR", "1234567 EUR"},
+			want:  []string{"1234.00 EUR", "1234567.00 EUR"},
 		},
 		{
 			name:  "a leading zero is never a group",
 			input: "booking_date,amount,currency\n2026-11-03,0.500,EUR\n",
-			want:  []string{"0.500 EUR"},
+			want:  []string{"0.50 EUR"},
 		},
 		{name: "header only", input: "booking_date,amount,currency\n", want: nil},
-		{name: "quoted field with a comma", input: "booking_date,amount,currency,remittance\n2026-11-03,1,EUR,\"a, b\"\n", want: []string{"1 EUR"}},
+		{name: "quoted field with a comma", input: "booking_date,amount,currency,remittance\n2026-11-03,1,EUR,\"a, b\"\n", want: []string{"1.00 EUR"}},
 	}
 
 	for _, tt := range tests {
