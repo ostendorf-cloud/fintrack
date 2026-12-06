@@ -50,6 +50,7 @@ const (
 const (
 	CodeConsentExpired = "consent_expired"
 	CodeProvider       = "provider_error"
+	CodeRateLimited    = "rate_limited"
 	CodeStalledCursor  = "stalled_cursor"
 	CodeStorage        = "storage_error"
 )
@@ -252,7 +253,9 @@ func (s *Service) sync(ctx context.Context, tenantID uuid.UUID, conn storage.Con
 
 	status, expires, err := s.consent(ctx, p)
 	if err != nil {
-		return n, CodeProvider, s.fail(ctx, tenantID, conn, storage.StatusError, expires, fmt.Errorf("consent expiry: %w", err))
+		st, code := outcome(err, CodeProvider)
+
+		return n, code, s.fail(ctx, tenantID, conn, st, expires, fmt.Errorf("consent expiry: %w", err))
 	}
 
 	if status == storage.StatusExpired {
@@ -263,10 +266,7 @@ func (s *Service) sync(ctx context.Context, tenantID uuid.UUID, conn storage.Con
 
 	code, err := s.pull(ctx, tenantID, conn, p, &n)
 	if err != nil {
-		st := storage.StatusError
-		if errors.Is(err, provider.ErrConsentExpired) {
-			st, code = storage.StatusExpired, CodeConsentExpired
-		}
+		st, code := outcome(err, code)
 
 		return n, code, s.fail(ctx, tenantID, conn, st, expires, err)
 	}
@@ -308,9 +308,32 @@ func (s *Service) consent(ctx context.Context, p provider.Provider) (string, tim
 	}
 }
 
-// fail records the status on the connection and returns cause. A failure to
-// record is joined to it.
+// outcome maps a provider failure to the connection status and the run code.
+// A rate limit leaves the connection as it is: the pages stored so far stay,
+// and the error text carries the provider's retry hint. A consent that ended
+// needs a new grant from the user, so the connection is expired. A provider
+// reports a session it cannot use the same way. Anything else is an error. fallback is the code
+// for the last case.
+func outcome(err error, fallback string) (status, code string) {
+	var limited *provider.RateLimitedError
+
+	switch {
+	case errors.As(err, &limited):
+		return "", CodeRateLimited
+	case errors.Is(err, provider.ErrConsentExpired):
+		return storage.StatusExpired, CodeConsentExpired
+	default:
+		return storage.StatusError, fallback
+	}
+}
+
+// fail records the status on the connection and returns cause. An empty status
+// records nothing. A failure to record is joined to it.
 func (s *Service) fail(ctx context.Context, tenantID uuid.UUID, conn storage.Connection, status string, expires time.Time, cause error) error {
+	if status == "" {
+		return cause
+	}
+
 	err := s.store.WithTenant(context.WithoutCancel(ctx), tenantID, func(ctx context.Context) error {
 		_, err := s.store.Connections().SetSync(ctx, conn.ID, storage.ConnectionSync{Status: status, ConsentExpiresAt: expires})
 
@@ -395,8 +418,14 @@ func (s *Service) pullBalances(ctx context.Context, tenantID uuid.UUID, p provid
 
 	return s.store.WithTenant(ctx, tenantID, func(ctx context.Context) error {
 		for _, b := range bals {
+			// A provider that dates no balance gets the day of this sync.
+			asOf := b.AsOf
+			if asOf.IsZero() {
+				asOf = s.now().UTC().Truncate(24 * time.Hour)
+			}
+
 			if _, err := s.store.Balances().UpsertProvider(ctx, storage.Balance{
-				AccountID: acc.ID, Amount: b.Amount, Currency: b.Currency, AsOf: b.AsOf,
+				AccountID: acc.ID, Amount: b.Amount, Currency: b.Currency, AsOf: asOf,
 			}); err != nil {
 				return fmt.Errorf("store balance: %w", err)
 			}
