@@ -14,10 +14,17 @@
 //     Its charges are the fixed costs of their months.
 //   - Spent is every other negative transaction of the month.
 //   - Leftover is income minus fixed costs minus spent.
+//   - In the running month the fixed costs also hold every running recurring
+//     charge whose next due date falls in the month and that is not booked
+//     yet. All amounts are positive costs.
+//
+// The split of a month into fixed costs and spent reads the whole history up
+// to today, so it never depends on the range a request asks for.
 //
 // Amounts of a currency other than the home currency are left out, because
 // the ledger holds no exchange rate yet. The home currency is the one most
-// transactions are booked in.
+// transactions of the last lookback window are booked in, the same for every
+// statistic.
 package stats
 
 import (
@@ -39,8 +46,10 @@ const (
 	defaultCurrency = "EUR"
 
 	// lookbackMonths is how much history the detection reads before the
-	// first month asked for. It must cover two yearly charges.
-	lookbackMonths = 24
+	// first month asked for. It must cover a running yearly charge: its
+	// last booking lies up to 400 days back and three charges span up to
+	// 750 days.
+	lookbackMonths = 40
 
 	// MaxTrendMonths bounds one trend request.
 	MaxTrendMonths = 60
@@ -128,10 +137,37 @@ type entry struct {
 	categoryID *uuid.UUID
 }
 
-// prepare keeps the entries of the home currency and applies the shares.
-func prepare(raw []storage.StatEntry) (entries []entry, currency string) {
-	currency = homeCurrency(raw)
+// load reads the entries from start to end, keeps those of the home currency
+// and applies the shares.
+func (s *Service) load(ctx context.Context, start, end time.Time) (entries []entry, currency string, err error) {
+	currency, err = s.homeCurrency(ctx)
+	if err != nil {
+		return nil, "", err
+	}
 
+	raw, err := s.src.Entries(ctx, dateOnly(start), dateOnly(end))
+	if err != nil {
+		return nil, "", fmt.Errorf("read entries: %w", err)
+	}
+
+	return prepare(raw, currency), currency, nil
+}
+
+// homeCurrency is the currency most entries of the lookback window are
+// booked in. Every statistic uses this one answer.
+func (s *Service) homeCurrency(ctx context.Context) (string, error) {
+	now := dateOnly(s.now())
+
+	raw, err := s.src.Entries(ctx, now.AddDate(0, -lookbackMonths, 0), now)
+	if err != nil {
+		return "", fmt.Errorf("read entries: %w", err)
+	}
+
+	return mostUsedCurrency(raw), nil
+}
+
+// prepare keeps the entries of the currency and applies the shares.
+func prepare(raw []storage.StatEntry, currency string) (entries []entry) {
 	for _, e := range raw {
 		if e.Currency != currency {
 			continue
@@ -145,10 +181,10 @@ func prepare(raw []storage.StatEntry) (entries []entry, currency string) {
 		})
 	}
 
-	return entries, currency
+	return entries
 }
 
-func homeCurrency(raw []storage.StatEntry) string {
+func mostUsedCurrency(raw []storage.StatEntry) string {
 	count := map[string]int{}
 	for _, e := range raw {
 		count[e.Currency]++
@@ -187,21 +223,43 @@ func (s *Service) Trend(ctx context.Context, from, to Month) ([]Leftover, error)
 
 	start := from.first().AddDate(0, -lookbackMonths, 0)
 
-	raw, err := s.src.Entries(ctx, start, to.last())
-	if err != nil {
-		return nil, fmt.Errorf("read entries: %w", err)
+	// The history reaches to today whatever to is, so detection sees the same
+	// charges for every request and a month splits the same way in /leftover
+	// and /trend.
+	now := dateOnly(s.now())
+
+	end := to.last()
+	if now.After(end) {
+		end = now
 	}
 
-	entries, currency := prepare(raw)
+	entries, currency, err := s.load(ctx, start, end)
+	if err != nil {
+		return nil, err
+	}
+
 	fixed := fixedCharges(entries)
+	expected := expectedFixedCosts(entries, currency, now)
 
 	var out []Leftover
 
 	for m := from; !to.before(m); m = m.next() {
-		out = append(out, leftoverOf(entries, fixed, m, currency))
+		l := leftoverOf(entries, fixed, m, currency)
+
+		if m == MonthOf(now) {
+			l.addFixed(expected[m])
+		}
+
+		out = append(out, l)
 	}
 
 	return out, nil
+}
+
+// addFixed adds expected fixed costs and keeps the leftover consistent.
+func (l *Leftover) addFixed(amount money.Decimal) {
+	l.FixedCosts = l.FixedCosts.Add(amount)
+	l.Leftover = l.Income.Sub(l.FixedCosts).Sub(l.Spent)
 }
 
 func monthsBetween(from, to Month) int {
@@ -240,12 +298,10 @@ func (s *Service) Categories(ctx context.Context, from, to time.Time) ([]Categor
 		return nil, ErrRange
 	}
 
-	raw, err := s.src.Entries(ctx, dateOnly(from), dateOnly(to))
+	entries, currency, err := s.load(ctx, from, to)
 	if err != nil {
-		return nil, fmt.Errorf("read entries: %w", err)
+		return nil, err
 	}
-
-	entries, currency := prepare(raw)
 
 	type key struct {
 		id  uuid.UUID
@@ -303,12 +359,10 @@ func idText(id *uuid.UUID) string {
 func (s *Service) Subscriptions(ctx context.Context) ([]Subscription, error) {
 	now := dateOnly(s.now())
 
-	raw, err := s.src.Entries(ctx, now.AddDate(0, -lookbackMonths, 0), now)
+	entries, currency, err := s.load(ctx, now.AddDate(0, -lookbackMonths, 0), now)
 	if err != nil {
-		return nil, fmt.Errorf("read entries: %w", err)
+		return nil, err
 	}
-
-	entries, currency := prepare(raw)
 
 	return activeSubscriptions(entries, currency, now), nil
 }

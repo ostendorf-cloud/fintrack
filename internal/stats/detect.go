@@ -27,8 +27,8 @@ type window struct {
 	interval Interval
 	min, max int
 
-	// minCharges is how many charges make a run. A yearly charge is
-	// recognised from two bookings, the others need three.
+	// minCharges is how many charges make a run. Every interval needs three,
+	// so two similar one-off payments a year apart are no fixed cost.
 	minCharges int
 
 	// grace is how many days after the last charge a run counts as running.
@@ -38,7 +38,27 @@ type window struct {
 var windows = []window{
 	{interval: Monthly, min: 25, max: 35, minCharges: 3, grace: 45},
 	{interval: Quarterly, min: 85, max: 98, minCharges: 3, grace: 120},
-	{interval: Yearly, min: 355, max: 375, minCharges: 2, grace: 400},
+	{interval: Yearly, min: 355, max: 375, minCharges: 3, grace: 400},
+}
+
+// months is the nominal distance of two charges of the interval.
+func (i Interval) months() int {
+	switch i {
+	case Quarterly:
+		return 3
+	case Yearly:
+		return 12
+	default:
+		return 1
+	}
+}
+
+// addMonths adds n months and keeps the day, or the last day of a shorter month.
+func addMonths(t time.Time, n int) time.Time {
+	first := time.Date(t.Year(), t.Month()+time.Month(n), 1, 0, 0, 0, 0, time.UTC)
+	lastDay := first.AddDate(0, 1, -1).Day()
+
+	return time.Date(first.Year(), first.Month(), min(t.Day(), lastDay), 0, 0, 0, 0, time.UTC)
 }
 
 // tolerancePercent is the largest change between two charges, in percent of
@@ -87,47 +107,66 @@ func chargeGroups(entries []entry) map[string][]int {
 	return groups
 }
 
+// extend adds charge i to the run when it lies one interval after the last
+// charge of the run and is similar in amount. It reports whether it did.
+func (r *run) extend(entries []entry, i int) bool {
+	prev := entries[r.indexes[len(r.indexes)-1]]
+	days := int(entries[i].date.Sub(prev.date).Hours() / 24)
+
+	w, ok := windowOf(days)
+	if !ok || (r.win.interval != "" && r.win.interval != w.interval) || !similar(prev.amount, entries[i].amount) {
+		return false
+	}
+
+	r.win = w
+	r.indexes = append(r.indexes, i)
+
+	return true
+}
+
 // detectRuns finds every recurring run in the entries. A run is a series of
 // charges of one creditor whose neighbours lie one interval apart and differ
 // in amount by at most the tolerance. A run is valid from its minimum count.
+//
+// A charge that does not fit an established run, such as one extra purchase
+// from the same creditor, does not end the run. It waits as a candidate for a
+// new run. The old run goes on when the next charge fits it, and the
+// candidate is then dropped. The candidate takes over when it gets a second
+// charge, which is a lasting price change.
 func detectRuns(entries []entry) []run {
 	var runs []run
 
 	for _, idx := range chargeGroups(entries) {
 		slices.SortStableFunc(idx, func(a, b int) int { return entries[a].date.Compare(entries[b].date) })
 
-		var cur run
+		var cur, alt run
 
-		flush := func() {
-			if cur.win.interval != "" && len(cur.indexes) >= cur.win.minCharges {
-				runs = append(runs, cur)
+		flush := func(r run) {
+			if r.win.interval != "" && len(r.indexes) >= r.win.minCharges {
+				runs = append(runs, r)
 			}
 		}
 
 		for _, i := range idx {
-			if len(cur.indexes) == 0 {
+			switch {
+			case len(cur.indexes) == 0:
 				cur = run{indexes: []int{i}}
+			case cur.extend(entries, i):
+				// The charge was a stray if a candidate waited, so drop it.
+				alt = run{}
+			case len(alt.indexes) > 0 && alt.extend(entries, i):
+				flush(cur)
 
-				continue
+				cur, alt = alt, run{}
+			default:
+				flush(alt)
+
+				alt = run{indexes: []int{i}}
 			}
-
-			prev := entries[cur.indexes[len(cur.indexes)-1]]
-			days := int(entries[i].date.Sub(prev.date).Hours() / 24)
-
-			w, ok := windowOf(days)
-			if ok && (cur.win.interval == "" || cur.win.interval == w.interval) && similar(prev.amount, entries[i].amount) {
-				cur.win = w
-				cur.indexes = append(cur.indexes, i)
-
-				continue
-			}
-
-			flush()
-
-			cur = run{indexes: []int{i}}
 		}
 
-		flush()
+		flush(cur)
+		flush(alt)
 	}
 
 	return runs
@@ -193,6 +232,25 @@ func activeSubscriptions(entries []entry, currency string, asOf time.Time) []Sub
 	slices.SortFunc(out, func(a, b Subscription) int {
 		return strings.Compare(strings.ToLower(a.Creditor), strings.ToLower(b.Creditor))
 	})
+
+	return out
+}
+
+// expectedFixedCosts sums, per month, the running recurring charges whose
+// next due date falls in that month while their last charge lies in an
+// earlier month, so the charge is not booked yet. Only the month of asOf is
+// of interest to the caller, because a later month has no figure yet.
+func expectedFixedCosts(entries []entry, currency string, asOf time.Time) map[Month]money.Decimal {
+	out := map[Month]money.Decimal{}
+
+	for _, s := range activeSubscriptions(entries, currency, asOf) {
+		due := MonthOf(addMonths(s.LastBookingDate, s.Interval.months()))
+		if !MonthOf(s.LastBookingDate).before(due) {
+			continue
+		}
+
+		out[due] = out[due].Add(s.Amount)
+	}
 
 	return out
 }

@@ -234,7 +234,8 @@ func TestService_Subscriptions(t *testing.T) {
 	b.add(day(2026, time.March, 8), "-20.00", "Fixture Market", "EUR", "100", nil)
 	b.add(day(2026, time.April, 8), "-75.00", "Fixture Market", "EUR", "100", nil)
 	b.add(day(2026, time.May, 8), "-31.00", "Fixture Market", "EUR", "100", nil)
-	// Yearly charge from two bookings, half share.
+	// Yearly charge from three bookings, half share.
+	b.add(day(2024, time.June, 15), "-120.00", "Fixture Insurance", "EUR", "50", nil)
 	b.add(day(2025, time.June, 15), "-120.00", "Fixture Insurance", "EUR", "50", nil)
 	b.add(day(2026, time.June, 15), "-120.00", "Fixture Insurance", "EUR", "50", nil)
 
