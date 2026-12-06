@@ -109,10 +109,28 @@ func run() error {
 	healthRegistry := health.New()
 	healthRegistry.Add("database", 0, store.Ping)
 
-	// Only the mock provider is built so far. Enable Banking comes last.
-	syncer := ledgersync.New(store, ledgersync.MockFactory(time.Now), logger, time.Now)
+	factory := ledgersync.MockFactory(time.Now)
+
+	var (
+		bank       httpapi.EnableBankingClient
+		sessionKey []byte
+	)
+
+	if cfg.EnableBanking.Enabled {
+		client, err := newEnableBankingClient(cfg.EnableBanking)
+		if err != nil {
+			return fmt.Errorf("fintrack: enable banking: %w", err)
+		}
+
+		bank, sessionKey = client, cfg.EnableBanking.SessionKey
+		factory = ledgersync.EnableBankingFactory(client, sessionKey, time.Now)
+	}
+
+	syncer := ledgersync.New(store, factory, logger, time.Now)
 
 	handlers, err := httpapi.NewHandler(httpapi.Deps{
+		EnableBanking:  bank,
+		SessionKey:     sessionKey,
 		Logger:         logger,
 		Store:          store,
 		Sessions:       sessions,
