@@ -1,5 +1,69 @@
 {
   "nav": "Transactions",
   "title": "Transactions",
-  "lead": "All bookings with search and filters."
+  "lead": "All bookings with search and filters.",
+  "filter": {
+    "label": "Filter transactions",
+    "search": "Search",
+    "account": "Account",
+    "status": "Status",
+    "category": "Category",
+    "project": "Project",
+    "from": "From",
+    "to": "To",
+    "dateHint": "Format YYYY-MM-DD",
+    "dateInvalid": "Enter a date as YYYY-MM-DD.",
+    "minAmount": "Minimum amount",
+    "maxAmount": "Maximum amount",
+    "amountInvalid": "Enter an amount such as -12.50.",
+    "taxOnly": "Tax relevant only",
+    "any": "Any",
+    "apply": "Apply filters",
+    "reset": "Reset"
+  },
+  "columns": {
+    "date": "Date",
+    "counterparty": "Counterparty",
+    "category": "Category",
+    "project": "Project",
+    "tax": "Tax",
+    "amount": "Amount",
+    "actions": "Actions"
+  },
+  "status": {
+    "booked": "Booked",
+    "pending": "Pending"
+  },
+  "taxYear": "Tax {year}",
+  "empty": {
+    "title": "No transactions found",
+    "description": "Change the filters or wait for the next sync."
+  },
+  "loadMore": "Load more",
+  "loadingMore": "Loading more",
+  "loadMoreError": "More transactions could not be loaded.",
+  "edit": {
+    "button": "Edit",
+    "open": "Edit transaction {name}",
+    "title": "Edit transaction",
+    "category": "Category",
+    "project": "Project",
+    "noCategory": "No category",
+    "noProject": "No project",
+    "tags": "Tags",
+    "noTags": "No tags exist yet.",
+    "taxFlag": "Relevant for taxes",
+    "taxYear": "Tax year",
+    "taxYearInvalid": "Enter a four digit year.",
+    "taxNote": "Note",
+    "save": "Save",
+    "saving": "Saving",
+    "cancel": "Cancel",
+    "createRule": "Create rule from this transaction",
+    "creatingRule": "Creating rule",
+    "ruleHint": "A rule applies the chosen category, project and tax flag to bookings of the same counterparty. It never overrides a field you set by hand.",
+    "ruleCreated": "Rule created",
+    "error": "Saving failed. Try again.",
+    "networkError": "The server is not reachable. Check your connection."
+  }
 }
