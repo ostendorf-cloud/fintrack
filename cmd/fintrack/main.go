@@ -131,6 +131,7 @@ func run() error {
 	handlers, err := httpapi.NewHandler(httpapi.Deps{
 		EnableBanking:  bank,
 		SessionKey:     sessionKey,
+		CallbackURL:    cfg.EnableBanking.CallbackURL,
 		Logger:         logger,
 		Store:          store,
 		Sessions:       sessions,

@@ -57,7 +57,8 @@ type Config struct {
 	LoginBurst int
 	LoginPer   time.Duration
 
-	// EnableBanking is the zero value unless Enable Banking is configured.
+	// EnableBanking is off, with only the URL settings filled, unless Enable
+	// Banking is configured.
 	EnableBanking EnableBanking
 }
 
@@ -88,11 +89,20 @@ type EnableBanking struct {
 	// BaseURL overrides the API host. Empty means the client default. It is
 	// https, or http for a loopback host.
 	BaseURL string
+
+	// CallbackURL is where the bank redirects the operator after the consent,
+	// with the query parameters state and code. It is https, or http for a
+	// loopback host. The default is the production SPA root. The sandbox
+	// application uses a different redirect URL.
+	CallbackURL string
 }
+
+// defaultCallbackURL is the production SPA root.
+const defaultCallbackURL = "https://finance.ostendorf.cloud/"
 
 // String implements fmt.Stringer without any secret.
 func (e EnableBanking) String() string {
-	return fmt.Sprintf("EnableBanking{enabled=%t base_url=%q}", e.Enabled, e.BaseURL)
+	return fmt.Sprintf("EnableBanking{enabled=%t base_url=%q callback_url=%q}", e.Enabled, e.BaseURL, e.CallbackURL)
 }
 
 // GoString implements fmt.GoStringer without any secret.
@@ -100,7 +110,11 @@ func (e EnableBanking) GoString() string { return e.String() }
 
 // LogValue implements slog.LogValuer without any secret.
 func (e EnableBanking) LogValue() slog.Value {
-	return slog.GroupValue(slog.Bool("enabled", e.Enabled), slog.String("base_url", e.BaseURL))
+	return slog.GroupValue(
+		slog.Bool("enabled", e.Enabled),
+		slog.String("base_url", e.BaseURL),
+		slog.String("callback_url", e.CallbackURL),
+	)
 }
 
 // Load reads every setting through getenv and returns every problem at once.
@@ -183,6 +197,21 @@ func loadEnableBanking(l *envconf.Loader) (EnableBanking, []error) {
 			} else {
 				eb.BaseURL = u.String()
 			}
+		}
+	}
+
+	// The callback URL is read even when Enable Banking is off, so a bad value
+	// fails at startup. The default keeps it set.
+	if u := l.URL("ENABLEBANKING_CALLBACK_URL", defaultCallbackURL); u != nil {
+		if u.Scheme == "http" && !isLoopbackHost(u.Hostname()) {
+			problems = append(problems, errors.New("ENABLEBANKING_CALLBACK_URL: http is allowed for a loopback host only (the value is not shown)"))
+		} else {
+			// URL drops a trailing slash. The SPA root keeps its slash.
+			if u.Path == "" {
+				u.Path = "/"
+			}
+
+			eb.CallbackURL = u.String()
 		}
 	}
 

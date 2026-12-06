@@ -72,6 +72,8 @@ services:
       ENABLEBANKING_PRIVATE_KEY: "${ENABLEBANKING_PRIVATE_KEY:-}"
       ENABLEBANKING_SESSION_KEY: "${ENABLEBANKING_SESSION_KEY:-}"
       ENABLEBANKING_BASE_URL: "${ENABLEBANKING_BASE_URL:-}"
+      # The sandbox application uses a different redirect URL than production.
+      ENABLEBANKING_CALLBACK_URL: "${ENABLEBANKING_CALLBACK_URL:-}"
     ports:
       - "127.0.0.1:8080:8080"
 

@@ -41,11 +41,6 @@ const (
 	maxBankName = 200
 	maxCode     = 4096
 	maxState    = 256
-
-	// authCallbackURL is the SPA root, see "Enable Banking" in docs/api.md.
-	// config has no setting for it yet, so it is a constant. The bank redirects
-	// the operator there with the query parameters state and code.
-	authCallbackURL = "https://finance.ostendorf.cloud/"
 )
 
 var countryPattern = regexp.MustCompile(`^[A-Z]{2}$`)
@@ -219,7 +214,7 @@ func (a *app) beginAuthorisation(ctx context.Context, id uuid.UUID, req startAut
 	res, err := a.bank.StartAuth(callCtx, enablebanking.StartAuthRequest{
 		ASPSP:       enablebanking.ASPSPRef{Name: req.BankName, Country: req.Country},
 		State:       state,
-		RedirectURL: authCallbackURL,
+		RedirectURL: a.callbackURL,
 		ValidUntil:  now.Add(validity),
 		PSUType:     "personal",
 	})
