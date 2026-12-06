@@ -111,7 +111,8 @@ A connection links one provider to the tenant.
 - `pending` is a connection of kind `enablebanking` whose consent is not granted yet.
   It has no `consent_expires_at`.
 - `expiring` is also computed when a connection is read: the consent ends within 14 days.
-  The answer shows `expiring` for such a connection, whatever status the last sync stored.
+  The answer shows `expiring` for a connection that is stored as `active`.
+  The same read shows `expired` once the consent end has passed.
 - `consent_expires_at` is null for a kind without a consent.
 - A sync starts in the background and covers every account of the connection.
 - The sync limit is four calls in 24 hours per connection, which is four per account.
@@ -137,11 +138,24 @@ Implemented by #7. A bank is linked in three steps: create a connection, authori
   `expired`. Any other connection answers `409 conflict`.
 - The API stores a random state with an expiry of 15 minutes and answers the bank `url`.
   The SPA sends the operator to that `url`.
-- The callback URL is the SPA root `https://finance.ostendorf.cloud/`.
+- The callback URL comes from the environment setting `ENABLEBANKING_CALLBACK_URL`.
+  It is `https`, or `http` for a loopback host. The default is the SPA root
+  `https://finance.ostendorf.cloud/`. The sandbox application uses a different URL.
   The SPA reads `state` and `code` from the query and calls `POST .../authorisation/finish`.
   No endpoint answers the bank redirect.
 - `finish` answers `400 invalid_argument` for a state that is unknown, expired or different.
+- `finish` also answers `400 invalid_argument` when the bank did not authorise the access.
+  The bank returned a session whose status is not authorised.
 - `finish` answers `409 conflict` for a connection without a started authorisation.
+- All three routes answer `503 unavailable` when Enable Banking is not configured.
+  The check runs before any other check, so it wins over `400` and `409`.
+- All three routes answer `502 bad_gateway` when a call to the Enable Banking API fails.
+  This covers the bank list, the start of the authorisation and the session exchange.
+  It also covers an answer without a bank `url` or without a session id.
+  Each call has a timeout of 20 seconds, which also answers `502`.
+- `POST .../authorisation` answers `400 invalid_argument` for a bank name that is not listed
+  for the country. It checks this after the bank list call.
+- A `502` carries no cause. The cause reaches the log only.
 - On success `finish` answers `200` with the connection. Its status is `active` and
   `consent_expires_at` is set.
 - No response carries a session id, the state of a stored authorisation, a token or an IBAN.
