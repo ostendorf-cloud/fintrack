@@ -407,6 +407,113 @@ func TestService_reserveLimits(t *testing.T) {
 	})
 }
 
+func TestService_reserveHonoursTheProviderHint(t *testing.T) {
+	t.Parallel()
+
+	setHint := func(t *testing.T, e *env, c storage.Connection, until time.Time) {
+		t.Helper()
+
+		err := e.store.WithTenant(context.Background(), e.tenant, func(ctx context.Context) error {
+			_, err := e.store.Connections().SetRetryNotBefore(ctx, c.ID, until)
+
+			return err
+		})
+		if err != nil {
+			t.Fatalf("SetRetryNotBefore: %v", err)
+		}
+	}
+
+	t.Run("a hint in the future limits a free window", func(t *testing.T) {
+		t.Parallel()
+
+		e := newEnv(t)
+		c := e.connection(t, storage.KindMock)
+		setHint(t, e, c, e.now.Add(90*time.Second))
+
+		_, _, err := e.svc.Reserve(context.Background(), e.tenant, c.ID)
+
+		var limited *sync.RateLimitError
+		if !errors.As(err, &limited) {
+			t.Fatalf("error = %v, want a RateLimitError", err)
+		}
+
+		if want := 90 * time.Second; limited.RetryAfter != want {
+			t.Errorf("RetryAfter = %v, want %v", limited.RetryAfter, want)
+		}
+
+		e.now = e.now.Add(90 * time.Second)
+
+		if err := e.runOnce(t, c); err != nil {
+			t.Errorf("run once the hint passed: %v", err)
+		}
+	})
+
+	t.Run("a hint in the past is ignored", func(t *testing.T) {
+		t.Parallel()
+
+		e := newEnv(t)
+		c := e.connection(t, storage.KindMock)
+		setHint(t, e, c, e.now.Add(-time.Minute))
+
+		if err := e.runOnce(t, c); err != nil {
+			t.Errorf("run with a lapsed hint: %v", err)
+		}
+	})
+
+	t.Run("the later of hint and window wins", func(t *testing.T) {
+		t.Parallel()
+
+		e := newEnv(t)
+		c := e.connection(t, storage.KindMock)
+
+		for i := range sync.MaxRuns {
+			if err := e.runOnce(t, c); err != nil {
+				t.Fatalf("run %d: %v", i, err)
+			}
+		}
+
+		// The window frees a slot in 24 hours.
+		setHint(t, e, c, e.now.Add(30*time.Hour))
+
+		_, _, err := e.svc.Reserve(context.Background(), e.tenant, c.ID)
+
+		var limited *sync.RateLimitError
+		if !errors.As(err, &limited) {
+			t.Fatalf("error = %v, want a RateLimitError", err)
+		}
+
+		if want := 30 * time.Hour; limited.RetryAfter != want {
+			t.Errorf("RetryAfter = %v, want %v", limited.RetryAfter, want)
+		}
+	})
+
+	t.Run("a rate limited run stores the hint", func(t *testing.T) {
+		t.Parallel()
+
+		e := newEnv(t)
+		c := e.connection(t, storage.KindMock)
+		rate := &provider.RateLimitedError{RetryAfter: 90 * time.Second}
+		e.provider = func(storage.Connection) (provider.Provider, error) {
+			return flaky{page2Err: rate}, nil
+		}
+
+		if err := e.runOnce(t, c); !errors.Is(err, rate) {
+			t.Fatalf("run error = %v, want the rate limit", err)
+		}
+
+		if got, want := e.get(t, c.ID).RetryNotBefore, e.now.Add(90*time.Second); !got.Equal(want) {
+			t.Errorf("RetryNotBefore = %v, want %v", got, want)
+		}
+
+		_, _, err := e.svc.Reserve(context.Background(), e.tenant, c.ID)
+
+		var limited *sync.RateLimitError
+		if !errors.As(err, &limited) || limited.RetryAfter != 90*time.Second {
+			t.Errorf("Reserve error = %v, want a RateLimitError of 90s", err)
+		}
+	})
+}
+
 // scripted is a provider whose transaction pages a test writes.
 type scripted struct {
 	pages func(cursor string) (provider.Page, error)
