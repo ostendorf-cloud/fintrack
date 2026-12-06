@@ -27,8 +27,10 @@ This contract is the first milestone. The concept doc covers more. These goals h
 - A refused CSRF check answers `403 permission_denied`.
 - Everything is scoped to the caller's tenant. A row of another tenant answers `404`, never `403`.
 - Amounts are decimal strings such as `"-12.50"`. The API never sends a float.
-- A decimal string has at least two decimals and keeps every further decimal that is not a
-  trailing zero. `"0.005"` stays `"0.005"` and `"1.500"` becomes `"1.50"`.
+- A decimal string has at least two decimals and keeps every further significant decimal.
+  `"0.005"` stays `"0.005"`.
+- Trailing zeros past the second decimal are dropped, so `"1.500"` becomes `"1.50"`.
+  The balance `amount` and `unexplained` are the exception. They keep the decimals as stored.
 - Every amount sits next to a `currency` field, an ISO 4217 code.
 - Transaction amounts and balances are signed. An expense is negative.
 - Sums of costs are positive: `spent`, `fixed_costs`, the category `amount` and the project
@@ -146,7 +148,8 @@ Implemented by #4.
 - `source` is `provider` or `manual`.
 - A balance of a `balance_only` account also carries `unexplained`, a decimal string.
   It is the part of the change since the previous balance that no transaction explains.
-  Other accounts omit the field.
+- The oldest balance of the account has no previous balance and omits the field.
+  Balances of other accounts omit it too.
 - `unexplained` reads every balance and transaction of the account, so `from` and `to` do not
   change it.
 - A `POST` needs an account whose connection is of kind `manual` or `balance_only`.
@@ -171,7 +174,8 @@ implemented by #5.
 - `from` and `to` are dates as `YYYY-MM-DD`, inclusive, on the booking date.
 - `min_amount` and `max_amount` are signed decimal strings, inclusive.
 - The filter `tax_flag` is `true` or `false`. `true` keeps flagged transactions, `false` the rest.
-  Any other value answers `400 invalid_argument`.
+  A value that Go `strconv.ParseBool` rejects answers `400 invalid_argument`.
+  It also accepts `1`, `t`, `TRUE`, `0` and the like.
 - The list is ordered by booking date, newest first, then by id descending.
   A transaction without a booking date comes last.
 - A transaction is
