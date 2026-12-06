@@ -53,14 +53,19 @@ type Project struct {
 }
 
 type ProviderConnection struct {
-	ID               uuid.UUID
-	TenantID         uuid.UUID
-	Kind             string
-	Name             string
-	Status           string
-	ConsentExpiresAt pgtype.Timestamptz
-	LastSyncedAt     pgtype.Timestamptz
-	CreatedAt        pgtype.Timestamptz
+	ID                 uuid.UUID
+	TenantID           uuid.UUID
+	Kind               string
+	Name               string
+	Status             string
+	ConsentExpiresAt   pgtype.Timestamptz
+	LastSyncedAt       pgtype.Timestamptz
+	CreatedAt          pgtype.Timestamptz
+	ProviderSession    []byte
+	AuthStateHash      []byte
+	AuthStateExpiresAt pgtype.Timestamptz
+	AuthBankName       pgtype.Text
+	AuthBankCountry    pgtype.Text
 }
 
 type Rule struct {

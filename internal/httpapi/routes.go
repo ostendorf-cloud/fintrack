@@ -54,6 +54,7 @@ var registrations = []registration{
 	registerRules,
 	registerTax,
 	registerStats,
+	registerEnableBanking,
 }
 
 // caller is the logged in operator, read from the session.
