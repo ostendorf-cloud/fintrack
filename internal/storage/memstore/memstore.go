@@ -146,7 +146,7 @@ func (r connections) Create(ctx context.Context, c storage.Connection) (storage.
 	}
 
 	c.ID = uuid.New()
-	c.Status = storage.StatusActive
+	c.Status = c.Kind.InitialStatus()
 	c.CreatedAt = time.Now().UTC()
 	l.connections = append(l.connections, c)
 
@@ -207,6 +207,51 @@ func (r connections) SetSync(ctx context.Context, id uuid.UUID, s storage.Connec
 	if !s.LastSyncedAt.IsZero() {
 		c.LastSyncedAt = s.LastSyncedAt
 	}
+
+	return *c, nil
+}
+
+// SetAuthorisation stores a started authorisation.
+func (r connections) SetAuthorisation(ctx context.Context, id uuid.UUID, a storage.ConnectionAuth) (storage.Connection, error) {
+	l, i, err := r.index(ctx, id)
+	if err != nil {
+		return storage.Connection{}, err
+	}
+
+	l.connections[i].Auth = storage.ConnectionAuth{
+		StateHash:   append([]byte(nil), a.StateHash...),
+		ExpiresAt:   a.ExpiresAt,
+		BankName:    a.BankName,
+		BankCountry: a.BankCountry,
+	}
+
+	return l.connections[i], nil
+}
+
+// ClearAuthorisation drops a stored authorisation.
+func (r connections) ClearAuthorisation(ctx context.Context, id uuid.UUID) (storage.Connection, error) {
+	l, i, err := r.index(ctx, id)
+	if err != nil {
+		return storage.Connection{}, err
+	}
+
+	l.connections[i].Auth = storage.ConnectionAuth{}
+
+	return l.connections[i], nil
+}
+
+// CompleteAuthorisation stores the session and activates the connection.
+func (r connections) CompleteAuthorisation(ctx context.Context, id uuid.UUID, session []byte, consentExpiresAt time.Time) (storage.Connection, error) {
+	l, i, err := r.index(ctx, id)
+	if err != nil {
+		return storage.Connection{}, err
+	}
+
+	c := &l.connections[i]
+	c.ProviderSession = append([]byte(nil), session...)
+	c.ConsentExpiresAt = consentExpiresAt
+	c.Status = storage.StatusActive
+	c.Auth = storage.ConnectionAuth{}
 
 	return *c, nil
 }
