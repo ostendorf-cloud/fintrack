@@ -15,6 +15,7 @@ import (
 	"github.com/ostendorf-cloud/govue/session"
 
 	"github.com/ostendorf-cloud/fintrack/internal/storage"
+	ledgersync "github.com/ostendorf-cloud/fintrack/internal/sync"
 )
 
 // tenantKey is the session data key that holds the tenant id.
@@ -26,6 +27,7 @@ type app struct {
 	store        storage.Store
 	sessions     *session.Manager
 	hasher       PasswordVerifier
+	sync         *ledgersync.Service
 	csrfKey      []byte
 	clientIPs    *clientip.Resolver
 	loginByIP    *ratelimit.Limiter

@@ -15,8 +15,9 @@ import (
 	"github.com/ostendorf-cloud/fintrack/internal/provider"
 )
 
-// MaxSize is the largest file Parse accepts.
-const MaxSize = 8 << 20
+// MaxSize is the largest file Parse accepts. It matches the import limit of
+// docs/api.md.
+const MaxSize = 10 << 20
 
 // Format names an import format.
 type Format string

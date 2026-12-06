@@ -37,6 +37,7 @@ import (
 	"github.com/ostendorf-cloud/govue/session"
 
 	"github.com/ostendorf-cloud/fintrack/internal/storage"
+	ledgersync "github.com/ostendorf-cloud/fintrack/internal/sync"
 )
 
 // maxRateLimitKeys bounds the number of client addresses the limiters track,
@@ -56,6 +57,7 @@ type Deps struct {
 	Sessions *session.Manager
 	Hasher   PasswordVerifier
 	Health   *health.Registry
+	Sync     *ledgersync.Service
 	CSRFKey  []byte
 
 	AllowedOrigins []string
@@ -110,6 +112,10 @@ func NewHandler(d Deps) (Handlers, error) {
 
 	if d.Health == nil {
 		fail(errors.New("httpapi: health registry is required"))
+	}
+
+	if d.Sync == nil {
+		fail(errors.New("httpapi: sync service is required"))
 	}
 
 	if len(d.CSRFKey) < session.MinKeyBytes {
@@ -177,6 +183,7 @@ func NewHandler(d Deps) (Handlers, error) {
 		store:        d.Store,
 		sessions:     d.Sessions,
 		hasher:       d.Hasher,
+		sync:         d.Sync,
 		csrfKey:      d.CSRFKey,
 		clientIPs:    clientIPs,
 		loginByIP:    ratelimit.New(d.LoginBurst, d.LoginPer, maxRateLimitKeys),

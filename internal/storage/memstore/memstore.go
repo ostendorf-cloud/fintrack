@@ -36,6 +36,10 @@ type ledger struct {
 
 // Store is the in memory store. Build it with New.
 type Store struct {
+	// The classification repositories are not modelled. A call on one that a
+	// later method does not override panics.
+	storage.ClassificationStore
+
 	scope   sync.Mutex
 	mu      sync.Mutex
 	tenants map[uuid.UUID]*ledger
