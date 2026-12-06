@@ -29,9 +29,9 @@ type meResponse struct {
 }
 
 func registerAuth(mux *http.ServeMux, route func(http.Handler) http.Handler, a *app) {
-	mux.Handle("POST /api/v1/auth/login", route(api.Handle(a.login)))
-	mux.Handle("POST /api/v1/auth/logout", route(api.Handle(a.logout)))
-	mux.Handle("GET /api/v1/me", route(api.Handle(a.me)))
+	mux.Handle("POST /api/v1/auth/login", route(handle(a.login)))
+	mux.Handle("POST /api/v1/auth/logout", route(handle(a.logout)))
+	mux.Handle("GET /api/v1/me", route(handle(a.me)))
 }
 
 // login answers one error for every wrong login, so the response never says
@@ -48,11 +48,11 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	if ok, wait := a.loginByIP.Take(a.clientIPs.Resolve(r).String()); !ok {
-		return api.TooManyRequests(wait)
+		return rateLimited(wait)
 	}
 
 	if ok, wait := a.loginByEmail.Take(email); !ok {
-		return api.TooManyRequests(wait)
+		return rateLimited(wait)
 	}
 
 	var user storage.User

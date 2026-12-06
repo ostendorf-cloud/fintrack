@@ -70,6 +70,12 @@ func (u fakeUsers) FindByEmail(_ context.Context, email string) (storage.User, e
 func newHandlers(t *testing.T, loginBurst int) httpapi.Handlers {
 	t.Helper()
 
+	return newHandlersWithRate(t, loginBurst, 1000)
+}
+
+func newHandlersWithRate(t *testing.T, loginBurst, rateBurst int) httpapi.Handlers {
+	t.Helper()
+
 	hasher, err := account.NewHasher(account.HasherConfig{})
 	if err != nil {
 		t.Fatalf("NewHasher: %v", err)
@@ -97,7 +103,7 @@ func newHandlers(t *testing.T, loginBurst int) httpapi.Handlers {
 		Health:         health.New(),
 		CSRFKey:        testKey,
 		AllowPlainHTTP: true,
-		RateLimitBurst: 1000,
+		RateLimitBurst: rateBurst,
 		RateLimitPer:   time.Minute,
 		LoginBurst:     loginBurst,
 		LoginPer:       time.Minute,
@@ -214,6 +220,54 @@ func TestLogin_rateLimitedPerEmail(t *testing.T) {
 
 	if last.Code != http.StatusTooManyRequests {
 		t.Fatalf("status = %d, want 429", last.Code)
+	}
+
+	if got := errorCode(t, last); got != "rate_limited" {
+		t.Errorf("code = %q, want rate_limited", got)
+	}
+
+	if last.Header().Get("Retry-After") == "" {
+		t.Error("429 carries no Retry-After header")
+	}
+}
+
+func TestSharedRateLimit_usesContractCode(t *testing.T) {
+	t.Parallel()
+
+	h := newHandlersWithRate(t, 100, 1)
+
+	var last *httptest.ResponseRecorder
+
+	for range 2 {
+		last = do(h.Public, "GET", "/api/v1/me", "", nil, nil)
+	}
+
+	if last.Code != http.StatusTooManyRequests {
+		t.Fatalf("status = %d, want 429", last.Code)
+	}
+
+	if got := errorCode(t, last); got != "rate_limited" {
+		t.Errorf("code = %q, want rate_limited", got)
+	}
+
+	if last.Header().Get("Retry-After") == "" {
+		t.Error("429 carries no Retry-After header")
+	}
+}
+
+func TestLogin_oversizedBody(t *testing.T) {
+	t.Parallel()
+
+	h := newHandlers(t, 100)
+	body := `{"email":"` + strings.Repeat("a", 2<<20) + `"}`
+
+	rec := do(h.Public, "POST", "/api/v1/auth/login", body, nil, nil)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want 413", rec.Code)
+	}
+
+	if got := errorCode(t, rec); got != "payload_too_large" {
+		t.Errorf("code = %q, want payload_too_large", got)
 	}
 }
 

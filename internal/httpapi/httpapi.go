@@ -154,6 +154,7 @@ func NewHandler(d Deps) (Handlers, error) {
 	rateLimit, err := middleware.NewRateLimit(middleware.RateLimitConfig{
 		Limiter:  ratelimit.New(d.RateLimitBurst, d.RateLimitPer, maxRateLimitKeys),
 		ClientIP: clientIPs,
+		Respond:  rateLimitRespond,
 	})
 	fail(err)
 

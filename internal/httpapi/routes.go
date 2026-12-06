@@ -47,6 +47,7 @@ var registrations = []registration{
 	registerAccounts,
 	registerTransactions,
 	registerCategories,
+	registerTags,
 	registerProjects,
 	registerRules,
 	registerTax,
@@ -87,7 +88,7 @@ func (a *app) requireCaller(r *http.Request) (caller, error) {
 func (a *app) stub(mux *http.ServeMux, route func(http.Handler) http.Handler, file, pattern, issue string) {
 	a.reserved[pattern] = file
 
-	mux.Handle(pattern, route(api.Handle(func(_ http.ResponseWriter, r *http.Request) error {
+	mux.Handle(pattern, route(handle(func(_ http.ResponseWriter, r *http.Request) error {
 		if _, err := a.requireCaller(r); err != nil {
 			return err
 		}
