@@ -62,6 +62,45 @@ describe('createFintrackApi', () => {
     expect(calls[1]?.headers['X-CSRF-Token']).toBeUndefined()
   })
 
+  it('posts a new rule as JSON with the CSRF token', async () => {
+    const api = createFintrackApi({ fetch: fetchStub })
+    await api.me()
+    const rule = {
+      match: { creditor: 'Corner Market' },
+      category_id: 'c1',
+      project_id: null,
+      tax_flag: null,
+      priority: 100,
+    }
+    respond = () => json(201, { id: 'r1', ...rule })
+    await expect(api.createRule(rule)).resolves.toMatchObject({ id: 'r1' })
+
+    expect(calls[1]?.method).toBe('POST')
+    expect(calls[1]?.url).toBe('/api/v1/rules')
+    expect(calls[1]?.headers['X-CSRF-Token']).toBe('csrf-0001')
+    expect(JSON.parse(calls[1]?.body ?? '{}')).toEqual(rule)
+  })
+
+  it('reads one project and the balances of an account with a cursor', async () => {
+    const api = createFintrackApi({ fetch: fetchStub })
+    respond = () => json(200, { id: 'p1' })
+    await api.getProject('p1')
+    respond = () => json(200, { items: [] })
+    await api.listBalances('a1', { from: '2026-01-01', cursor: 'next' })
+
+    expect(calls[0]?.url).toBe('/api/v1/projects/p1')
+    expect(calls[1]?.url).toContain('/api/v1/accounts/a1/balances?')
+    expect(calls[1]?.url).toContain('from=2026-01-01')
+    expect(calls[1]?.url).toContain('cursor=next')
+  })
+
+  it('builds the tax export URL without a request', () => {
+    const api = createFintrackApi({ fetch: fetchStub })
+
+    expect(api.taxExportUrl(2026)).toBe('/api/v1/tax/2026/export')
+    expect(calls).toHaveLength(0)
+  })
+
   it('drops the CSRF token after logout', async () => {
     const api = createFintrackApi({ fetch: fetchStub })
     await api.me()
