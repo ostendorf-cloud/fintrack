@@ -103,7 +103,7 @@ var accounts = []account{
 
 // fixture is one recurring or one off row.
 type fixture struct {
-	key        string
+	slug       string
 	account    string
 	day        int
 	amount     string
@@ -119,28 +119,29 @@ type fixture struct {
 	monthName bool
 }
 
+//nolint:gosec // invented fixture rows, G101 mistakes some names for credentials
 var fixtures = []fixture{
-	{key: "salary", account: AccountGiro, day: 1, amount: "3200.00", debtor: "Example Corp GmbH", remittance: "Salary", monthName: true},
-	{key: "savings-out", account: AccountGiro, day: 2, amount: "-200.00", creditor: "Tagesgeld Mock", remittance: "Savings transfer"},
-	{key: "savings-in", account: AccountSavings, day: 2, amount: "200.00", debtor: "Giro Mock", remittance: "Savings transfer"},
-	{key: "rent", account: AccountGiro, day: 3, amount: "-950.00", creditor: "Muster Wohnungsbau", remittance: "Rent", monthName: true},
-	{key: "electricity", account: AccountGiro, day: 5, amount: "-64.00", creditor: "Stadtwerke Beispielstadt", remittance: "Electricity advance payment"},
-	{key: "internet", account: AccountGiro, day: 6, amount: "-39.99", creditor: "Netz Example GmbH", remittance: "Internet contract"},
-	{key: "grocery-a", account: AccountGiro, day: 8, amount: "-54.20", creditor: "Markt Beispiel", remittance: "Card payment groceries"},
-	{key: "streaming", account: AccountGiro, day: 10, amount: "-12.99", creditor: "Streamly", remittance: "Streamly subscription"},
-	{key: "gym", account: AccountGiro, day: 12, amount: "-29.90", creditor: "Fitness Muster", remittance: "Membership fee"},
-	{key: "insurance", account: AccountGiro, day: 15, amount: "-120.50", creditor: "Versicherung Beispiel AG", remittance: "Household insurance", quarterly: true},
-	{key: "grocery-b", account: AccountGiro, day: 16, amount: "-37.85", creditor: "Markt Beispiel", remittance: "Card payment groceries"},
-	{key: "grocery-c", account: AccountGiro, day: 23, amount: "-61.10", creditor: "Markt Beispiel", remittance: "Card payment groceries"},
-	{key: "holiday-hotel", account: AccountGiro, day: 14, amount: "-840.00", creditor: "Hotel Seeblick Beispiel", remittance: "Holiday lakeside hotel", months: []int{3}},
-	{key: "holiday-flight", account: AccountGiro, day: 25, amount: "-412.30", creditor: "Fluglinie Beispiel", remittance: "Holiday lakeside flights", months: []int{4}},
-	{key: "tax-advice", account: AccountGiro, day: 20, amount: "-240.00", creditor: "Beispiel Steuerberatung GmbH", remittance: "Tax advice annual return", months: []int{2}},
-	{key: "donation", account: AccountGiro, day: 21, amount: "-50.00", creditor: "Hilfsverein Beispiel e.V.", remittance: "Donation", months: []int{1}},
-	{key: "cloud", account: AccountCard, day: 9, amount: "-2.99", creditor: "Cloudbox", remittance: "Cloudbox storage subscription"},
-	{key: "shop", account: AccountCard, day: 18, amount: "-79.90", creditor: "Shop Beispiel", remittance: "Online order"},
-	{key: "cafe", account: AccountCard, day: 27, amount: "-4.80", creditor: "Cafe Beispiel", remittance: "Card payment cafe"},
-	{key: "holiday-dinner", account: AccountCard, day: 15, amount: "-86.40", creditor: "Strandbar Beispiel", remittance: "Holiday dinner", months: []int{3}},
-	{key: "holiday-boat", account: AccountCard, day: 17, amount: "-45.00", creditor: "Bootsverleih Beispiel", remittance: "Holiday boat rental", months: []int{3}},
+	{slug: "salary", account: AccountGiro, day: 1, amount: "3200.00", debtor: "Example Corp GmbH", remittance: "Salary", monthName: true},
+	{slug: "savings-out", account: AccountGiro, day: 2, amount: "-200.00", creditor: "Tagesgeld Mock", remittance: "Savings transfer"},
+	{slug: "savings-in", account: AccountSavings, day: 2, amount: "200.00", debtor: "Giro Mock", remittance: "Savings transfer"},
+	{slug: "rent", account: AccountGiro, day: 3, amount: "-950.00", creditor: "Muster Wohnungsbau", remittance: "Rent", monthName: true},
+	{slug: "electricity", account: AccountGiro, day: 5, amount: "-64.00", creditor: "Stadtwerke Beispielstadt", remittance: "Electricity advance payment"},
+	{slug: "internet", account: AccountGiro, day: 6, amount: "-39.99", creditor: "Netz Example GmbH", remittance: "Internet contract"},
+	{slug: "grocery-a", account: AccountGiro, day: 8, amount: "-54.20", creditor: "Markt Beispiel", remittance: "Card payment groceries"},
+	{slug: "streaming", account: AccountGiro, day: 10, amount: "-12.99", creditor: "Streamly", remittance: "Streamly subscription"},
+	{slug: "gym", account: AccountGiro, day: 12, amount: "-29.90", creditor: "Fitness Muster", remittance: "Membership fee"},
+	{slug: "insurance", account: AccountGiro, day: 15, amount: "-120.50", creditor: "Versicherung Beispiel AG", remittance: "Household insurance", quarterly: true},
+	{slug: "grocery-b", account: AccountGiro, day: 16, amount: "-37.85", creditor: "Markt Beispiel", remittance: "Card payment groceries"},
+	{slug: "grocery-c", account: AccountGiro, day: 23, amount: "-61.10", creditor: "Markt Beispiel", remittance: "Card payment groceries"},
+	{slug: "holiday-hotel", account: AccountGiro, day: 14, amount: "-840.00", creditor: "Hotel Seeblick Beispiel", remittance: "Holiday lakeside hotel", months: []int{3}},
+	{slug: "holiday-flight", account: AccountGiro, day: 25, amount: "-412.30", creditor: "Fluglinie Beispiel", remittance: "Holiday lakeside flights", months: []int{4}},
+	{slug: "tax-advice", account: AccountGiro, day: 20, amount: "-240.00", creditor: "Beispiel Steuerberatung GmbH", remittance: "Tax advice annual return", months: []int{2}},
+	{slug: "donation", account: AccountGiro, day: 21, amount: "-50.00", creditor: "Hilfsverein Beispiel e.V.", remittance: "Donation", months: []int{1}},
+	{slug: "cloud", account: AccountCard, day: 9, amount: "-2.99", creditor: "Cloudbox", remittance: "Cloudbox storage subscription"},
+	{slug: "shop", account: AccountCard, day: 18, amount: "-79.90", creditor: "Shop Beispiel", remittance: "Online order"},
+	{slug: "cafe", account: AccountCard, day: 27, amount: "-4.80", creditor: "Cafe Beispiel", remittance: "Card payment cafe"},
+	{slug: "holiday-dinner", account: AccountCard, day: 15, amount: "-86.40", creditor: "Strandbar Beispiel", remittance: "Holiday dinner", months: []int{3}},
+	{slug: "holiday-boat", account: AccountCard, day: 17, amount: "-45.00", creditor: "Bootsverleih Beispiel", remittance: "Holiday boat rental", months: []int{3}},
 }
 
 // Accounts implements provider.Provider.
@@ -355,12 +356,12 @@ func (f fixture) transaction(month, booked, today time.Time) provider.Transactio
 	}
 
 	status := provider.Booked
-	if f.key == "cafe" && !booked.Before(today.Add(-pendingWindow)) {
+	if f.slug == "cafe" && !booked.Before(today.Add(-pendingWindow)) {
 		status = provider.Pending
 	}
 
 	raw, err := json.Marshal(map[string]string{
-		"id":         f.key + "-" + month.Format("200601"),
+		"id":         f.slug + "-" + month.Format("200601"),
 		"account":    f.account,
 		"amount":     f.amount,
 		"currency":   "EUR",
@@ -376,7 +377,7 @@ func (f fixture) transaction(month, booked, today time.Time) provider.Transactio
 	}
 
 	return provider.Transaction{
-		ExternalID:  f.account + "-" + month.Format("200601") + "-" + f.key,
+		ExternalID:  f.account + "-" + month.Format("200601") + "-" + f.slug,
 		Status:      status,
 		Amount:      money.MustParse(f.amount),
 		Currency:    "EUR",

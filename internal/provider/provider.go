@@ -19,6 +19,19 @@ import (
 // again before the next sync.
 var ErrConsentExpired = errors.New("consent expired")
 
+// ErrInvalidFile means an import file is malformed or has an unknown format.
+var ErrInvalidFile = errors.New("invalid import file")
+
+// Statement is what one import file yields. A file is not a Provider, it has
+// no cursor and no consent.
+type Statement struct {
+	// Account is the account the file names, or nil when it names none, as a
+	// CSV file does.
+	Account      *Account
+	Balances     []Balance
+	Transactions []Transaction
+}
+
 // Status is the booking state of a transaction.
 type Status string
 
