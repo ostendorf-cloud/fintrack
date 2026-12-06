@@ -1,5 +1,31 @@
 {
   "nav": "Overview",
   "title": "Overview",
-  "lead": "Your monthly leftover and your accounts at a glance."
+  "lead": "Your monthly leftover and your accounts at a glance.",
+  "month": {
+    "label": "Month",
+    "previous": "Previous month",
+    "next": "Next month"
+  },
+  "leftover": {
+    "title": "Leftover in {month}",
+    "formula": "Income minus fixed costs minus spending so far."
+  },
+  "income": "Income",
+  "fixedCosts": "Fixed costs",
+  "spent": "Spent so far",
+  "trend": {
+    "title": "Leftover per month",
+    "empty": "No months to show yet"
+  },
+  "categories": {
+    "title": "Spending by category",
+    "empty": "No spending in this month"
+  },
+  "emptyHint": "Figures appear once transactions are booked.",
+  "uncategorized": "Uncategorized",
+  "table": {
+    "month": "Month",
+    "leftover": "Leftover"
+  }
 }
