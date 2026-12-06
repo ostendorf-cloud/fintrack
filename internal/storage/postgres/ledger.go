@@ -115,6 +115,7 @@ func toConnection(row sqlcgen.ProviderConnection) storage.Connection {
 		ConsentExpiresAt: fromTimestamp(row.ConsentExpiresAt),
 		LastSyncedAt:     fromTimestamp(row.LastSyncedAt),
 		CreatedAt:        row.CreatedAt.Time,
+		RetryNotBefore:   fromTimestamp(row.RetryNotBefore),
 		ProviderSession:  row.ProviderSession,
 		Auth: storage.ConnectionAuth{
 			StateHash:   row.AuthStateHash,
@@ -207,6 +208,24 @@ func (connections) SetSync(ctx context.Context, id uuid.UUID, s storage.Connecti
 		Status:           s.Status,
 		ConsentExpiresAt: toTimestamp(s.ConsentExpiresAt),
 		LastSyncedAt:     toTimestamp(s.LastSyncedAt),
+	})
+	if err != nil {
+		return storage.Connection{}, mapError(err)
+	}
+
+	return toConnection(row), nil
+}
+
+// SetRetryNotBefore stores the time the provider asked to wait until.
+func (connections) SetRetryNotBefore(ctx context.Context, id uuid.UUID, t time.Time) (storage.Connection, error) {
+	q, err := queries(ctx)
+	if err != nil {
+		return storage.Connection{}, err
+	}
+
+	row, err := q.SetConnectionRetryNotBefore(ctx, sqlcgen.SetConnectionRetryNotBeforeParams{
+		ID:             id,
+		RetryNotBefore: toTimestamp(t),
 	})
 	if err != nil {
 		return storage.Connection{}, mapError(err)

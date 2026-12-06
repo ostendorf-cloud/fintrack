@@ -75,6 +75,7 @@ One shape for every error:
 - `409 conflict`: the change clashes with the current state.
 - `413 payload_too_large`: the body or an import file exceeds its limit.
 - `429 rate_limited`: a limit is reached. The `Retry-After` header names the seconds to wait.
+  A sync call also answers it while the bank's own wait is running, see the sync limit below.
 
 ## Session and me
 
@@ -117,6 +118,9 @@ A connection links one provider to the tenant.
 - A sync starts in the background and covers every account of the connection.
 - The sync limit is four calls in 24 hours per connection, which is four per account.
   The fifth call answers `429 rate_limited` with `Retry-After`.
+- When a bank rate limits a sync run, the connection remembers the wait the bank asked for.
+  Until it passes, a sync call answers `429 rate_limited`.
+  `Retry-After` is the later of that wait and the 24 hour window wait.
 - Import takes `multipart/form-data`. The part `file` holds a CSV or CAMT.053 file.
 - The optional part `account_id` holds an account UUID.
   Send it when the file names no account, otherwise the import answers `400 invalid_argument`.

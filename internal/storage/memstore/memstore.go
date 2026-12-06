@@ -211,6 +211,18 @@ func (r connections) SetSync(ctx context.Context, id uuid.UUID, s storage.Connec
 	return *c, nil
 }
 
+// SetRetryNotBefore stores the time the provider asked to wait until.
+func (r connections) SetRetryNotBefore(ctx context.Context, id uuid.UUID, t time.Time) (storage.Connection, error) {
+	l, i, err := r.index(ctx, id)
+	if err != nil {
+		return storage.Connection{}, err
+	}
+
+	l.connections[i].RetryNotBefore = t
+
+	return l.connections[i], nil
+}
+
 // SetAuthorisation stores a started authorisation.
 func (r connections) SetAuthorisation(ctx context.Context, id uuid.UUID, a storage.ConnectionAuth) (storage.Connection, error) {
 	l, i, err := r.index(ctx, id)

@@ -75,6 +75,10 @@ type Connection struct {
 	LastSyncedAt     time.Time
 	CreatedAt        time.Time
 
+	// RetryNotBefore is the time until which the provider asked to wait after
+	// a rate limited run. A time in the past has no effect.
+	RetryNotBefore time.Time
+
 	// ProviderSession is the session id of the provider, encrypted. It is
 	// empty for a kind without one. Never put it in a response or a log.
 	ProviderSession []byte
@@ -284,6 +288,9 @@ type ConnectionRepository interface {
 	Lock(ctx context.Context, id uuid.UUID) (Connection, error)
 	// SetSync writes the outcome of a sync.
 	SetSync(ctx context.Context, id uuid.UUID, s ConnectionSync) (Connection, error)
+	// SetRetryNotBefore stores the time the provider asked to wait until. A zero
+	// time clears it.
+	SetRetryNotBefore(ctx context.Context, id uuid.UUID, t time.Time) (Connection, error)
 	// SetAuthorisation stores a started authorisation, replacing an earlier one.
 	SetAuthorisation(ctx context.Context, id uuid.UUID, a ConnectionAuth) (Connection, error)
 	// ClearAuthorisation drops a stored authorisation.

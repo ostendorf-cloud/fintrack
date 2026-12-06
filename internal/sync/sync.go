@@ -192,11 +192,21 @@ func (s *Service) Reserve(ctx context.Context, tenantID, connectionID uuid.UUID)
 			}
 		}
 
+		// The provider's own hint counts while it lies in the future.
+		var wait time.Duration
+		if c.RetryNotBefore.After(now) {
+			wait = c.RetryNotBefore.Sub(now)
+		}
+
 		if len(runs) >= MaxRuns {
 			// The call that frees a slot is the one MaxRuns back from the newest.
 			oldest := runs[len(runs)-MaxRuns]
 
-			return &RateLimitError{RetryAfter: max(oldest.StartedAt.Add(Window).Sub(now), time.Second)}
+			wait = max(wait, oldest.StartedAt.Add(Window).Sub(now))
+		}
+
+		if wait > 0 {
+			return &RateLimitError{RetryAfter: max(wait, time.Second)}
 		}
 
 		r, err := s.store.SyncRuns().Start(ctx, c.ID, now)
@@ -330,6 +340,22 @@ func outcome(err error, fallback string) (status, code string) {
 // fail records the status on the connection and returns cause. An empty status
 // records nothing. A failure to record is joined to it.
 func (s *Service) fail(ctx context.Context, tenantID uuid.UUID, conn storage.Connection, status string, expires time.Time, cause error) error {
+	var limited *provider.RateLimitedError
+
+	if errors.As(cause, &limited) {
+		// Keep the hint, so the next call answers with it.
+		until := s.now().Add(limited.RetryAfter)
+
+		err := s.store.WithTenant(context.WithoutCancel(ctx), tenantID, func(ctx context.Context) error {
+			_, err := s.store.Connections().SetRetryNotBefore(ctx, conn.ID, until)
+
+			return err
+		})
+		if err != nil {
+			return errors.Join(cause, fmt.Errorf("record retry time: %w", err))
+		}
+	}
+
 	if status == "" {
 		return cause
 	}

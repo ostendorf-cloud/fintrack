@@ -10,9 +10,12 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 
 	ledgersync "github.com/ostendorf-cloud/fintrack/internal/sync"
 )
@@ -20,6 +23,7 @@ import (
 // ledgerClient is a logged in caller of one handler.
 type ledgerClient struct {
 	t       *testing.T
+	store   *fakeStore
 	h       http.Handler
 	syncer  *ledgersync.Service
 	cookies []*http.Cookie
@@ -43,7 +47,7 @@ func newLedgerClient(t *testing.T) *ledgerClient {
 		t.Fatal(err)
 	}
 
-	return &ledgerClient{t: t, h: h.Public, syncer: syncer, cookies: cookies, header: http.Header{"X-Csrf-Token": {body.CSRFToken}}}
+	return &ledgerClient{t: t, store: store, h: h.Public, syncer: syncer, cookies: cookies, header: http.Header{"X-Csrf-Token": {body.CSRFToken}}}
 }
 
 // call sends a JSON request and returns the recorder.
@@ -220,6 +224,40 @@ func TestConnections(t *testing.T) {
 	c.expect(http.StatusNoContent, "DELETE", "/api/v1/provider-connections/"+conn, "")
 	c.expect(http.StatusNotFound, "GET", "/api/v1/provider-connections/"+conn, "")
 	c.expect(http.StatusNotFound, "GET", "/api/v1/provider-connections/not-a-uuid", "")
+}
+
+func TestSync_providerRetryHint(t *testing.T) {
+	t.Parallel()
+
+	c := newLedgerClient(t)
+	conn := c.connection("mock")
+
+	// The route and the service share the clock of the test, which is the wall clock.
+	until := time.Now().Add(time.Hour)
+
+	err := c.store.WithTenant(context.Background(), c.store.users[userEmail].TenantID, func(ctx context.Context) error {
+		id, err := uuid.Parse(conn)
+		if err != nil {
+			return err
+		}
+
+		_, err = c.store.Connections().SetRetryNotBefore(ctx, id, until)
+
+		return err
+	})
+	if err != nil {
+		t.Fatalf("SetRetryNotBefore: %v", err)
+	}
+
+	rec := c.call("POST", "/api/v1/provider-connections/"+conn+"/sync", "")
+	if rec.Code != http.StatusTooManyRequests || errorCode(t, rec) != "rate_limited" {
+		t.Fatalf("sync = %d %s, want 429 rate_limited", rec.Code, rec.Body)
+	}
+
+	secs, err := strconv.Atoi(rec.Header().Get("Retry-After"))
+	if err != nil || secs < 3590 || secs > 3601 {
+		t.Errorf("Retry-After = %q, want about 3600 seconds", rec.Header().Get("Retry-After"))
+	}
 }
 
 func TestSync(t *testing.T) {
