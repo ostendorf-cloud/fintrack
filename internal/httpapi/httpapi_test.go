@@ -23,6 +23,8 @@ import (
 
 	"github.com/ostendorf-cloud/fintrack/internal/httpapi"
 	"github.com/ostendorf-cloud/fintrack/internal/storage"
+	"github.com/ostendorf-cloud/fintrack/internal/storage/memstore"
+	ledgersync "github.com/ostendorf-cloud/fintrack/internal/sync"
 )
 
 // testKey is a fixture, not a secret.
@@ -34,17 +36,14 @@ const (
 )
 
 type fakeStore struct {
-	// Store stays nil. The tests below reach tenants and users only.
-	storage.Store
+	// The in memory store serves the ledger repositories and the tenant
+	// scope. Users and login stay with the fake.
+	*memstore.Store
 
 	users map[string]storage.User
 
 	// ledger backs the classification repositories, see store_classify_test.go.
 	ledger memLedger
-}
-
-func (f *fakeStore) WithTenant(ctx context.Context, _ uuid.UUID, fn func(context.Context) error) error {
-	return fn(ctx)
 }
 
 func (f *fakeStore) WithLogin(ctx context.Context, _ string, fn func(context.Context) error) error {
@@ -89,6 +88,15 @@ func newHandlersWithRate(t *testing.T, loginBurst, rateBurst int) httpapi.Handle
 func newHandlersWithStore(t *testing.T, loginBurst, rateBurst int, store *fakeStore) httpapi.Handlers {
 	t.Helper()
 
+	h, _ := buildHandlers(t, loginBurst, rateBurst, store)
+
+	return h
+}
+
+// buildHandlers also returns the sync service, so a test can wait for a run.
+func buildHandlers(t *testing.T, loginBurst, rateBurst int, store *fakeStore) (httpapi.Handlers, *ledgersync.Service) {
+	t.Helper()
+
 	hasher, err := account.NewHasher(account.HasherConfig{})
 	if err != nil {
 		t.Fatalf("NewHasher: %v", err)
@@ -104,9 +112,15 @@ func newHandlersWithStore(t *testing.T, loginBurst, rateBurst int, store *fakeSt
 		t.Fatalf("session.New: %v", err)
 	}
 
+	if store.Store == nil {
+		store.Store = memstore.New()
+	}
+
 	store.users = map[string]storage.User{
 		userEmail: {ID: uuid.New(), TenantID: uuid.New(), Email: userEmail, PasswordHash: hash},
 	}
+
+	syncer := ledgersync.New(store, ledgersync.MockFactory(time.Now), slog.New(slog.DiscardHandler), time.Now)
 
 	h, err := httpapi.NewHandler(httpapi.Deps{
 		Logger:         slog.New(slog.DiscardHandler),
@@ -114,6 +128,7 @@ func newHandlersWithStore(t *testing.T, loginBurst, rateBurst int, store *fakeSt
 		Sessions:       sessions,
 		Hasher:         hasher,
 		Health:         health.New(),
+		Sync:           syncer,
 		CSRFKey:        testKey,
 		AllowPlainHTTP: true,
 		RateLimitBurst: rateBurst,
@@ -125,7 +140,7 @@ func newHandlersWithStore(t *testing.T, loginBurst, rateBurst int, store *fakeSt
 		t.Fatalf("NewHandler: %v", err)
 	}
 
-	return h
+	return h, syncer
 }
 
 func do(h http.Handler, method, path, body string, cookies []*http.Cookie, header http.Header) *httptest.ResponseRecorder {
@@ -422,6 +437,14 @@ func TestEveryDocumentedRouteIsServed(t *testing.T) {
 		implemented[route] = true
 	}
 
+	// The routes of issue 4 have their own tests in ledger_test.go.
+	for _, route := range documentedRoutes(t) {
+		if strings.Contains(route, "/provider-connections") || strings.Contains(route, "/accounts") ||
+			strings.Contains(route, "/transactions") {
+			implemented[route] = true
+		}
+	}
+
 	for _, route := range documentedRoutes(t) {
 		if implemented[route] {
 			continue
@@ -449,7 +472,7 @@ func TestNewHandler_reportsEveryMissingDependency(t *testing.T) {
 		t.Fatal("NewHandler accepted empty dependencies")
 	}
 
-	for _, want := range []string{"logger", "store", "sessions", "hasher", "health", "csrf key"} {
+	for _, want := range []string{"logger", "store", "sessions", "hasher", "health", "sync", "csrf key"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error does not mention %q: %v", want, err)
 		}
