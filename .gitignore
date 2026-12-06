@@ -31,3 +31,6 @@ coverage/
 
 # Task's scratch directory
 .task/
+
+# Local ledger scratch directory
+.ledger/

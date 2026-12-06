@@ -12,6 +12,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -42,12 +43,33 @@ type connectionView struct {
 	LastSyncedAt     *string   `json:"last_synced_at"`
 }
 
-func newConnectionView(c storage.Connection) connectionView {
+// readStatus is the status the API reports. A stored active status turns into
+// expired once the consent end is not after now, and into expiring once it is
+// at most ledgersync.ExpiringWithin away. This matches the sync rule. The
+// stored row keeps what the last sync wrote.
+func readStatus(c storage.Connection, now time.Time) string {
+	if c.Status != storage.StatusActive || c.ConsentExpiresAt.IsZero() {
+		return c.Status
+	}
+
+	left := c.ConsentExpiresAt.Sub(now)
+
+	switch {
+	case left <= 0:
+		return storage.StatusExpired
+	case left <= ledgersync.ExpiringWithin:
+		return storage.StatusExpiring
+	default:
+		return c.Status
+	}
+}
+
+func newConnectionView(c storage.Connection, now time.Time) connectionView {
 	return connectionView{
 		ID:               c.ID,
 		Kind:             string(c.Kind),
 		Name:             c.Name,
-		Status:           c.Status,
+		Status:           readStatus(c, now),
 		ConsentExpiresAt: optionalTimestamp(c.ConsentExpiresAt),
 		LastSyncedAt:     optionalTimestamp(c.LastSyncedAt),
 	}
@@ -74,6 +96,7 @@ func registerProviderConnections(mux *http.ServeMux, route func(http.Handler) ht
 
 func (a *app) listConnections(w http.ResponseWriter, r *http.Request) error {
 	out := list[connectionView]{Items: []connectionView{}}
+	now := a.now()
 
 	err := a.tenantRun(r, func(ctx context.Context) error {
 		rows, err := a.store.Connections().List(ctx)
@@ -82,7 +105,7 @@ func (a *app) listConnections(w http.ResponseWriter, r *http.Request) error {
 		}
 
 		for _, c := range rows {
-			out.Items = append(out.Items, newConnectionView(c))
+			out.Items = append(out.Items, newConnectionView(c, now))
 		}
 
 		return nil
@@ -123,7 +146,7 @@ func (a *app) createConnection(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return api.Write(w, http.StatusCreated, newConnectionView(created))
+	return api.Write(w, http.StatusCreated, newConnectionView(created, a.now()))
 }
 
 func (a *app) getConnection(w http.ResponseWriter, r *http.Request) error {
@@ -145,7 +168,7 @@ func (a *app) getConnection(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 
-	return api.Write(w, http.StatusOK, newConnectionView(c))
+	return api.Write(w, http.StatusOK, newConnectionView(c, a.now()))
 }
 
 func (a *app) deleteConnection(w http.ResponseWriter, r *http.Request) error {
@@ -194,7 +217,7 @@ func (a *app) syncConnection(w http.ResponseWriter, r *http.Request) error {
 		return storageError(err)
 	}
 
-	return api.Write(w, http.StatusAccepted, newConnectionView(conn))
+	return api.Write(w, http.StatusAccepted, newConnectionView(conn, a.now()))
 }
 
 // importConnection reads one CSV or CAMT.053 file from a multipart form and

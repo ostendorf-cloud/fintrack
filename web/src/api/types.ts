@@ -22,7 +22,7 @@ export type ListQuery = {
 export type ConnectionKind =
   'mock' | 'manual' | 'balance_only' | 'file_import' | 'enablebanking' | 'paypal'
 
-export type ConnectionStatus = 'active' | 'expiring' | 'expired' | 'error'
+export type ConnectionStatus = 'pending' | 'active' | 'expiring' | 'expired' | 'error'
 
 export interface ProviderConnection {
   id: string

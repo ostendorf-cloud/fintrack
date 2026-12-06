@@ -300,7 +300,7 @@ func (a *app) finishAuthorisation(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 
-	return api.Write(w, http.StatusOK, newConnectionView(done))
+	return api.Write(w, http.StatusOK, newConnectionView(done, a.now()))
 }
 
 func (a *app) completeAuthorisation(ctx context.Context, conn storage.Connection, code string) (storage.Connection, error) {

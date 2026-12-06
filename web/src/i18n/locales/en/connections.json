@@ -1,0 +1,33 @@
+{
+  "nav": "Connections",
+  "title": "Connections",
+  "lead": "Your provider connections and the state of their consent.",
+  "empty": {
+    "title": "No connections yet",
+    "description": "A connection appears once you set up a bank or an import."
+  },
+  "columns": {
+    "name": "Connection",
+    "kind": "Type",
+    "status": "Status"
+  },
+  "kind": {
+    "mock": "Mock",
+    "manual": "Manual",
+    "balance_only": "Balance only",
+    "file_import": "File import",
+    "enablebanking": "Bank",
+    "paypal": "PayPal"
+  },
+  "status": {
+    "pending": "Pending",
+    "active": "Active",
+    "expiring": "Expiring",
+    "expired": "Expired",
+    "error": "Error"
+  },
+  "expiringIn": "Consent ends in {days} day. Renew it soon. | Consent ends in {days} days. Renew it soon.",
+  "expiredOn": "Consent ended on {date}. Renew it to sync again.",
+  "validUntil": "Consent valid until {date}",
+  "listCut": "The list shows the first 500 connections. More exist."
+}
