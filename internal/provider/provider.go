@@ -10,6 +10,7 @@ package provider
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/ostendorf-cloud/fintrack/internal/money"
@@ -18,6 +19,19 @@ import (
 // ErrConsentExpired means the bank consent ran out. The user must grant it
 // again before the next sync.
 var ErrConsentExpired = errors.New("consent expired")
+
+// RateLimitedError means the bank or its gateway refused a call because of a
+// rate limit. A caller finds it with errors.As and a *RateLimitedError target,
+// and waits RetryAfter before the next call.
+type RateLimitedError struct {
+	// RetryAfter is how long to wait. It is the provider's hint, not a promise.
+	RetryAfter time.Duration
+}
+
+// Error implements error.
+func (e *RateLimitedError) Error() string {
+	return fmt.Sprintf("rate limited, retry after %s", e.RetryAfter)
+}
 
 // ErrInvalidFile means an import file is malformed or has an unknown format.
 var ErrInvalidFile = errors.New("invalid import file")

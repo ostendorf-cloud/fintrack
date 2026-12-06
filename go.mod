@@ -5,6 +5,7 @@ go 1.27
 require (
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
+	github.com/ostendorf-cloud/enablebanking-go v0.1.0
 	github.com/ostendorf-cloud/govue v0.15.0
 )
 
