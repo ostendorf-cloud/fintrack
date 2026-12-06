@@ -3,8 +3,7 @@
 
 // Package money is exact decimal arithmetic for amounts and percentages.
 // It never touches a float. A Decimal is a rational number, so a sum or a
-// percent share loses nothing until String rounds it to two places for
-// output.
+// percent share loses nothing, and String prints every place it holds.
 package money
 
 import (
@@ -91,9 +90,12 @@ func (d Decimal) IsZero() bool { return d.Sign() == 0 }
 // Cmp compares d with o and returns -1, 0 or 1.
 func (d Decimal) Cmp(o Decimal) int { return d.rat().Cmp(o.rat()) }
 
-// String rounds half away from zero to two places, "-12.50".
+// String prints the exact value with at least two places, "-12.50". A value
+// with more places, such as a share of an amount, keeps all of them so no
+// digit is lost. Only a value without a finite decimal form, which no
+// operation here produces, rounds half away from zero to two places.
 func (d Decimal) String() string {
-	s := d.rat().FloatString(2)
+	s := d.rat().FloatString(decimalPlaces(d.rat()))
 
 	// A value that rounds to zero prints as "0.00", never "-0.00".
 	if s == "-0.00" {
@@ -101,6 +103,36 @@ func (d Decimal) String() string {
 	}
 
 	return s
+}
+
+// decimalPlaces is the number of places that print r exactly, at least two.
+// A denominator with another prime factor than 2 and 5 has no finite form.
+func decimalPlaces(r *big.Rat) int {
+	den := new(big.Int).Set(r.Denom())
+	twos := strip(den, 2)
+	fives := strip(den, 5)
+
+	if den.Cmp(big.NewInt(1)) != 0 {
+		return 2
+	}
+
+	return max(2, twos, fives)
+}
+
+// strip divides f out of n as often as it fits and returns how often.
+func strip(n *big.Int, f int64) int {
+	factor, rem, count := big.NewInt(f), new(big.Int), 0
+
+	for {
+		q, m := new(big.Int).QuoRem(n, factor, rem)
+		if m.Sign() != 0 {
+			return count
+		}
+
+		n.Set(q)
+
+		count++
+	}
 }
 
 // MarshalText writes the String form, so JSON carries a decimal string.
