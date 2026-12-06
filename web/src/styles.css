@@ -1,0 +1,14 @@
+/*
+ * The token contract plus fintrack's own theme. Tailwind does not scan a git dependency's
+ * sources by default, so @source points it at govue's component files.
+ *
+ * theme/fintrack.css is generated, never edited. The seed colours live in
+ * theme/seed.json. Regenerate with govue's theme generator at the tag web/package.json
+ * pins: from the web/ directory of a govue checkout at that tag, run
+ * pnpm theme:generate -- --config <this repo>/web/src/theme/seed.json
+ * --out <this repo>/web/src/theme/fintrack.css
+ */
+@import '@ostendorf-cloud/govue/styles.css';
+@import './theme/fintrack.css';
+
+@source '../node_modules/@ostendorf-cloud/govue/src';
