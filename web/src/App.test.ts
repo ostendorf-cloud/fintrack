@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 
 import App from './App.vue'
+import { apiKey } from './api/key'
 import { createMockApi } from './api/mock'
 import { createAppI18n } from './i18n'
 import accounts from './i18n/locales/en/accounts.json'
@@ -29,7 +30,7 @@ async function renderApp(path: string, signedIn: boolean) {
   render(App, {
     global: {
       plugins: [router, i18n, createGovueI18n({ i18n })],
-      provide: { [sessionKey as symbol]: session },
+      provide: { [sessionKey as symbol]: session, [apiKey as symbol]: api },
     },
   })
   return { api, router, logout }

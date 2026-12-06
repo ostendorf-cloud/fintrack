@@ -1,5 +1,31 @@
 {
   "nav": "Übersicht",
   "title": "Übersicht",
-  "lead": "Dein Rest im Monat und deine Konten auf einen Blick."
+  "lead": "Dein Rest im Monat und deine Konten auf einen Blick.",
+  "month": {
+    "label": "Monat",
+    "previous": "Vorheriger Monat",
+    "next": "Nächster Monat"
+  },
+  "leftover": {
+    "title": "Rest im {month}",
+    "formula": "Einnahmen minus Fixkosten minus bisherige Ausgaben."
+  },
+  "income": "Einnahmen",
+  "fixedCosts": "Fixkosten",
+  "spent": "Bisher ausgegeben",
+  "trend": {
+    "title": "Rest pro Monat",
+    "empty": "Noch keine Monate vorhanden"
+  },
+  "categories": {
+    "title": "Ausgaben nach Kategorie",
+    "empty": "Keine Ausgaben in diesem Monat"
+  },
+  "emptyHint": "Zahlen erscheinen, sobald Umsätze gebucht sind.",
+  "uncategorized": "Ohne Kategorie",
+  "table": {
+    "month": "Monat",
+    "leftover": "Rest"
+  }
 }

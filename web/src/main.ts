@@ -3,6 +3,7 @@ import { createApp } from 'vue'
 
 import App from './App.vue'
 import { createFintrackApi } from './api/client'
+import { apiKey } from './api/key'
 import { createAppI18n } from './i18n'
 import { createAppRouter } from './router'
 import { followUrlLocale, initialLocale } from './router/locale'
@@ -33,6 +34,7 @@ followUrlLocale(router, govueI18n.language)
 
 const app = createApp(App)
 app.provide(sessionKey, session)
+app.provide(apiKey, api)
 app.use(router)
 app.use(i18n)
 app.use(govueI18n)

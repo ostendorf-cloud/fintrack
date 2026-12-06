@@ -20,6 +20,7 @@ import type {
   ProjectPatch,
   ProviderConnection,
   Rule,
+  RuleCreate,
   Subscription,
   Tag,
   Transaction,
@@ -27,6 +28,9 @@ import type {
   TransactionFilter,
   TransactionPatch,
 } from './types'
+
+/** Where the versioned API lives. govue's client uses the same default. */
+const API_BASE = '/api/v1'
 
 export interface FintrackApi {
   login(email: string, password: string): Promise<void>
@@ -43,7 +47,10 @@ export interface FintrackApi {
   listAccounts(query?: ListQuery): Promise<Page<Account>>
   getAccount(id: string): Promise<Account>
   patchAccount(id: string, patch: AccountPatch): Promise<Account>
-  listBalances(id: string, range?: { from?: string; to?: string }): Promise<Page<Balance>>
+  listBalances(
+    id: string,
+    range?: { from?: string; to?: string } & ListQuery,
+  ): Promise<Page<Balance>>
 
   listTransactions(filter?: TransactionFilter): Promise<Page<Transaction>>
   getTransaction(id: string): Promise<Transaction>
@@ -58,12 +65,19 @@ export interface FintrackApi {
   createTag(name: string): Promise<Tag>
   deleteTag(id: string): Promise<void>
   listProjects(query?: ListQuery): Promise<Page<Project>>
+  getProject(id: string): Promise<Project>
   createProject(project: ProjectCreate): Promise<Project>
   patchProject(id: string, patch: ProjectPatch): Promise<Project>
   deleteProject(id: string): Promise<void>
 
   listRules(query?: ListQuery): Promise<Page<Rule>>
+  createRule(rule: RuleCreate): Promise<Rule>
   taxTransactions(year: number, query?: ListQuery): Promise<Page<Transaction>>
+  /**
+   * The URL of the CSV export of a tax year. The export is text/csv, not JSON, so the
+   * browser downloads it through a link. A GET needs the session cookie and no CSRF token.
+   */
+  taxExportUrl(year: number): string
 
   leftover(month: string): Promise<Leftover>
   trend(from: string, to: string): Promise<Page<Leftover>>
@@ -185,12 +199,15 @@ export function createFintrackApi(options: ApiOptions = {}): FintrackApi {
     createTag: (name) => http.post('/tags', { name }),
     deleteTag: (id) => http.del(`/tags/${enc(id)}`),
     listProjects: (query) => http.get('/projects', { query }),
+    getProject: (id) => http.get(`/projects/${enc(id)}`),
     createProject: (project) => http.post('/projects', project),
     patchProject: (id, patch) => http.patch(`/projects/${enc(id)}`, patch),
     deleteProject: (id) => http.del(`/projects/${enc(id)}`),
 
     listRules: (query) => http.get('/rules', { query }),
+    createRule: (rule) => http.post('/rules', rule),
     taxTransactions: (year, query) => http.get(`/tax/${year}`, { query }),
+    taxExportUrl: (year) => `${API_BASE}/tax/${year}/export`,
 
     leftover: (month) => http.get('/stats/leftover', { query: { month } }),
     trend: (from, to) => http.get('/stats/trend', { query: { from, to } }),

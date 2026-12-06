@@ -185,6 +185,9 @@ export interface Rule {
   priority: number
 }
 
+/** The body of POST /rules: a rule without id. */
+export type RuleCreate = Omit<Rule, 'id'>
+
 export interface Leftover {
   month: string
   currency: string

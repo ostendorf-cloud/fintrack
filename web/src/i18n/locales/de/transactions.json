@@ -1,5 +1,69 @@
 {
   "nav": "Umsätze",
   "title": "Umsätze",
-  "lead": "Alle Buchungen mit Suche und Filtern."
+  "lead": "Alle Buchungen mit Suche und Filtern.",
+  "filter": {
+    "label": "Umsätze filtern",
+    "search": "Suche",
+    "account": "Konto",
+    "status": "Status",
+    "category": "Kategorie",
+    "project": "Projekt",
+    "from": "Von",
+    "to": "Bis",
+    "dateHint": "Format JJJJ-MM-TT",
+    "dateInvalid": "Gib ein Datum als JJJJ-MM-TT ein.",
+    "minAmount": "Mindestbetrag",
+    "maxAmount": "Höchstbetrag",
+    "amountInvalid": "Gib einen Betrag wie -12.50 ein.",
+    "taxOnly": "Nur steuerrelevante",
+    "any": "Alle",
+    "apply": "Filter anwenden",
+    "reset": "Zurücksetzen"
+  },
+  "columns": {
+    "date": "Datum",
+    "counterparty": "Gegenpartei",
+    "category": "Kategorie",
+    "project": "Projekt",
+    "tax": "Steuer",
+    "amount": "Betrag",
+    "actions": "Aktionen"
+  },
+  "status": {
+    "booked": "Gebucht",
+    "pending": "Vorgemerkt"
+  },
+  "taxYear": "Steuer {year}",
+  "empty": {
+    "title": "Keine Umsätze gefunden",
+    "description": "Ändere die Filter oder warte auf den nächsten Abruf."
+  },
+  "loadMore": "Mehr laden",
+  "loadingMore": "Lädt weitere",
+  "loadMoreError": "Weitere Umsätze konnten nicht geladen werden.",
+  "edit": {
+    "button": "Bearbeiten",
+    "open": "Umsatz {name} bearbeiten",
+    "title": "Umsatz bearbeiten",
+    "category": "Kategorie",
+    "project": "Projekt",
+    "noCategory": "Keine Kategorie",
+    "noProject": "Kein Projekt",
+    "tags": "Tags",
+    "noTags": "Es gibt noch keine Tags.",
+    "taxFlag": "Steuerrelevant",
+    "taxYear": "Steuerjahr",
+    "taxYearInvalid": "Gib ein vierstelliges Jahr ein.",
+    "taxNote": "Notiz",
+    "save": "Speichern",
+    "saving": "Speichert",
+    "cancel": "Abbrechen",
+    "createRule": "Regel aus diesem Umsatz erstellen",
+    "creatingRule": "Erstellt Regel",
+    "ruleHint": "Eine Regel setzt die gewählte Kategorie, das Projekt und das Steuerkennzeichen bei Buchungen derselben Gegenpartei. Sie überschreibt nie ein Feld, das du von Hand gesetzt hast.",
+    "ruleCreated": "Regel erstellt",
+    "error": "Speichern fehlgeschlagen. Versuche es erneut.",
+    "networkError": "Der Server ist nicht erreichbar. Prüfe deine Verbindung."
+  }
 }

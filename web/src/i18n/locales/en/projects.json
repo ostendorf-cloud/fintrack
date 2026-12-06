@@ -1,5 +1,32 @@
 {
   "nav": "Projects",
   "title": "Projects",
-  "lead": "Cost per project against its budget."
+  "lead": "Cost per project against its budget.",
+  "empty": {
+    "title": "No projects yet",
+    "description": "A project groups transactions such as a holiday."
+  },
+  "columns": {
+    "name": "Project",
+    "cost": "Total cost",
+    "budget": "Budget",
+    "usage": "Budget used"
+  },
+  "noBudget": "No budget",
+  "archived": "Archived",
+  "meter": "Share of the budget used",
+  "overBudget": "Over budget",
+  "truncated": "The list shows the first 500 projects. More exist.",
+  "detail": {
+    "truncated": "The list shows the first 500 transactions. The total cost above counts all of them.",
+    "title": "Project",
+    "lead": "Cost, budget and the transactions of this project.",
+    "back": "Back to projects",
+    "summary": "Summary",
+    "remaining": "Left in budget",
+    "overBy": "Over budget by",
+    "transactions": "Transactions",
+    "emptyTitle": "No transactions in this project",
+    "emptyDescription": "Assign a transaction to this project in the transaction list."
+  }
 }

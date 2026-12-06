@@ -1,5 +1,42 @@
 {
   "nav": "Accounts",
   "title": "Accounts",
-  "lead": "Your accounts and their share of the statistics."
+  "lead": "Your accounts and their share of the statistics.",
+  "empty": {
+    "title": "No accounts yet",
+    "description": "Accounts appear once a provider connection is set up."
+  },
+  "columns": {
+    "name": "Account",
+    "kind": "Type",
+    "share": "Share in statistics",
+    "balance": "Balance"
+  },
+  "kind": {
+    "checking": "Checking",
+    "savings": "Savings",
+    "card": "Card",
+    "depot": "Depot",
+    "wallet": "Wallet",
+    "prepaid": "Prepaid",
+    "cash": "Cash",
+    "other": "Other"
+  },
+  "archived": "Archived",
+  "asOf": "as of {date}",
+  "noBalance": "No balance in the last {days} days",
+  "listCut": "The list shows the first 500 accounts. More exist.",
+  "windowMore": "The last {days} days hold more balances than one page shows. The balance shown may not be the newest.",
+  "share": {
+    "label": "Share of {name} in percent",
+    "hint": "From 0.01 to 100",
+    "invalid": "Enter a number from 0.01 to 100, such as 50 or 33.33.",
+    "edit": "Edit share of {name}",
+    "editButton": "Edit",
+    "save": "Save",
+    "saving": "Saving",
+    "cancel": "Cancel",
+    "error": "Saving failed. Try again.",
+    "networkError": "The server is not reachable. Check your connection."
+  }
 }
