@@ -34,6 +34,10 @@ const (
 
 var sessionKey = bytes.Repeat([]byte{7}, sealedsession.KeyBytes)
 
+// callbackURL is the redirect URL the test environments configure. It differs
+// from the production default, so a constant in the handler would show.
+const callbackURL = "https://sandbox.example.test/return"
+
 var errUpstream = errors.New("upstream down")
 
 // fakeBank is a canned Enable Banking client that records its requests.
@@ -196,6 +200,7 @@ func newEBEnv(t *testing.T, enabled bool) *ebEnv {
 		if enabled {
 			d.EnableBanking = e.bank
 			d.SessionKey = sessionKey
+			d.CallbackURL = callbackURL
 		}
 	})
 
@@ -511,7 +516,7 @@ func TestStartAuthorisation(t *testing.T) {
 			}
 
 			req := e.bank.started[0]
-			if req.State == "" || req.RedirectURL != "https://finance.ostendorf.cloud/" {
+			if req.State == "" || req.RedirectURL != callbackURL {
 				t.Errorf("start request = state %d bytes, redirect %q", len(req.State), req.RedirectURL)
 			}
 
@@ -806,5 +811,14 @@ func TestNewHandler_enableBankingNeedsAKey(t *testing.T) {
 	_, err := httpapi.NewHandler(httpapi.Deps{EnableBanking: newFakeBank(), SessionKey: []byte("short")})
 	if err == nil || !strings.Contains(err.Error(), "session key") {
 		t.Errorf("err = %v, want a session key problem", err)
+	}
+}
+
+func TestNewHandler_enableBankingNeedsACallbackURL(t *testing.T) {
+	t.Parallel()
+
+	_, err := httpapi.NewHandler(httpapi.Deps{EnableBanking: newFakeBank(), SessionKey: sessionKey})
+	if err == nil || !strings.Contains(err.Error(), "callback url") {
+		t.Errorf("err = %v, want a callback url problem", err)
 	}
 }

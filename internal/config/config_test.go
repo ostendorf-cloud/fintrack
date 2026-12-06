@@ -387,6 +387,82 @@ func TestLoad_enableBankingInvalid(t *testing.T) {
 	}
 }
 
+func TestLoad_callbackURL(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		value string
+		want  string
+	}{
+		{"default", "", "https://finance.ostendorf.cloud/"},
+		{"https root", "https://sandbox.example.test", "https://sandbox.example.test/"},
+		{"https root with slash", "https://sandbox.example.test/", "https://sandbox.example.test/"},
+		{"https with path", "https://sandbox.example.test/return", "https://sandbox.example.test/return"},
+		{"loopback http", "http://127.0.0.1:5173/", "http://127.0.0.1:5173/"},
+		{"localhost http", "http://localhost:5173/", "http://localhost:5173/"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			// Enable Banking stays off: the setting applies either way.
+			m := validEnv()
+			if tt.value != "" {
+				m["ENABLEBANKING_CALLBACK_URL"] = tt.value
+			}
+
+			cfg, err := config.Load(env(m))
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+
+			if got := cfg.EnableBanking.CallbackURL; got != tt.want {
+				t.Errorf("CallbackURL = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestLoad_callbackURLInvalid(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		value string
+	}{
+		{"http for a remote host", "http://bank.example.test/"},
+		{"other scheme", "ftp://bank.example.test/"},
+		{"not a url", "not a url " + secretMarker},
+		{"no host", "https:///" + secretMarker},
+		{"credentials", "https://user:" + secretMarker + "@bank.example.test/"},
+		{"query", "https://bank.example.test/?x=" + secretMarker},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			m := validEnv()
+			m["ENABLEBANKING_CALLBACK_URL"] = tt.value
+
+			_, err := config.Load(env(m))
+			if err == nil {
+				t.Fatal("Load accepted an invalid callback URL")
+			}
+
+			if !strings.Contains(err.Error(), "ENABLEBANKING_CALLBACK_URL") {
+				t.Errorf("error does not name the setting: %v", err)
+			}
+
+			if strings.Contains(err.Error(), secretMarker) || strings.Contains(err.Error(), "bank.example.test") {
+				t.Errorf("error carries the value: %v", err)
+			}
+		})
+	}
+}
+
 func TestLoad_baseURLAloneKeepsEnableBankingOff(t *testing.T) {
 	t.Parallel()
 

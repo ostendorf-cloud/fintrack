@@ -67,6 +67,10 @@ type Deps struct {
 	// SessionKey encrypts the stored bank session id. It is required, and
 	// exactly sealedsession.KeyBytes long, when EnableBanking is set.
 	SessionKey []byte
+	// CallbackURL is where the bank redirects the operator after the consent,
+	// with the query parameters state and code. It is the SPA root, see "Enable
+	// Banking" in docs/api.md. It is required when EnableBanking is set.
+	CallbackURL string
 
 	AllowedOrigins []string
 	TrustedProxies []netip.Prefix
@@ -132,6 +136,10 @@ func NewHandler(d Deps) (Handlers, error) {
 
 	if d.EnableBanking != nil && len(d.SessionKey) != sealedsession.KeyBytes {
 		fail(fmt.Errorf("httpapi: session key needs exactly %d bytes", sealedsession.KeyBytes))
+	}
+
+	if d.EnableBanking != nil && d.CallbackURL == "" {
+		fail(errors.New("httpapi: callback url is required"))
 	}
 
 	now := d.Now
@@ -204,6 +212,7 @@ func NewHandler(d Deps) (Handlers, error) {
 		csrfKey:      d.CSRFKey,
 		bank:         d.EnableBanking,
 		sessionKey:   d.SessionKey,
+		callbackURL:  d.CallbackURL,
 		now:          now,
 		clientIPs:    clientIPs,
 		loginByIP:    ratelimit.New(d.LoginBurst, d.LoginPer, maxRateLimitKeys),

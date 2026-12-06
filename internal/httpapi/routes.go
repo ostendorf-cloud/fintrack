@@ -32,6 +32,7 @@ type app struct {
 	csrfKey      []byte
 	bank         EnableBankingClient
 	sessionKey   []byte
+	callbackURL  string
 	now          func() time.Time
 	clientIPs    *clientip.Resolver
 	loginByIP    *ratelimit.Limiter
