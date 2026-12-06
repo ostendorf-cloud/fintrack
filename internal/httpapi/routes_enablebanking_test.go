@@ -577,6 +577,7 @@ func TestFinishAuthorisation(t *testing.T) {
 		code     string
 		want     int
 		wantCode string
+		wantLog  string
 		active   bool
 	}{
 		{name: "right state", enabled: true, started: true, want: http.StatusOK, active: true},
@@ -588,7 +589,10 @@ func TestFinishAuthorisation(t *testing.T) {
 		{name: "other kind", enabled: true, kind: "mock", want: http.StatusConflict, wantCode: "conflict"},
 		{name: "empty code", enabled: true, started: true, code: "-", want: http.StatusBadRequest, wantCode: "invalid_argument"},
 		{name: "bank exchange fails", enabled: true, started: true, sessErr: errUpstream, want: http.StatusBadGateway, wantCode: "bad_gateway"},
-		{name: "session not authorised", enabled: true, started: true, session: func(s *enablebanking.Session) { s.Status = enablebanking.SessionPendingAuthorization }, want: http.StatusBadRequest, wantCode: "invalid_argument"},
+		{name: "session has no status", enabled: true, started: true, session: func(s *enablebanking.Session) { s.Status = "" }, want: http.StatusOK, active: true},
+		{name: "session authorised", enabled: true, started: true, session: func(s *enablebanking.Session) { s.Status = enablebanking.SessionAuthorized }, want: http.StatusOK, active: true},
+		{name: "session cancelled", enabled: true, started: true, session: func(s *enablebanking.Session) { s.Status = enablebanking.SessionCancelled }, want: http.StatusBadRequest, wantCode: "invalid_argument", wantLog: "session_status=CANCELLED"},
+		{name: "session pending", enabled: true, started: true, session: func(s *enablebanking.Session) { s.Status = enablebanking.SessionPendingAuthorization }, want: http.StatusBadRequest, wantCode: "invalid_argument", wantLog: "session_status=PENDING_AUTHORIZATION"},
 		{name: "bank names no end", enabled: true, started: true, session: func(s *enablebanking.Session) { s.ValidUntil = time.Time{} }, want: http.StatusOK, active: true},
 		{name: "not configured", enabled: false, want: http.StatusServiceUnavailable, wantCode: "unavailable"},
 	}
@@ -641,6 +645,10 @@ func TestFinishAuthorisation(t *testing.T) {
 			}
 
 			e.noSecrets(state)
+
+			if tt.wantLog != "" && !strings.Contains(e.logs.String(), tt.wantLog) {
+				t.Errorf("log lacks %q: %s", tt.wantLog, e.logs.String())
+			}
 
 			stored := e.stored(conn)
 

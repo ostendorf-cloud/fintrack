@@ -311,7 +311,11 @@ func (a *app) completeAuthorisation(ctx context.Context, conn storage.Connection
 		return storage.Connection{}, bankError(errors.New("create session: no session in the answer"))
 	}
 
-	if session.Status != enablebanking.SessionAuthorized {
+	// The answer of create session can carry no status. A session id without
+	// a status means the consent was granted.
+	if session.Status != "" && session.Status != enablebanking.SessionAuthorized {
+		a.logger.WarnContext(ctx, "bank did not authorise the access", "session_status", string(session.Status))
+
 		return storage.Connection{}, api.Invalid("the bank did not authorise the access")
 	}
 
