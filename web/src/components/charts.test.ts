@@ -47,9 +47,9 @@ describe('BudgetMeter', () => {
 
 describe('CategoryBars', () => {
   const items = [
-    { key: 'a', label: 'Small', amount: '-10.00', currency: 'EUR' },
-    { key: 'b', label: 'Large', amount: '-40.00', currency: 'EUR' },
-    { key: 'c', label: 'Tiny', amount: '-0.01', currency: 'EUR' },
+    { key: 'a', label: 'Small', amount: '10.00', currency: 'EUR' },
+    { key: 'b', label: 'Large', amount: '40.00', currency: 'EUR' },
+    { key: 'c', label: 'Tiny', amount: '0.01', currency: 'EUR' },
   ]
 
   it('sorts by size and writes label and value as text', () => {
@@ -57,25 +57,25 @@ describe('CategoryBars', () => {
 
     const rows = within(screen.getByRole('list', { name: 'Spending' })).getAllByRole('listitem')
     expect(rows.map((row) => row.textContent.trim())).toEqual([
-      'Large-€40.00',
-      'Small-€10.00',
-      'Tiny-€0.01',
+      'Large€40.00',
+      'Small€10.00',
+      'Tiny€0.01',
     ])
   })
 
-  it('labels a positive net amount as a credit with an explicit plus', () => {
+  it('labels a negative net amount as a credit with an explicit minus', () => {
     mount(CategoryBars, {
       items: [
-        { key: 'a', label: 'Refunds', amount: '30.00', currency: 'EUR' },
-        { key: 'b', label: 'Food', amount: '-10.00', currency: 'EUR' },
+        { key: 'a', label: 'Refunds', amount: '-30.00', currency: 'EUR' },
+        { key: 'b', label: 'Food', amount: '10.00', currency: 'EUR' },
       ],
       label: 'Spending',
     })
 
     const [refunds, food] = screen.getAllByRole('listitem')
-    expect(refunds).toHaveTextContent('+€30.00')
+    expect(refunds).toHaveTextContent('-€30.00')
     expect(refunds).toHaveTextContent(dashboard.categories.credit)
-    expect(food).toHaveTextContent('-€10.00')
+    expect(food).toHaveTextContent('€10.00')
     expect(food).not.toHaveTextContent(dashboard.categories.credit)
   })
 

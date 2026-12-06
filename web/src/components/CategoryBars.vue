@@ -6,7 +6,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { absDecimal, compareDecimal, maxAbs, ratio } from '../lib/money'
+import { absDecimal, compareDecimal, isNegative, maxAbs, ratio } from '../lib/money'
 import { useFormat } from '../lib/useFormat'
 
 export interface BarItem {
@@ -28,13 +28,10 @@ const rows = computed(() => {
       ...item,
       // At least 1 % so a small amount stays visible.
       percent: Math.max(ratio(absDecimal(item.amount), scale) * 100, 1),
-      // Spending counts negative, so a positive net amount is a credit. It shows with an
-      // explicit plus and the word, never as a bare figure that reads like spending.
-      credit: compareDecimal(item.amount, '0') > 0,
-      value:
-        compareDecimal(item.amount, '0') > 0
-          ? `+${format.money(item.amount, item.currency)}`
-          : format.money(item.amount, item.currency),
+      // Spending is a positive cost, so a negative net amount is a credit. It shows with an
+      // explicit minus and the word, never as a bare figure that reads like spending.
+      credit: isNegative(item.amount),
+      value: format.money(item.amount, item.currency),
     }))
 })
 const { t } = useI18n()

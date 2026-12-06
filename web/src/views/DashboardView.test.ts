@@ -16,7 +16,7 @@ describe('DashboardView', () => {
 
     expect(await screen.findAllByText('€1,137.70')).not.toHaveLength(0)
     expect(screen.getByText('€2,500.00')).toBeInTheDocument()
-    expect(screen.getByText('€950.00')).toBeInTheDocument()
+    expect(screen.getByText('€950.00', { selector: 'dd' })).toBeInTheDocument()
     expect(screen.getByText('€412.30')).toBeInTheDocument()
   })
 
@@ -26,7 +26,7 @@ describe('DashboardView', () => {
     const list = await screen.findByRole('list', { name: dashboard.categories.title })
     const rows = within(list).getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('Rent')
-    expect(rows[0]).toHaveTextContent('-€950.00')
+    expect(rows[0]).toHaveTextContent('€950.00')
     expect(rows[1]).toHaveTextContent('Groceries')
   })
 

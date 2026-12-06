@@ -174,8 +174,8 @@ export const fixtureTrend: Leftover[] = [
 ]
 
 export const fixtureSpending: CategorySpending[] = [
-  { category_id: fixtureIds.groceries, amount: '-212.30', currency: 'EUR' },
-  { category_id: fixtureIds.rent, amount: '-950.00', currency: 'EUR' },
+  { category_id: fixtureIds.groceries, amount: '212.30', currency: 'EUR' },
+  { category_id: fixtureIds.rent, amount: '950.00', currency: 'EUR' },
 ]
 
 export interface FixtureApi extends MockApi {
