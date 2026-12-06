@@ -77,4 +77,9 @@ type Store interface {
 	ClassificationStore
 	Tenants() TenantRepository
 	Users() UserRepository
+	Connections() ConnectionRepository
+	Accounts() AccountRepository
+	Balances() BalanceRepository
+	Transactions() TransactionRepository
+	SyncRuns() SyncRunRepository
 }

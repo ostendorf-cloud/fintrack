@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/ostendorf-cloud/govue/account"
 	"github.com/ostendorf-cloud/govue/health"
@@ -23,11 +24,15 @@ import (
 	"github.com/ostendorf-cloud/fintrack/internal/config"
 	"github.com/ostendorf-cloud/fintrack/internal/httpapi"
 	"github.com/ostendorf-cloud/fintrack/internal/storage/postgres"
+	ledgersync "github.com/ostendorf-cloud/fintrack/internal/sync"
 )
 
 // maxSessions bounds the in memory session store. The app runs for one
 // operator, so a handful of devices is the real load.
 const maxSessions = 100
+
+// syncDrain is how long shutdown waits for a running sync.
+const syncDrain = 20 * time.Second
 
 const usage = `usage:
   fintrack                  run the service
@@ -104,12 +109,16 @@ func run() error {
 	healthRegistry := health.New()
 	healthRegistry.Add("database", 0, store.Ping)
 
+	// Only the mock provider is built so far. Enable Banking comes last.
+	syncer := ledgersync.New(store, ledgersync.MockFactory(time.Now), logger, time.Now)
+
 	handlers, err := httpapi.NewHandler(httpapi.Deps{
 		Logger:         logger,
 		Store:          store,
 		Sessions:       sessions,
 		Hasher:         hasher,
 		Health:         healthRegistry,
+		Sync:           syncer,
 		CSRFKey:        cfg.CSRFKey,
 		AllowedOrigins: cfg.AllowedOrigins,
 		TrustedProxies: cfg.TrustedProxies,
@@ -134,6 +143,14 @@ func run() error {
 		Addr:    cfg.AdminListenAddr,
 		Handler: handlers.Admin,
 	})
+	// A sync that runs at shutdown gets a moment to finish its page.
+	drain, cancel := context.WithTimeout(context.Background(), syncDrain)
+	defer cancel()
+
+	if werr := syncer.Wait(drain); werr != nil {
+		logger.Warn("sync runs did not finish before shutdown", "error", werr)
+	}
+
 	if err != nil && !errors.Is(err, context.Canceled) {
 		return fmt.Errorf("fintrack: serve: %w", err)
 	}

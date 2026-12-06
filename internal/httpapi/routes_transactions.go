@@ -3,22 +3,521 @@
 
 package httpapi
 
-import "net/http"
+import (
+	"context"
+	"net/http"
+	"net/url"
+	"strconv"
 
-func registerTransactions(mux *http.ServeMux, route func(http.Handler) http.Handler, a *app) {
-	const file = "routes_transactions.go"
+	"github.com/google/uuid"
 
-	for _, pattern := range []string{
-		"GET /api/v1/transactions",
-		"GET /api/v1/transactions/{id}",
-		"POST /api/v1/accounts/{id}/transactions",
-		"DELETE /api/v1/transactions/{id}",
+	"github.com/ostendorf-cloud/govue/api"
+
+	"github.com/ostendorf-cloud/fintrack/internal/money"
+	"github.com/ostendorf-cloud/fintrack/internal/storage"
+)
+
+const (
+	statusBooked  = "booked"
+	statusPending = "pending"
+)
+
+// newTransactionView never carries the raw payload.
+func newTransactionView(t storage.Transaction) classifiedTransaction {
+	return classifiedTransactionOf(t.View())
+}
+
+type createTransactionRequest struct {
+	Status      string  `json:"status"`
+	Amount      string  `json:"amount"`
+	Currency    string  `json:"currency"`
+	Creditor    string  `json:"creditor"`
+	Debtor      string  `json:"debtor"`
+	Remittance  string  `json:"remittance"`
+	BankCode    string  `json:"bank_code"`
+	BookingDate string  `json:"booking_date"`
+	ValueDate   *string `json:"value_date"`
+
+	classificationPatchBody
+}
+
+// patchTransactionRequest holds the own fields of a manual transaction next
+// to the classification fields, which any transaction accepts.
+type patchTransactionRequest struct {
+	Status      *string `json:"status"`
+	Amount      *string `json:"amount"`
+	Currency    *string `json:"currency"`
+	Creditor    *string `json:"creditor"`
+	Debtor      *string `json:"debtor"`
+	Remittance  *string `json:"remittance"`
+	BookingDate *string `json:"booking_date"`
+	ValueDate   *string `json:"value_date"`
+
+	classificationPatchBody
+}
+
+// hasOwnFields reports whether the body names a field that only a manual
+// transaction accepts.
+func (req patchTransactionRequest) hasOwnFields() bool {
+	for _, f := range []*string{
+		req.Status, req.Amount, req.Currency, req.Creditor, req.Debtor,
+		req.Remittance, req.BookingDate, req.ValueDate,
 	} {
-		a.stub(mux, route, file, pattern, "issue #4")
+		if f != nil {
+			return true
+		}
 	}
 
-	// Issue 4 extends this handler with the own fields of a manual
-	// transaction. The classification fields live in
-	// routes_transactions_classify.go.
+	return false
+}
+
+func registerTransactions(mux *http.ServeMux, route func(http.Handler) http.Handler, a *app) {
+	mux.Handle("GET /api/v1/transactions", route(a.authed(a.listTransactions)))
+	mux.Handle("GET /api/v1/transactions/{id}", route(a.authed(a.getTransaction)))
 	mux.Handle("PATCH /api/v1/transactions/{id}", route(a.authed(a.patchTransaction)))
+	mux.Handle("POST /api/v1/accounts/{id}/transactions", route(a.authed(a.createTransaction)))
+	mux.Handle("DELETE /api/v1/transactions/{id}", route(a.authed(a.deleteTransaction)))
+}
+
+func checkStatus(field, s string) (string, error) {
+	if s != statusBooked && s != statusPending {
+		return "", api.Invalid(field + " must be booked or pending")
+	}
+
+	return s, nil
+}
+
+// parseTransactionFilter reads the query of the list route.
+func parseTransactionFilter(q url.Values) (storage.TransactionFilter, error) {
+	var (
+		f   storage.TransactionFilter
+		err error
+	)
+
+	for _, p := range []struct {
+		name string
+		into **uuid.UUID
+	}{
+		{"account_id", &f.AccountID},
+		{"category_id", &f.CategoryID},
+		{"project_id", &f.ProjectID},
+		{"tag_id", &f.TagID},
+	} {
+		raw := q.Get(p.name)
+		if raw == "" {
+			continue
+		}
+
+		id, perr := uuid.Parse(raw)
+		if perr != nil {
+			return f, api.Invalid(p.name + " must be a UUID")
+		}
+
+		*p.into = &id
+	}
+
+	if raw := q.Get("status"); raw != "" {
+		if f.Status, err = checkStatus("status", raw); err != nil {
+			return f, err
+		}
+	}
+
+	if raw := q.Get("from"); raw != "" {
+		if f.From, err = parseDate("from", raw); err != nil {
+			return f, err
+		}
+	}
+
+	if raw := q.Get("to"); raw != "" {
+		if f.To, err = parseDate("to", raw); err != nil {
+			return f, err
+		}
+	}
+
+	for _, p := range []struct {
+		name string
+		into **money.Decimal
+	}{
+		{"min_amount", &f.MinAmount},
+		{"max_amount", &f.MaxAmount},
+	} {
+		raw := q.Get(p.name)
+		if raw == "" {
+			continue
+		}
+
+		d, perr := parseAmount(p.name, raw)
+		if perr != nil {
+			return f, perr
+		}
+
+		*p.into = &d
+	}
+
+	if raw := q.Get("tax_flag"); raw != "" {
+		b, perr := strconv.ParseBool(raw)
+		if perr != nil {
+			return f, api.Invalid("tax_flag must be true or false")
+		}
+
+		f.TaxFlag = &b
+	}
+
+	f.Query = q.Get("q")
+	if err := checkText("q", f.Query, maxName); err != nil {
+		return f, err
+	}
+
+	return f, nil
+}
+
+func (a *app) listTransactions(w http.ResponseWriter, r *http.Request) error {
+	q := r.URL.Query()
+
+	f, err := parseTransactionFilter(q)
+	if err != nil {
+		return err
+	}
+
+	limit, err := parseLimit(r)
+	if err != nil {
+		return err
+	}
+
+	if raw := q.Get("cursor"); raw != "" {
+		c, err := decodeCursor(raw)
+		if err != nil {
+			return err
+		}
+
+		f.After = &c
+	}
+
+	// One row more tells whether another page follows.
+	f.Limit = limit + 1
+
+	out := list[classifiedTransaction]{Items: []classifiedTransaction{}}
+
+	err = a.tenantRun(r, func(ctx context.Context) error {
+		rows, err := a.store.Transactions().List(ctx, f)
+		if err != nil {
+			return err
+		}
+
+		if len(rows) > limit {
+			rows = rows[:limit]
+			last := rows[limit-1]
+			out.NextCursor = encodeCursor(storage.TransactionCursor{Date: last.BookingDate, ID: last.ID})
+		}
+
+		for _, t := range rows {
+			out.Items = append(out.Items, newTransactionView(t))
+		}
+
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+
+	return api.Write(w, http.StatusOK, out)
+}
+
+func (a *app) getTransaction(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+
+	var t storage.Transaction
+
+	err = a.tenantRun(r, func(ctx context.Context) error {
+		var err error
+
+		t, err = a.store.Transactions().Get(ctx, id)
+
+		return err
+	})
+	if err != nil {
+		return err
+	}
+
+	return api.Write(w, http.StatusOK, newTransactionView(t))
+}
+
+func (a *app) createTransaction(w http.ResponseWriter, r *http.Request) error {
+	accountID, err := pathID(r)
+	if err != nil {
+		return err
+	}
+
+	var req createTransactionRequest
+	if err := api.Decode(r, &req); err != nil {
+		return err
+	}
+
+	row, err := req.row()
+	if err != nil {
+		return err
+	}
+
+	// A bad classification answers 400 before any row is written.
+	if _, err := req.storagePatch(); err != nil {
+		return err
+	}
+
+	var out classifiedTransaction
+
+	err = a.tenantRun(r, func(ctx context.Context) error {
+		acc, err := a.store.Accounts().Get(ctx, accountID)
+		if err != nil {
+			return err
+		}
+
+		conn, err := a.store.Connections().Get(ctx, acc.ConnectionID)
+		if err != nil {
+			return err
+		}
+
+		if !conn.Kind.Entered() {
+			return api.Conflict("the transactions of this account come from the provider")
+		}
+
+		row.AccountID = acc.ID
+		if row.Currency == "" {
+			row.Currency = acc.Currency
+		}
+
+		created, err := a.store.Transactions().CreateManual(ctx, row)
+		if err != nil {
+			return err
+		}
+
+		// An error here rolls the scope back, so a bad reference leaves no row.
+		if req.empty() {
+			out = newTransactionView(created)
+
+			return nil
+		}
+
+		out, err = a.patchClassification(ctx, created.ID, req.classificationPatchBody)
+
+		return err
+	})
+	if err != nil {
+		return err
+	}
+
+	return api.Write(w, http.StatusCreated, out)
+}
+
+// row validates the request and builds the ledger row. An empty currency is
+// left for the account to fill.
+func (req createTransactionRequest) row() (storage.Transaction, error) {
+	var (
+		t   storage.Transaction
+		err error
+	)
+
+	t.Status = statusBooked
+	if req.Status != "" {
+		if t.Status, err = checkStatus("status", req.Status); err != nil {
+			return t, err
+		}
+	}
+
+	if t.Amount, err = parseAmount("amount", req.Amount); err != nil {
+		return t, err
+	}
+
+	if req.Currency != "" {
+		if t.Currency, err = parseCurrency(req.Currency); err != nil {
+			return t, err
+		}
+	}
+
+	if req.BookingDate == "" {
+		return t, api.Invalid("booking_date is required")
+	}
+
+	if t.BookingDate, err = parseDate("booking_date", req.BookingDate); err != nil {
+		return t, err
+	}
+
+	if req.ValueDate != nil {
+		if t.ValueDate, err = parseDate("value_date", *req.ValueDate); err != nil {
+			return t, err
+		}
+	}
+
+	for _, f := range []struct {
+		name string
+		in   string
+		out  *string
+	}{
+		{"creditor", req.Creditor, &t.Creditor},
+		{"debtor", req.Debtor, &t.Debtor},
+		{"remittance", req.Remittance, &t.Remittance},
+		{"bank_code", req.BankCode, &t.BankCode},
+	} {
+		if err := checkText(f.name, f.in, maxText); err != nil {
+			return t, err
+		}
+
+		*f.out = f.in
+	}
+
+	return t, nil
+}
+
+func (a *app) deleteTransaction(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+
+	err = a.tenantRun(r, func(ctx context.Context) error {
+		t, err := a.store.Transactions().Get(ctx, id)
+		if err != nil {
+			return err
+		}
+
+		if t.Source != storage.SourceManual {
+			return api.Conflict("a transaction of a provider cannot be deleted")
+		}
+
+		return a.store.Transactions().DeleteManual(ctx, id)
+	})
+	if err != nil {
+		return err
+	}
+
+	api.NoContent(w)
+
+	return nil
+}
+
+// patchTransaction changes a transaction. The own fields apply to a manual
+// transaction only. The classification fields apply to every transaction.
+func (a *app) patchTransaction(w http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+
+	var req patchTransactionRequest
+	if err := api.Decode(r, &req); err != nil {
+		return err
+	}
+
+	patch, err := req.patch()
+	if err != nil {
+		return err
+	}
+
+	if _, err := req.storagePatch(); err != nil {
+		return err
+	}
+
+	var out classifiedTransaction
+
+	err = a.tenantRun(r, func(ctx context.Context) error {
+		if req.hasOwnFields() {
+			t, err := a.store.Transactions().Get(ctx, id)
+			if err != nil {
+				return err
+			}
+
+			if t.Source != storage.SourceManual {
+				return api.Conflict("the amount, the dates and the parties of a provider transaction are read only")
+			}
+
+			if _, err := a.store.Transactions().UpdateManual(ctx, id, patch); err != nil {
+				return err
+			}
+		}
+
+		var err error
+
+		out, err = a.patchClassification(ctx, id, req.classificationPatchBody)
+
+		return err
+	})
+	if err != nil {
+		return err
+	}
+
+	return api.Write(w, http.StatusOK, out)
+}
+
+// patch validates the own fields. A date cannot be cleared.
+func (req patchTransactionRequest) patch() (storage.TransactionPatch, error) {
+	var p storage.TransactionPatch
+
+	if req.Status != nil {
+		status, err := checkStatus("status", *req.Status)
+		if err != nil {
+			return p, err
+		}
+
+		p.Status = &status
+	}
+
+	if req.Amount != nil {
+		amount, err := parseAmount("amount", *req.Amount)
+		if err != nil {
+			return p, err
+		}
+
+		p.Amount = &amount
+	}
+
+	if req.Currency != nil {
+		currency, err := parseCurrency(*req.Currency)
+		if err != nil {
+			return p, err
+		}
+
+		p.Currency = &currency
+	}
+
+	for _, d := range []struct {
+		name string
+		in   *string
+		out  **string
+	}{
+		{"creditor", req.Creditor, &p.Creditor},
+		{"debtor", req.Debtor, &p.Debtor},
+		{"remittance", req.Remittance, &p.Remittance},
+	} {
+		if d.in == nil {
+			continue
+		}
+
+		if err := checkText(d.name, *d.in, maxText); err != nil {
+			return p, err
+		}
+
+		*d.out = d.in
+	}
+
+	if req.BookingDate != nil {
+		t, err := parseDate("booking_date", *req.BookingDate)
+		if err != nil {
+			return p, err
+		}
+
+		p.BookingDate = &t
+	}
+
+	if req.ValueDate != nil {
+		t, err := parseDate("value_date", *req.ValueDate)
+		if err != nil {
+			return p, err
+		}
+
+		p.ValueDate = &t
+	}
+
+	return p, nil
 }

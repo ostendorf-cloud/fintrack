@@ -13,6 +13,7 @@ import (
 
 	"github.com/ostendorf-cloud/fintrack/internal/money"
 	"github.com/ostendorf-cloud/fintrack/internal/storage"
+	"github.com/ostendorf-cloud/fintrack/internal/storage/memstore"
 )
 
 // memLedger is an in-memory ledger behind the classification repositories.
@@ -28,12 +29,39 @@ type memLedger struct {
 	entries    []storage.StatEntry
 }
 
-func (f *fakeStore) Categories() storage.CategoryRepository           { return memCategories{&f.ledger} }
-func (f *fakeStore) Tags() storage.TagRepository                      { return memTags{&f.ledger} }
-func (f *fakeStore) Projects() storage.ProjectRepository              { return memProjects{&f.ledger} }
-func (f *fakeStore) Rules() storage.RuleRepository                    { return memRules{&f.ledger} }
-func (f *fakeStore) Classification() storage.ClassificationRepository { return memClass{&f.ledger} }
-func (f *fakeStore) Stats() storage.StatsRepository                   { return memStats{&f.ledger} }
+func (f *fakeStore) Categories() storage.CategoryRepository { return memCategories{&f.ledger} }
+func (f *fakeStore) Tags() storage.TagRepository            { return memTags{&f.ledger} }
+func (f *fakeStore) Projects() storage.ProjectRepository    { return memProjects{&f.ledger} }
+func (f *fakeStore) Rules() storage.RuleRepository          { return memRules{&f.ledger} }
+func (f *fakeStore) Stats() storage.StatsRepository         { return memStats{&f.ledger} }
+
+// Classification serves the transactions of the in memory store when
+// onLedger is set, and the views of memLedger otherwise.
+func (f *fakeStore) Classification() storage.ClassificationRepository {
+	if f.onLedger {
+		return f.Store.Classification()
+	}
+
+	return memClass{&f.ledger}
+}
+
+// refs lets the in memory store check references against memLedger.
+func (f *fakeStore) refs() memstore.Refs {
+	locked := func(has func(uuid.UUID) bool) func(uuid.UUID) bool {
+		return func(id uuid.UUID) bool {
+			f.ledger.mu.Lock()
+			defer f.ledger.mu.Unlock()
+
+			return has(id)
+		}
+	}
+
+	return memstore.Refs{
+		Category: locked(f.ledger.hasCategory),
+		Project:  locked(f.ledger.hasProject),
+		Tag:      locked(f.ledger.hasTag),
+	}
+}
 
 func (l *memLedger) hasCategory(id uuid.UUID) bool {
 	return slices.ContainsFunc(l.categories, func(c storage.Category) bool { return c.ID == id })
