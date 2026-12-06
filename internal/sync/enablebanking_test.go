@@ -18,7 +18,6 @@ import (
 
 	"github.com/ostendorf-cloud/fintrack/internal/money"
 	"github.com/ostendorf-cloud/fintrack/internal/provider"
-	"github.com/ostendorf-cloud/fintrack/internal/provider/enablebanking"
 	"github.com/ostendorf-cloud/fintrack/internal/sealedsession"
 	"github.com/ostendorf-cloud/fintrack/internal/storage"
 	"github.com/ostendorf-cloud/fintrack/internal/storage/memstore"
@@ -113,16 +112,16 @@ func TestService_providerStopsTheRun(t *testing.T) {
 			wantCode:   sync.CodeRateLimited,
 		},
 		{
-			name:       "session not authorised",
-			prov:       flaky{accountsErr: enablebanking.ErrSessionNotAuthorised},
-			wantErr:    enablebanking.ErrSessionNotAuthorised,
+			name:       "consent expired listing accounts",
+			prov:       flaky{accountsErr: provider.ErrConsentExpired},
+			wantErr:    provider.ErrConsentExpired,
 			wantStatus: storage.StatusExpired,
 			wantCode:   sync.CodeConsentExpired,
 		},
 		{
-			name:       "session not authorised reading the consent",
-			prov:       flaky{consentErr: enablebanking.ErrSessionNotAuthorised},
-			wantErr:    enablebanking.ErrSessionNotAuthorised,
+			name:       "consent expired reading the consent",
+			prov:       flaky{consentErr: provider.ErrConsentExpired},
+			wantErr:    provider.ErrConsentExpired,
 			wantStatus: storage.StatusExpired,
 			wantCode:   sync.CodeConsentExpired,
 		},

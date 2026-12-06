@@ -20,7 +20,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/ostendorf-cloud/fintrack/internal/provider"
-	"github.com/ostendorf-cloud/fintrack/internal/provider/enablebanking"
 	"github.com/ostendorf-cloud/fintrack/internal/provider/mock"
 	"github.com/ostendorf-cloud/fintrack/internal/storage"
 )
@@ -311,9 +310,9 @@ func (s *Service) consent(ctx context.Context, p provider.Provider) (string, tim
 
 // outcome maps a provider failure to the connection status and the run code.
 // A rate limit leaves the connection as it is: the pages stored so far stay,
-// and the error text carries the provider's retry hint. A consent that ended,
-// or a session that is not authorised, needs a new grant from the user, so
-// the connection is expired. Anything else is an error. fallback is the code
+// and the error text carries the provider's retry hint. A consent that ended
+// needs a new grant from the user, so the connection is expired. A provider
+// reports a session it cannot use the same way. Anything else is an error. fallback is the code
 // for the last case.
 func outcome(err error, fallback string) (status, code string) {
 	var limited *provider.RateLimitedError
@@ -321,7 +320,7 @@ func outcome(err error, fallback string) (status, code string) {
 	switch {
 	case errors.As(err, &limited):
 		return "", CodeRateLimited
-	case errors.Is(err, provider.ErrConsentExpired), errors.Is(err, enablebanking.ErrSessionNotAuthorised):
+	case errors.Is(err, provider.ErrConsentExpired):
 		return storage.StatusExpired, CodeConsentExpired
 	default:
 		return storage.StatusError, fallback
