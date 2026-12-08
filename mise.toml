@@ -2,7 +2,7 @@
 # mise-action, so local and CI run identical versions. Nothing is installed any other way.
 [tools]
 # Pinned to the patch, like solobill and the shared govue module line.
-go = "1.27.4"
+go = "1.27.5"
 task = "3"
 # Pinned to the patch because a golangci-lint binary can only read export data of the go
 # toolchain it was built with or older. Move go and golangci-lint together, in one commit.
