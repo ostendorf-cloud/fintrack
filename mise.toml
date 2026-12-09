@@ -9,7 +9,7 @@ task = "3"
 golangci-lint = "2.15.0"
 # dbmate applies db/migrations and sqlc generates the query code. They coordinate only through
 # files on disk, so a minor pin is enough.
-dbmate = "2.38"
+dbmate = "2.39.0"
 sqlc = "1.31"
 actionlint = "1"
 markdownlint-cli2 = "0.24"
