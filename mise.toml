@@ -6,7 +6,7 @@ go = "1.27.5"
 task = "3"
 # Pinned to the patch because a golangci-lint binary can only read export data of the go
 # toolchain it was built with or older. Move go and golangci-lint together, in one commit.
-golangci-lint = "2.15.0"
+golangci-lint = "2.16.0"
 # dbmate applies db/migrations and sqlc generates the query code. They coordinate only through
 # files on disk, so a minor pin is enough.
 dbmate = "2.39.0"
