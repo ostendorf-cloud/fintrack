@@ -411,6 +411,24 @@ test.describe('signed in', () => {
     )
   })
 
+  test('reads the transactions again after a new account', async ({ page }) => {
+    await page.goto('/en-US/transactions')
+    await expect(page.getByText('Corner Bakery', { exact: true }).first()).toBeVisible()
+    await page.getByRole('link', { name: 'Accounts', exact: true }).click()
+    await page.getByRole('button', { name: 'Add account' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name').fill('Cash box')
+    await dialog.getByLabel('Balance today').fill('50')
+    await dialog.getByRole('button', { name: 'Add account' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Cash box' })).toBeVisible()
+    // Without an event of the server, and before the list is old enough to be read again anyway.
+    const read = page.waitForRequest((r) => new URL(r.url()).pathname.endsWith('/v1/transactions'), {
+      timeout: 3000,
+    })
+    await page.getByRole('link', { name: 'Transactions', exact: true }).click()
+    await read
+  })
+
   test('keeps a manual account with an entry', async ({ page, request }) => {
     await mock(request, 'empty')
     await page.goto('/en-US')

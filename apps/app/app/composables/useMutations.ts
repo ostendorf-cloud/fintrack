@@ -113,7 +113,8 @@ export function useMutations() {
   const createAccount = useMutation({
     mutation: async (input: Schemas['AccountCreateInput']) =>
       body(await $api.POST('/v1/accounts', { body: input })),
-    onSettled: () => refresh('accounts'),
+    // An IBAN makes payments to the new account transfers.
+    onSettled: () => refresh('accounts', 'transactions'),
   })
   const setBalance = useMutation({
     mutation: async (input: { id: string; balance: Schemas['BalanceInput'] }) =>
