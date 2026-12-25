@@ -29,6 +29,8 @@ helm test fintrack --namespace fintrack
 
 The file `ci/minimal-values.yaml` shows the values an install needs. The API answers on port 8080 and serves its metrics on port 9090, which the Service does not expose. Set `networkPolicyMetricsFrom` to let a scraper reach them.
 
+An Ingress, gateway or proxy in front of the API has to let request bodies of 11 MiB through. Many controllers have a lower limit by default.
+
 The addresses `publicUrl` and `appUrl` must be on the same site, such as `api.example.com` and `app.example.com`: the browser does not send the session cookie to a server on another site. Settings without a value of their own, such as the `OTEL_*` variables of OpenTelemetry, go into `api.extraEnv`.
 
 {{ template "chart.sourcesSection" . }}

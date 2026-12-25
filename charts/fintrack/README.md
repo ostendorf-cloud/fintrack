@@ -27,6 +27,8 @@ helm test fintrack --namespace fintrack
 
 The file `ci/minimal-values.yaml` shows the values an install needs. The API answers on port 8080 and serves its metrics on port 9090, which the Service does not expose. Set `networkPolicyMetricsFrom` to let a scraper reach them.
 
+An Ingress, gateway or proxy in front of the API has to let request bodies of 11 MiB through. Many controllers have a lower limit by default.
+
 The addresses `publicUrl` and `appUrl` must be on the same site, such as `api.example.com` and `app.example.com`: the browser does not send the session cookie to a server on another site. Settings without a value of their own, such as the `OTEL_*` variables of OpenTelemetry, go into `api.extraEnv`.
 
 ## Source Code
@@ -61,7 +63,7 @@ Kubernetes: `>=1.30.0-0`
 | api.imagePullPolicy | string | `"IfNotPresent"` | Pull policy of the API image. |
 | api.imageRepository | string | `"ghcr.io/ostendorf-cloud/fintrack-api"` | Repository of the API image. |
 | api.imageTag | string | `""` | Tag of the API image. Empty means the `appVersion` of the chart. |
-| api.ingressAnnotations | object | `{}` | Annotations of the Ingress, for example the ones of the certificate issuer. |
+| api.ingressAnnotations | object | `{}` | Annotations of the Ingress, for example the ones of the certificate issuer. The Ingress has to let request bodies of 11 MiB through, so raise a lower limit of your controller here. |
 | api.ingressClassName | string | `""` | Class of the Ingress. Empty uses the default class of the cluster. |
 | api.ingressEnabled | bool | `false` | Create an Ingress. It needs `api.ingressHost`. |
 | api.ingressHost | string | `""` | Host name of the Ingress and the HTTPRoute. |
@@ -133,7 +135,7 @@ Kubernetes: `>=1.30.0-0`
 | imagePullSecrets | list | `[]` | Names of existing image pull Secrets, for example `[{name: registry-pull}]`. |
 | migrate.databaseUrlSecretKey | string | `"url"` | Key in that Secret. |
 | migrate.databaseUrlSecretName | string | `""` | Name of the existing Secret that holds the connection string of the owner of the database (`FINTRACK_MIGRATE_DATABASE_URL`). Required. |
-| migrate.deadlineSeconds | int | `240` |  |
+| migrate.deadlineSeconds | int | `240` | Seconds the Job may run. Keep it below the timeout of Helm, which is 5 minutes by default. |
 | migrate.extraEnv | list | `[]` | More environment variables of the migration, in the form of a container `env` list, for example `FINTRACK_DB_WAIT`. |
 | migrate.resources | object | `{}` | Resource requests and limits of the container of the Job. |
 | nameOverride | string | `""` | Replaces the chart name in resource names. |

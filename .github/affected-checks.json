@@ -150,7 +150,8 @@
     "ruff.toml"
   ],
   "scripts-test": [
-    "**/*.py"
+    "**/*.py",
+    "charts/fintrack/README.md"
   ],
   "spelling": [
     "**/*.md",

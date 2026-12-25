@@ -111,7 +111,7 @@ api:
   ingressHost: ""
   # -- Path of the Ingress and the HTTPRoute. Everything a browser calls on the server is below `/v1`, so with `/v1` the API and the web app can share one host.
   ingressPath: "/"
-  # -- Annotations of the Ingress, for example the ones of the certificate issuer.
+  # -- Annotations of the Ingress, for example the ones of the certificate issuer. The Ingress has to let request bodies of 11 MiB through, so raise a lower limit of your controller here.
   ingressAnnotations: {}
   # -- Name of the Secret with the TLS certificate. Empty creates no TLS section.
   ingressTlsSecret: ""
@@ -205,7 +205,7 @@ migrate:
   databaseUrlSecretName: ""
   # -- Key in that Secret.
   databaseUrlSecretKey: "url"
-  # -- Seconds the Job may run. Keep it below the timeout of `helm install --wait`, which is 5 minutes by default.
+  # -- Seconds the Job may run. Keep it below the timeout of Helm, which is 5 minutes by default.
   deadlineSeconds: 240
   # -- Resource requests and limits of the container of the Job.
   resources: {}
