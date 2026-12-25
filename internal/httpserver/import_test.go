@@ -427,9 +427,13 @@ func TestAConnectedAccountTakesNoHandEntry(t *testing.T) {
 	p.do(http.MethodPost, "/v1/transactions", entry(account.Id, "-3", "typed"), http.StatusCreated, &typed)
 	p.connect()
 	// A synced account shows the balance of its bank, without the rows of the bank added again.
-	stored := f.count(t, "SELECT count(*) FROM balances WHERE account_id = $1", account.Id)
-	if got := p.get1(account.Id); got.Balance == nil || stored == 0 {
-		t.Fatalf("balance %+v", got.Balance)
+	var stored, asOf string
+	if err := f.owner.QueryRow(t.Context(), "SELECT amount::text, as_of::text FROM balances WHERE account_id = $1 ORDER BY as_of DESC LIMIT 1",
+		account.Id).Scan(&stored, &asOf); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.get1(account.Id).Balance; got == nil || got.Amount != stored || got.AsOf != asOf {
+		t.Fatalf("balance %+v, the bank says %s on %s", got, stored, asOf)
 	}
 	p.refused(http.MethodPost, "/v1/transactions", entry(account.Id, "-1", "x"), 409, "account_connected")
 	p.refused(http.MethodPut, "/v1/accounts/"+account.Id.String()+"/balance", map[string]any{"amount": "1", "date": today()}, 409, "account_connected")
