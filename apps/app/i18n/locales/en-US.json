@@ -125,7 +125,7 @@
       "ibanHint": "Optional. With an IBAN, fintrack refuses files of another account.",
       "ibanInvalid": "This is no valid IBAN. Check it or leave the field empty.",
       "balance": "Balance today",
-      "balanceHint": "What the account holds now. Put a minus in front of a debt. Entries dated today or earlier count as included.",
+      "balanceHint": "What the account holds now. Put a minus in front of a debt.",
       "balanceInvalid": "Enter an amount such as 120 or -35.50.",
       "done": "The account is added."
     }
@@ -197,7 +197,7 @@
     "import": "Import file",
     "setBalance": {
       "action": "Set balance",
-      "description": "Enter what the account holds today. Entries and imported rows with a later date are added to it. Those dated today or earlier count as included.",
+      "description": "Enter what the account holds now. Entries you add afterwards with today's date or a later one change it. Earlier ones count as included.",
       "done": "The balance is saved."
     },
     "imports": {

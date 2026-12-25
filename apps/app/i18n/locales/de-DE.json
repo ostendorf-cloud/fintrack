@@ -125,7 +125,7 @@
       "ibanHint": "Freiwillig. Mit einer IBAN lehnt fintrack Dateien eines anderen Kontos ab.",
       "ibanInvalid": "Das ist keine gültige IBAN. Prüfe sie oder lass das Feld leer.",
       "balance": "Stand heute",
-      "balanceHint": "Was jetzt auf dem Konto ist. Setze ein Minus vor eine Schuld. Umsätze mit dem heutigen oder einem früheren Datum gelten als enthalten.",
+      "balanceHint": "Was jetzt auf dem Konto ist. Setze ein Minus vor eine Schuld.",
       "balanceInvalid": "Gib einen Betrag wie 120 oder -35,50 ein.",
       "done": "Das Konto ist angelegt."
     }
@@ -197,7 +197,7 @@
     "import": "Datei importieren",
     "setBalance": {
       "action": "Kontostand setzen",
-      "description": "Gib ein, was heute auf dem Konto ist. Einträge und importierte Umsätze mit späterem Datum werden dazugerechnet. Was das heutige Datum oder ein früheres trägt, gilt als enthalten.",
+      "description": "Gib ein, was jetzt auf dem Konto ist. Umsätze, die du danach mit dem heutigen oder einem späteren Datum einträgst, ändern den Stand. Frühere gelten als enthalten.",
       "done": "Der Kontostand ist gespeichert."
     },
     "imports": {
