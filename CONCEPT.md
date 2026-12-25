@@ -15,6 +15,9 @@ The people the operator admits by email address: the operator, their partner, a 
 - Each person registers an own application at Enable Banking and connects their banks with it.
 - fintrack reads accounts, balances, and booked and pending transactions.
 - fintrack reads the banks on a schedule and when a person asks.
+- The manager of an account imports its CAMT.053 and CSV files and can take a whole import back.
+- A person keeps an account by hand, for example cash, and enters its transactions and balance.
+- A person downloads their accounts and transactions as CSV and their data as JSON.
 - An account belongs to a person or to the household. A household account has a share in percent per member.
 - Members see the accounts of the household with all transactions, and never the private accounts of each other.
 
@@ -33,4 +36,6 @@ The people the operator admits by email address: the operator, their partner, a 
 - PostgreSQL row-level security enforces who sees which row, behind the filters of the queries.
 - A bank is reached through a provider interface. Enable Banking is the first provider.
 - Amounts are exact decimals.
+- A bank entry stands for an imported row with the same day, amount and currency, so the booking is stored once. A row of a file that only resembles a stored one is imported when the person selects it.
+- An imported file is read and not kept.
 - Bank keys, session ids and raw bank answers are sealed with the key of the installation.
