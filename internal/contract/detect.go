@@ -54,22 +54,49 @@ type Charge struct {
 // Party is a counterparty as the bank or file names it.
 type Party struct{ Name, IBAN string }
 
-// NewParty is a counterparty in the form it is compared in. An IBAN equal to the one of the
-// account itself counts as none.
+// NewParty is a counterparty of a transaction, in a form a contract and a rejection can store: the
+// name and the IBAN are shortened to their limits. A file can hold an account number such as
+// 1234567/890 in place of an IBAN, so only letters and digits stay. An IBAN equal to the one of
+// the account itself counts as none.
 func NewParty(name, iban, accountIBAN string) Party {
-	iban = normalizeIBAN(iban)
-	if iban == normalizeIBAN(accountIBAN) {
-		iban = ""
+	number := accountNumber(iban)
+	if number == accountNumber(accountIBAN) {
+		number = ""
 	}
-	return Party{Name: name, IBAN: iban}
+	return Party{Name: shorten(name, maxCounterparty), IBAN: number[:min(len(number), maxIBAN)]}
+}
+
+// accountNumber keeps the letters and digits of a normalized IBAN.
+func accountNumber(iban string) string {
+	return strings.Map(func(r rune) rune {
+		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			return r
+		}
+		return -1
+	}, normalizeIBAN(iban))
 }
 
 func normalizeIBAN(iban string) string {
 	return strings.ToUpper(strings.Join(strings.Fields(iban), ""))
 }
 
+// shorten joins repeated spaces and cuts a text to limit characters.
+func shorten(text string, limit int) string {
+	text = strings.Join(strings.Fields(text), " ")
+	n := 0
+	for i := range text {
+		if n == limit {
+			return strings.TrimSpace(text[:i])
+		}
+		n++
+	}
+	return text
+}
+
+// normalizeName is the form names are compared in. It cuts like NewParty does, so that a stored
+// name still matches the longer one of its transactions.
 func normalizeName(name string) string {
-	return strings.ToLower(strings.Join(strings.Fields(name), " "))
+	return strings.ToLower(shorten(name, maxCounterparty))
 }
 
 // same says that two counterparties are one: by the IBAN when both have one, else by the name.

@@ -37,6 +37,7 @@ const (
 
 	maxName         = 100
 	maxCounterparty = 200
+	maxIBAN         = 34
 	maxNote         = 1000
 )
 
@@ -237,10 +238,11 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, spaceID *uuid.UUID
 
 func suggestion(series *Series) Suggestion {
 	last := series.last()
-	name := strings.TrimSpace(last.Party.Name)
+	name := last.Party.Name
 	if name == "" {
 		name = last.Party.IBAN
 	}
+	name = shorten(name, maxName)
 	return Suggestion{
 		ID: last.ID, SpaceID: last.SpaceID, AccountID: last.AccountID, Name: name, Party: last.Party,
 		Amount: last.Text, Currency: last.Currency, Interval: series.Interval, Charges: len(series.Charges),

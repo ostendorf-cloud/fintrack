@@ -1381,7 +1381,7 @@ type ContractSuggestion struct {
 	// Examples: 2026-01-15
 	LastChargeOn string `json:"last_charge_on"`
 
-	// Name The name of the counterparty, else its IBAN.
+	// Name The name of the counterparty, else its IBAN, cut to 100 characters.
 	//
 	// Examples: Streaming Ltd
 	Name string `json:"name"`

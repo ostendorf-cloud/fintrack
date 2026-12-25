@@ -2563,7 +2563,7 @@ export interface components {
              */
             account_id: string;
             /**
-             * @description The name of the counterparty, else its IBAN.
+             * @description The name of the counterparty, else its IBAN, cut to 100 characters.
              * @example Streaming Ltd
              */
             name: string;

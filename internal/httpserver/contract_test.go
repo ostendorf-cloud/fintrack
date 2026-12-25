@@ -313,6 +313,55 @@ func TestInvalidContracts(t *testing.T) {
 	p.refused(http.MethodPost, "/v1/contracts", valid(), 409, "limit_reached")
 }
 
+// A file can hold an account number in place of an IBAN, and names longer than a contract takes.
+func TestSuggestionsWithUnusualCounterpartiesCanBeConfirmedAndRejected(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("Long  name ", 30)
+	for _, tc := range []struct{ name, payee, number, wantName, wantNumber string }{
+		{"an account number", "Club", "1234567/890", "Club", "1234567890"},
+		{"a number without a name", "", "12-345 678/9", "123456789", "123456789"},
+		{"a number longer than an IBAN", "Club", strings.Repeat("12/", 30), "Club", strings.Repeat("12", 17)},
+		{"a long name", long, "", strings.TrimSpace(strings.Repeat("Long name ", 10)), ""},
+	} {
+		for _, action := range []string{"confirm", "reject"} {
+			t.Run(tc.name+", "+action, func(t *testing.T) {
+				t.Parallel()
+				f := newFixture(t)
+				p := f.signIn(t, ada)
+				cash := p.manualAccount("Cash", "cash", "1000")
+				store := func() {
+					f.exec(t, "UPDATE transactions SET counterparty_name = $1, counterparty_iban = $2", tc.payee, tc.number)
+				}
+				p.pay(cash.Id, "-10", "Club", ago(93))
+				p.pay(cash.Id, "-10", "Club", ago(62))
+				p.pay(cash.Id, "-10", "Club", ago(31))
+				store()
+				found := p.suggestions()
+				if len(found) != 1 || found[0].Name != tc.wantName || found[0].CounterpartyIban != tc.wantNumber {
+					t.Fatalf("%+v", found)
+				}
+				if action == "confirm" {
+					if c := p.confirm(found[0]); c.LastChargeOn == nil || *c.LastChargeOn != ago(31) {
+						t.Errorf("the payments are not recognized: %+v", c)
+					}
+				} else {
+					p.do(http.MethodPost, "/v1/contract-suggestions/"+found[0].Id.String()+"/reject", nil, http.StatusNoContent, nil)
+				}
+				p.pay(cash.Id, "-10", "Club", today())
+				store()
+				if got := p.suggestions(); len(got) != 0 {
+					t.Errorf("still suggested: %+v", got)
+				}
+				if action == "confirm" {
+					if got := p.contracts(""); *got[0].LastChargeOn != today() {
+						t.Errorf("the next payment is not recognized: %+v", got[0])
+					}
+				}
+			})
+		}
+	}
+}
+
 func TestContractsAreExported(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
