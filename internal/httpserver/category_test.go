@@ -574,6 +574,8 @@ func TestAHouseholdThatEndsDuringASortLeavesTheSyncSucceeded(t *testing.T) {
 	id := p.connect().Id.String()
 	var h gen.Household
 	p.do(http.MethodPost, "/v1/households", map[string]any{"name": "Home"}, http.StatusCreated, &h)
+	// Without accounts no batch is written, so the sort is what waits.
+	f.exec(t, "DELETE FROM accounts")
 	p.do(http.MethodPost, "/v1/bank-connections/"+id+"/sync", nil, http.StatusAccepted, nil)
 
 	// Both wait for the household, the leave first.
@@ -747,5 +749,70 @@ func TestAChangeThatSortsLocksTheSpacesFirst(t *testing.T) {
 		if got := <-done; got != request.status {
 			t.Errorf("%s: status %d, log: %s", name, got, f.log)
 		}
+	}
+}
+
+// A batch that matches imported rows and a sort change the same rows in different orders. The
+// batch takes the locks of the spaces too, so a rule that is saved meanwhile waits for it.
+func TestARuleSavedWhileASyncMatchesImportedRows(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	// What the bank has, read by another installation of the same stub.
+	other := newFixture(t)
+	q := other.signIn(t, ada)
+	q.connect()
+	bankRows := q.transactions("&account_id=" + q.account(bankstub.CurrentIBAN).Id.String())
+
+	p := f.signIn(t, ada)
+	account := p.currentAccount().Id.String()
+	var file [][3]string
+	for _, r := range bankRows {
+		file = append(file, [3]string{r.BookingDate, r.Amount, "from the file"})
+	}
+	// Oldest first, against the order in which the bank answers.
+	slices.SortFunc(file, func(a, b [3]string) int { return strings.Compare(a[0], b[0]) })
+	p.importFile(account, csvFile(file...))
+	p.addApplication()
+	var c gen.BankConnection
+	p.do(http.MethodPost, "/v1/bank-connections",
+		map[string]any{"bank_name": bankstub.BankName, "bank_country": bankstub.BankCountry}, http.StatusCreated, &c)
+	p.callback(p.authorize(c.Id.String()))
+
+	// The batch stops at its second match, with another row of the same page still to go.
+	f.exec(t, `CREATE FUNCTION test_wait() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN
+			IF (SELECT count(*) FROM transactions WHERE matched_key IS NOT NULL) = 1 THEN PERFORM pg_advisory_xact_lock(1); END IF;
+			RETURN NEW;
+		END $$`)
+	f.exec(t, "CREATE TRIGGER test_wait BEFORE UPDATE OF matched_key ON transactions FOR EACH ROW EXECUTE FUNCTION test_wait()")
+	ctx := context.WithoutCancel(t.Context())
+	gate, err := f.owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = gate.Rollback(ctx) })
+	if _, err := gate.Exec(ctx, "SELECT pg_advisory_xact_lock(1)"); err != nil {
+		t.Fatal(err)
+	}
+
+	synced := make(chan error, 1)
+	go func() { _, err := f.worker.Once(ctx); synced <- err }()
+	until(t, f.waitingForLocks(t, 1))
+	body := ruleBody(p.category(p.me.PersonalSpaceId, "living").Id, 100, map[string]any{"amount_min": "0"})
+	saved := make(chan int, 1)
+	go func() { saved <- p.send(http.MethodPost, "/v1/category-rules", body).Code }()
+	until(t, f.waitingForLocks(t, 2))
+	if err := gate.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := <-saved; got != http.StatusCreated {
+		t.Errorf("the rule = %d, log: %s", got, f.log)
+	}
+	if err := <-synced; err != nil {
+		t.Fatal(err)
+	}
+	if run := p.connection().LastRun; run.State != "succeeded" {
+		t.Errorf("run %+v, log: %s", run, f.log)
 	}
 }
