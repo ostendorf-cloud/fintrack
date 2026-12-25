@@ -125,7 +125,7 @@
       "ibanHint": "Freiwillig. Mit einer IBAN lehnt fintrack Dateien eines anderen Kontos ab.",
       "ibanInvalid": "Das ist keine gültige IBAN. Prüfe sie oder lass das Feld leer.",
       "balance": "Stand heute",
-      "balanceHint": "Was jetzt auf dem Konto ist. Setze ein Minus vor eine Schuld.",
+      "balanceHint": "Was jetzt auf dem Konto ist. Setze ein Minus vor eine Schuld. Umsätze mit dem heutigen oder einem früheren Datum gelten als enthalten.",
       "balanceInvalid": "Gib einen Betrag wie 120 oder -35,50 ein.",
       "done": "Das Konto ist angelegt."
     }
@@ -197,7 +197,7 @@
     "import": "Datei importieren",
     "setBalance": {
       "action": "Kontostand setzen",
-      "description": "Gib ein, was heute auf dem Konto ist. Spätere Einträge und importierte Umsätze rechnet fintrack dazu.",
+      "description": "Gib ein, was heute auf dem Konto ist. Einträge und importierte Umsätze mit späterem Datum werden dazugerechnet. Was das heutige Datum oder ein früheres trägt, gilt als enthalten.",
       "done": "Der Kontostand ist gespeichert."
     },
     "imports": {
@@ -444,7 +444,7 @@
     },
     "export": {
       "title": "Daten exportieren",
-      "text": "Lade herunter, was du in fintrack siehst. Die Dateien enthalten deine IBANs und Umsätze, bewahre sie also sicher auf.",
+      "text": "Lade die Konten herunter, die du verwaltest, mit ihren Umsätzen. Die Dateien enthalten IBANs und Umsätze, bewahre sie also sicher auf.",
       "accounts": "Konten herunterladen (CSV)",
       "transactions": "Umsätze herunterladen (CSV)",
       "data": "Alle Daten herunterladen (JSON)"
