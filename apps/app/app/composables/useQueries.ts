@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+import { useInfiniteQuery, useQuery } from '@pinia/colada'
+import type { MaybeRefOrGetter } from 'vue'
+
+// Every server read of the app. The first part of each key is a root that the mutations and the
+// live events invalidate.
+
+/** The body of a successful answer. The client throws for every failure. */
+export function body<T>(result: { data?: T }): T {
+  if (result.data === undefined) throw new Error('The API answered without a body')
+  return result.data
+}
+
+const limit = 200
+
+export function useAccountsQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['accounts', 'list'],
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(await $api.GET('/v1/accounts', { params: { query: { limit, cursor } }, signal })),
+      ),
+  })
+}
+
+export function useAccountQuery(id: MaybeRefOrGetter<string>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['accounts', 'one', toValue(id)],
+    query: async ({ signal }) =>
+      body(await $api.GET('/v1/accounts/{id}', { params: { path: { id: toValue(id) } }, signal })),
+  })
+}
+
+/** The transactions, newest first, one page at a time. */
+export function useTransactionsQuery(filters: MaybeRefOrGetter<TransactionFilters>) {
+  const { $api } = useNuxtApp()
+  return useInfiniteQuery({
+    key: () => ['transactions', filterQuery(toValue(filters))],
+    initialPageParam: '',
+    query: async ({ pageParam, signal }) =>
+      body(
+        await $api.GET('/v1/transactions', {
+          params: {
+            query: { ...filterQuery(toValue(filters)), limit: 50, cursor: pageParam || undefined },
+          },
+          signal,
+        }),
+      ),
+    getNextPageParam: (lastPage) => lastPage.next_cursor,
+  })
+}
+
+export function useHouseholdQuery() {
+  const { $api } = useNuxtApp()
+  const session = useSessionStore()
+  const id = computed(() => session.household?.id ?? '')
+  return useQuery({
+    key: () => ['household', id.value],
+    enabled: () => id.value !== '',
+    query: async ({ signal }) =>
+      body(await $api.GET('/v1/households/{id}', { params: { path: { id: id.value } }, signal })),
+  })
+}
+
+export function useInvitationsQuery() {
+  const { $api } = useNuxtApp()
+  const session = useSessionStore()
+  const id = computed(() => session.household?.id ?? '')
+  return useQuery({
+    key: () => ['invitations', id.value],
+    enabled: () => id.value !== '',
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(
+          await $api.GET('/v1/households/{id}/invitations', {
+            params: { path: { id: id.value }, query: { limit, cursor } },
+            signal,
+          }),
+        ),
+      ),
+  })
+}
+
+export function useReceivedInvitationsQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['received'],
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(await $api.GET('/v1/invitations', { params: { query: { limit, cursor } }, signal })),
+      ),
+  })
+}
+
+/** The bank applications and the redirect address to register for one. */
+export function useApplicationsQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['applications'],
+    query: async ({ signal }) =>
+      body(await $api.GET('/v1/bank-applications', { params: { query: { limit } }, signal })),
+  })
+}
+
+export function useConnectionsQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['connections'],
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(await $api.GET('/v1/bank-connections', { params: { query: { limit, cursor } }, signal })),
+      ),
+  })
+}
+
+export function useBanksQuery(country: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['banks', toValue(country)],
+    enabled: () => toValue(enabled),
+    // The list of a country changes rarely, and the provider limits the requests.
+    staleTime: 10 * 60_000,
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(
+          await $api.GET('/v1/banks', {
+            params: { query: { country: toValue(country), limit, cursor } },
+            signal,
+          }),
+        ),
+      ),
+  })
+}

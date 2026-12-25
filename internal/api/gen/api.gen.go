@@ -527,7 +527,7 @@ type HouseholdInput struct {
 
 // HouseholdRef The household of a person.
 type HouseholdRef struct {
-	// Id The id of the household.
+	// Id The id of the household, which is also the id of its space.
 	//
 	// Examples: 01970000-0000-7000-8000-000000000001
 	Id openapi_types.UUID `json:"id"`

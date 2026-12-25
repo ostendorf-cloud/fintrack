@@ -30,6 +30,14 @@ tasks:
       - check:scripts-lint
       - check:scripts-test
       - check:spelling
+      - check:web-build
+      - check:web-e2e
+      - check:web-format
+      - check:web-generate
+      - check:web-i18n
+      - check:web-lint
+      - check:web-test
+      - check:web-typecheck
       - check:wording
 
   check:actions-lint:
@@ -169,6 +177,7 @@ tasks:
     cmds:
       - task: generate:api
       - task: generate:sqlc
+      - task: generate:web-client
 
   generate:api:
     desc: Generate the Go server code from api/openapi.yaml into internal/api/gen
@@ -179,3 +188,93 @@ tasks:
     desc: Generate the typed queries from internal/db into internal/db/sqlcgen
     cmds:
       - sqlc generate
+
+  install:web:
+    desc: Install the packages of the web workspace from the lockfile
+    run: once
+    cmds:
+      - pnpm install --frozen-lockfile
+
+  prepare:web:
+    desc: Generate the types and the ESLint config of the web app
+    run: once
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @fintrack/app exec nuxt prepare
+
+  dev:web:
+    desc: Start the web app with reload on 127.0.0.1. It calls the API at the address in apps/app/public/config.json
+    deps: [prepare:web]
+    vars:
+      WEB_PORT: '{{.WEB_PORT | default "3000"}}'
+    cmds:
+      - pnpm --filter @fintrack/app exec nuxt dev --host 127.0.0.1 --port {{.WEB_PORT}}
+
+  build:web:
+    desc: Build the web app as static files in apps/app/.output/public, with the placeholders of its image
+    run: once
+    deps: [prepare:web]
+    dotenv: [build/app/build.env]
+    cmds:
+      - pnpm --filter @fintrack/app exec nuxt generate
+
+  fmt:web:
+    desc: Format the web workspace with Prettier
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @fintrack/app exec prettier --write ../../apps ../../packages --ignore-path ../../.prettierignore
+
+  generate:web-client:
+    desc: Write the TypeScript client in packages/api-client from api/openapi.yaml
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @fintrack/api-client exec node scripts/generate.ts
+
+  check:web-build:
+    desc: The web app builds as static files
+    cmds:
+      - task: build:web
+
+  check:web-e2e:
+    desc: Playwright tests with axe of the built web app against a mock API, in Chromium
+    deps: [build:web]
+    cmds:
+      - pnpm --filter @fintrack/app exec playwright install chromium
+      - pnpm --filter @fintrack/app exec playwright test
+
+  check:web-format:
+    desc: Prettier check of the web workspace
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @fintrack/app exec prettier --check ../../apps ../../packages --ignore-path ../../.prettierignore
+
+  check:web-generate:
+    desc: Fails when packages/api-client/src/schema.d.ts is not the one that api/openapi.yaml produces
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @fintrack/api-client exec node scripts/generate.ts --check
+
+  check:web-i18n:
+    desc: Both languages of the web app have the same keys and placeholders, no key is unused and no template holds fixed text
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @fintrack/app exec node scripts/check-i18n.ts
+
+  check:web-lint:
+    desc: ESLint of the web app
+    deps: [build:web]
+    cmds:
+      - pnpm --filter @fintrack/app exec eslint .
+
+  check:web-test:
+    desc: Vitest tests of the web app
+    deps: [build:web]
+    cmds:
+      - pnpm --filter @fintrack/app exec vitest run
+
+  check:web-typecheck:
+    desc: Type check of the web app and the API client
+    deps: [build:web]
+    cmds:
+      - pnpm --filter @fintrack/api-client exec tsc -p .
+      - pnpm --filter @fintrack/app exec vue-tsc --noEmit

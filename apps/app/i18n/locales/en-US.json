@@ -1,0 +1,410 @@
+{
+  "app": {
+    "name": "fintrack"
+  },
+  "a11y": {
+    "skip": "Skip to the content"
+  },
+  "nav": {
+    "label": "Main navigation",
+    "sidebar": "Sidebar",
+    "toggle": "Toggle the sidebar",
+    "accounts": "Accounts",
+    "transactions": "Transactions",
+    "household": "Household",
+    "bankAccess": "Bank access",
+    "settings": "Settings"
+  },
+  "userMenu": {
+    "label": "Open your menu",
+    "signOut": "Sign out"
+  },
+  "preferences": {
+    "language": "Language",
+    "languageNow": "Language: {name}",
+    "theme": "Color mode",
+    "colorModeNow": "Color mode: {mode}. Switch to {next}"
+  },
+  "theme": {
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "legal": {
+    "label": "Legal",
+    "imprint": "Imprint",
+    "privacy": "Privacy",
+    "newTab": "(opens in a new tab)"
+  },
+  "states": {
+    "loading": "Loading",
+    "error": {
+      "title": "This did not load",
+      "retry": "Try again"
+    }
+  },
+  "dialog": {
+    "cancel": "Cancel",
+    "close": "Close"
+  },
+  "copy": {
+    "action": "Copy",
+    "done": "Copied"
+  },
+  "form": {
+    "required": "Fill in this field.",
+    "save": "Save"
+  },
+  "signIn": {
+    "title": "Sign in",
+    "text": "You sign in with your account at the provider of this installation. Only addresses that the operator allows can get in.",
+    "button": "Sign in",
+    "error": {
+      "notAllowed": "This email address is not allowed here, or the provider has not verified it. Ask the operator to add it, then sign in again.",
+      "failed": "The sign-in did not finish. Start it again.",
+      "unavailable": "The sign-in provider does not answer. Try again in a few minutes."
+    }
+  },
+  "accountKind": {
+    "current": "Current account",
+    "savings": "Savings account",
+    "card": "Card",
+    "loan": "Loan",
+    "other": "Other account"
+  },
+  "connectionState": {
+    "pending": "Waiting for your consent",
+    "active": "Connected",
+    "expired": "Consent expired",
+    "revoked": "Closed by the bank"
+  },
+  "invitationState": {
+    "open": "Open",
+    "accepted": "Accepted",
+    "declined": "Declined",
+    "withdrawn": "Withdrawn",
+    "expired": "Expired"
+  },
+  "syncState": {
+    "queued": "Waiting to start.",
+    "running": "Running now.",
+    "succeeded": "Succeeded.",
+    "failed": "Failed."
+  },
+  "accounts": {
+    "title": "Accounts",
+    "personal": "Personal",
+    "personalEmpty": "You have no personal account. Connect a bank on the page Bank access.",
+    "householdEmpty": "No account belongs to the household yet. Open one of your accounts to add it.",
+    "truncated": "The list shows the first {count} accounts.",
+    "managedBy": "managed by {name}",
+    "consentEnded": "The bank consent has ended. Renew it on the page Bank access.",
+    "asOf": "as of {date}",
+    "noBalance": "No balance yet",
+    "ownShare": "Your share {percent}",
+    "ownPart": "your part {amount}",
+    "unassigned": "Unassigned {percent}",
+    "invitation": {
+      "title": "You have an invitation to a household | You have {count} invitations to households",
+      "action": "Accept or decline it on the page Household"
+    },
+    "empty": {
+      "title": "No accounts yet",
+      "text": "Your bank accounts and their balances show here. Connect your first bank.",
+      "action": "Connect a bank"
+    }
+  },
+  "account": {
+    "title": "Account",
+    "back": "All accounts",
+    "notFound": {
+      "title": "This account is not there",
+      "text": "It was deleted, or it is no longer shared with you."
+    },
+    "balance": {
+      "title": "Balance"
+    },
+    "details": {
+      "kind": "Kind",
+      "iban": "IBAN",
+      "manager": "Managed by",
+      "connection": "Bank connection",
+      "synced": "Last sync"
+    },
+    "filter": "Search and filter",
+    "noTransactions": "This account has no transactions yet. They show after the next sync.",
+    "rename": {
+      "action": "Rename account",
+      "description": "Choose the name under which everyone who sees this account finds it.",
+      "field": "Name",
+      "saved": "The account is renamed."
+    },
+    "delete": {
+      "title": "Delete the account",
+      "text": "Removes this account with its balances and transactions from fintrack. The account at the bank stays.",
+      "connected": "A bank connection still reads this account. Remove the connection first, then you can delete the account.",
+      "toBankAccess": "Go to Bank access",
+      "action": "Delete account",
+      "confirmTitle": "Delete the account {name}?",
+      "confirmText": "Its balances and transactions are deleted. This cannot be undone.",
+      "done": "The account is deleted."
+    },
+    "household": {
+      "title": "Household",
+      "shared": "Everyone in {name} sees this account.",
+      "personal": "This is a personal account. Only you see it.",
+      "you": "You",
+      "unassigned": "Unassigned",
+      "ownPart": "Your part",
+      "add": "Add to {name}",
+      "addTitle": "Add {account} to {name}?",
+      "addText": "All members then see the account with its transactions. Each gets an equal share, which you can change afterwards.",
+      "addConfirm": "Add account",
+      "added": "The account belongs to the household.",
+      "takeBack": "Take back",
+      "takeBackTitle": "Take back {account}?",
+      "takeBackText": "The account becomes personal again. The other members no longer see it, and the shares are removed.",
+      "takenBack": "The account is personal again.",
+      "create": "Create a household to share this account"
+    },
+    "shares": {
+      "action": "Change shares",
+      "title": "Shares of {name}",
+      "description": "Enter which percentage of the balance counts for each member. An empty field counts as 0, and whatever no member holds stays unassigned.",
+      "field": "Share of {name} in percent",
+      "invalid": "Enter a number from 0 to 100 with at most two decimals.",
+      "total": "Together {total}, unassigned {rest}.",
+      "exceeds": "Together {total}. The shares can be 100 percent at most.",
+      "save": "Save shares",
+      "saved": "The shares are saved."
+    }
+  },
+  "transactions": {
+    "title": "Transactions",
+    "more": "Load more",
+    "noCounterparty": "Without a name",
+    "failed": "The transactions did not load.",
+    "filter": {
+      "label": "Filter the transactions",
+      "search": "Search name or purpose",
+      "account": "Account",
+      "space": "Area",
+      "from": "From",
+      "to": "To",
+      "allAccounts": "All accounts",
+      "allSpaces": "Everything",
+      "reset": "Clear filters"
+    },
+    "empty": {
+      "filtered": {
+        "title": "No transaction matches",
+        "text": "Change the filters or clear them."
+      },
+      "none": {
+        "title": "No transactions yet",
+        "text": "Booked transactions show here after the first sync of a bank."
+      }
+    }
+  },
+  "household": {
+    "title": "Household",
+    "description": "Share accounts with the people you keep house with.",
+    "empty": {
+      "title": "You are in no household",
+      "text": "In a household you share chosen accounts and divide their balance. Create one, or accept an invitation."
+    },
+    "create": {
+      "action": "Create household",
+      "description": "Choose the name that all members see, for example Home.",
+      "field": "Name of the household",
+      "saved": "The household is created."
+    },
+    "rename": {
+      "action": "Rename household",
+      "saved": "The household is renamed."
+    },
+    "members": {
+      "text": "All members have the same rights.",
+      "label": "Members",
+      "you": "(you)"
+    },
+    "invite": {
+      "title": "Invite a person",
+      "text": "Enter the address the person signs in with. fintrack sends no email, so tell them yourself. They see the invitation after signing in. It is valid for 14 days.",
+      "field": "Email address",
+      "invalid": "Enter an email address such as alex{'@'}example.com.",
+      "action": "Invite",
+      "sent": "Invitation for {email} saved. No email is sent. The person sees it after signing in with this address."
+    },
+    "invitations": {
+      "title": "Invitations sent",
+      "empty": "Nobody is invited. Invite a person with the form above.",
+      "failed": "The invitations did not load.",
+      "until": "Valid until {time}",
+      "withdraw": "Withdraw",
+      "confirmTitle": "Withdraw the invitation for {email}?",
+      "confirmText": "The person can no longer accept it.",
+      "withdrawn": "The invitation is withdrawn."
+    },
+    "received": {
+      "title": "Invitations to you",
+      "from": "Invited by {name} ({email})",
+      "accept": "Accept",
+      "decline": "Decline",
+      "accepted": "You joined {name}.",
+      "declined": "You declined the invitation to {name}.",
+      "failed": "The invitations to you did not load."
+    },
+    "leave": {
+      "title": "Leave the household",
+      "text": "The accounts you manage become personal again, and your shares are removed.",
+      "action": "Leave household",
+      "confirmTitle": "Leave {name}?",
+      "confirmText": "The accounts you manage move back to your personal accounts, and the others no longer see them. You no longer see the accounts of the others.",
+      "confirmLast": "You are the only member, so the household ends. Your accounts move back to your personal accounts.",
+      "done": "You left the household."
+    }
+  },
+  "banks": {
+    "title": "Bank access",
+    "description": "fintrack reads your accounts through your own application at Enable Banking. It can only read, never pay.",
+    "steps": {
+      "register": "Register a production application at Enable Banking with this redirect address.",
+      "site": "Open Enable Banking",
+      "link": "Link your own bank accounts to the application there.",
+      "enter": "Enter the application ID and choose the file with the private key."
+    },
+    "application": {
+      "title": "Enable Banking application",
+      "text": "The application belongs to you, and only you use it.",
+      "redirect": "Redirect address",
+      "id": "Application ID",
+      "added": "Added",
+      "key": "Private key file",
+      "keyHint": "The .pem file you got when you registered the application. fintrack stores the key encrypted and never shows it.",
+      "keyMissing": "Choose the file with the private key.",
+      "keyInvalid": "This file holds no private key. Choose the .pem file of the application.",
+      "save": "Save application",
+      "saved": "The application is saved.",
+      "delete": "Delete application",
+      "deleted": "The application is deleted.",
+      "confirmTitle": "Delete the application?",
+      "confirmText": "fintrack deletes the stored key. To connect a bank again, you enter the application once more."
+    },
+    "add": {
+      "title": "Add a connection",
+      "text": "Choose your bank. You then give your consent on the pages of the bank.",
+      "country": "Country",
+      "countryHint": "Two letters, for example DE or AT.",
+      "countryInvalid": "Enter two letters, for example DE.",
+      "show": "Show banks",
+      "bank": "Bank",
+      "choose": "Choose a bank",
+      "bankMissing": "Choose a bank first.",
+      "none": "There is no bank for this country. Enter another one.",
+      "connect": "Connect bank"
+    },
+    "connections": {
+      "title": "Connections",
+      "empty": "No bank is connected. Choose one below.",
+      "consentEnds": "Consent ends",
+      "noConsent": "No consent yet",
+      "lastSync": "Last sync",
+      "never": "Never",
+      "lastRun": "Last run",
+      "inserted": "{count} new transaction. | {count} new transactions.",
+      "sync": "Sync now",
+      "syncStarted": "The sync with {bank} is started.",
+      "limit": "At most 4 syncs in 24 hours. The next one is possible on {time}.",
+      "give": "Give consent",
+      "renew": "Renew consent",
+      "noAddress": "The bank sent no usable address. Try again.",
+      "remove": "Remove connection",
+      "removed": "The connection to {bank} is removed.",
+      "confirmTitle": "Remove the connection to {bank}?",
+      "confirmText": "The consent ends and nothing new is read. Accounts and transactions stay."
+    },
+    "syncError": {
+      "consentExpired": "The consent has expired. Renew it.",
+      "consentRevoked": "The bank closed the consent. Renew it.",
+      "bankRateLimited": "The bank refused more requests for now. Try again later.",
+      "bankUnavailable": "The bank did not answer. Try again later.",
+      "internal": "Something went wrong in fintrack. Try again later."
+    }
+  },
+  "consentResult": {
+    "connected": {
+      "title": "Bank connected",
+      "text": "The first sync is running. Your accounts show up when it is done."
+    },
+    "refused": {
+      "title": "No consent given",
+      "text": "You or the bank ended the process. Choose \"Give consent\" at the connection to try again."
+    },
+    "failed": {
+      "title": "The bank was not connected",
+      "text": "The consent did not finish. Start it again at the connection."
+    },
+    "dismiss": "Hide message"
+  },
+  "settings": {
+    "account": {
+      "title": "Your account",
+      "text": "Your name and address come from the sign-in provider.",
+      "name": "Name",
+      "email": "Email",
+      "household": "Household",
+      "none": "None"
+    },
+    "appearance": {
+      "title": "Appearance",
+      "text": "Choose the language and the color mode of this browser."
+    },
+    "delete": {
+      "title": "Delete your account",
+      "text": "Deletes everything fintrack holds about you.",
+      "action": "Delete account",
+      "confirmTitle": "Delete your account?",
+      "confirmText": "The account {email} is deleted with its bank connections, accounts and transactions. Bank consents end and you leave your household. This cannot be undone."
+    }
+  },
+  "errors": {
+    "network": "The server cannot be reached. Check your connection and try again.",
+    "toStart": "Go to the start page",
+    "settings": {
+      "title": "fintrack cannot start",
+      "text": "The settings of this installation did not load. Try again, and tell the operator if it stays."
+    },
+    "unreachable": {
+      "title": "The server does not answer",
+      "text": "Check your connection and try again in a moment."
+    },
+    "page": {
+      "title": "This page does not exist",
+      "text": "Check the address, or start over at the accounts."
+    },
+    "code": {
+      "invalidRequest": "The server could not read the input. Check it and try again.",
+      "unauthenticated": "Your session has ended. Sign in again.",
+      "forbidden": "You are not allowed to do this.",
+      "notFound": "This is no longer there. Reload the page.",
+      "tooLarge": "The input is too long. Shorten it.",
+      "rateLimited": "Too many requests. Wait a moment and try again.",
+      "unavailable": "fintrack is not available right now. Try again in a few minutes.",
+      "server": "Something went wrong on the server. Try again later.",
+      "householdExists": "You are already in a household. Leave it first.",
+      "accountAlreadyInHousehold": "This account already belongs to a household.",
+      "accountConnected": "A bank connection still reads this account. Remove the connection first.",
+      "notManager": "Only the person who manages the account can do this.",
+      "sharesExceed": "The shares are more than 100 percent together. Lower one of them.",
+      "applicationExists": "An application is already stored. Delete it first to enter another.",
+      "applicationInUse": "A connection still uses the application. Remove the connections first.",
+      "applicationMissing": "There is no application yet. Add it on the page Bank access.",
+      "applicationRejected": "Enable Banking refused the application. Check the ID, the key file and that the application is active.",
+      "connectionNotActive": "The connection has no valid consent. Renew it.",
+      "syncLimitReached": "At most 4 syncs in 24 hours. The next one is possible on {time}.",
+      "bankUnavailable": "The bank does not answer. Try again later.",
+      "bankRateLimited": "The bank refuses more requests for now. Try again later."
+    }
+  }
+}

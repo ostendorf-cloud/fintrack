@@ -1,6 +1,18 @@
 # region gitignore-sync
-# stacks: go, python, dotenv, vscode, intellij, macos, windows, linux
+# stacks: node, go, python, playwright, nuxt, dotenv, vscode, intellij, macos, windows, linux
 # ─────────────────────────────────────────
+
+# region node@v1
+node_modules
+dist
+coverage
+/logs
+*.log
+*.tsbuildinfo
+.eslintcache
+.npm
+*.tgz
+# endregion
 
 # region go@v1
 *.exe
@@ -17,6 +29,20 @@ __pycache__/
 .ruff_cache/
 .coverage
 htmlcov/
+# endregion
+
+# region playwright@v1
+test-results/
+playwright-report/
+blob-report/
+.last-run.json
+# endregion
+
+# region nuxt@v1
+.nuxt
+.output
+.nitro
+.data
 # endregion
 
 # region dotenv@v1
@@ -85,6 +111,5 @@ $RECYCLE.BIN/
 
 # Own lines
 .tmp/
-dist/
 *.pem
 *.key

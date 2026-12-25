@@ -1024,7 +1024,7 @@ components:
       properties:
         id:
           type: "string"
-          description: "The id of the household."
+          description: "The id of the household, which is also the id of its space."
           format: "uuid"
           examples: ["01970000-0000-7000-8000-000000000001"]
         name:
