@@ -124,6 +124,37 @@ func TestCAMTRefused(t *testing.T) {
 	}
 }
 
+// Only the limit refuses these files: without it each is read.
+func TestCAMTOversized(t *testing.T) {
+	t.Parallel()
+	const over = 10*importer.MaxRows + 1
+	// inStatement is a whole file with more content in its one statement.
+	inStatement := func(content string) []byte {
+		return camt("02", statement(iban, content))
+	}
+	details := func(content string) []byte {
+		return inStatement(entry("1", "DBIT", "", "<NtryDtls>"+content+"</NtryDtls>"))
+	}
+	for name, data := range map[string][]byte{
+		"statements": camt("02", strings.Repeat("<Stmt><Acct><Id><IBAN>"+iban+"</IBAN></Id></Acct></Stmt>", over)),
+		"balances":   inStatement(strings.Repeat("<Bal/>", over)),
+		"details":    details(strings.Repeat("<TxDtls/>", over)),
+		"remittance": details("<TxDtls><RmtInf>" + strings.Repeat("<Ustrd/>", over) + "</RmtInf></TxDtls>"),
+		"depth":      inStatement(strings.Repeat("<a>", 100) + strings.Repeat("</a>", 100)),
+		"attributes": inStatement("<a" + strings.Repeat(` b=""`, 200001) + "/>"),
+	} {
+		if _, err := importer.Parse(data, euro, nil, nil); !errors.Is(err, fault.ImportUnreadable) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// The file is cut off behind the entry over the limit, so the rest of it is never read.
+	cut := camt("02", "<Stmt>"+strings.Repeat("<Ntry/>", importer.MaxRows+1))
+	cut = cut[:strings.LastIndex(string(cut), "</BkToCstmrStmt>")]
+	if _, err := importer.Parse(cut, euro, nil, nil); !errors.Is(err, fault.ImportTooManyRows) {
+		t.Error("entries:", err)
+	}
+}
+
 func FuzzCAMT(f *testing.F) {
 	f.Add(camt("02", statement(iban, entry("12.50", "DBIT", "<Sts>BOOK</Sts>", parties))))
 	f.Add([]byte("<Document"))

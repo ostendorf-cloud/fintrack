@@ -4,7 +4,6 @@ package importer
 
 import (
 	"bytes"
-	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"io"
@@ -18,6 +17,17 @@ import (
 
 // namespace is the start of the namespace of every version of camt.053.
 const namespace = "urn:iso:std:iso:20022:tech:xsd:camt.053."
+
+// The limits of a CAMT file, besides MaxRows entries. Each decoded element takes many times its
+// bytes in memory, so they are counted before the file is decoded.
+const (
+	// maxRepeats bounds each other element that is kept as often as it comes.
+	maxRepeats = 10 * MaxRows
+	// maxDepth is far above the about ten levels of the format.
+	maxDepth = 100
+	// maxAttributes bounds the attributes of a file, counted by their equals signs.
+	maxAttributes = 200000
+)
 
 type camtDocument struct {
 	XMLName    xml.Name
@@ -89,19 +99,12 @@ func parseCAMT(data []byte, account Account) (File, error) {
 	if bytes.Contains(bytes.ToUpper(data), []byte("<!DOCTYPE")) {
 		return File{}, fault.ImportUnreadable
 	}
-	decoder := xml.NewDecoder(bytes.NewReader(bytes.TrimPrefix(data, byteOrderMark)))
-	decoder.CharsetReader = func(label string, input io.Reader) (io.Reader, error) {
-		switch strings.ToLower(label) {
-		case "iso-8859-1":
-			return charmap.ISO8859_1.NewDecoder().Reader(input), nil
-		case "windows-1252":
-			return charmap.Windows1252.NewDecoder().Reader(input), nil
-		}
-		return nil, errors.New("unsupported charset")
+	if err := checkCAMTSize(data); err != nil {
+		return File{}, err
 	}
 	var doc camtDocument
 	// The error of the decoder can quote the input, so it is not passed on.
-	if err := decoder.Decode(&doc); err != nil {
+	if err := camtDecoder(data).Decode(&doc); err != nil {
 		return File{}, fault.ImportUnreadable
 	}
 	if doc.XMLName.Local != "Document" || !strings.HasPrefix(doc.XMLName.Space, namespace) || len(doc.Statements) == 0 {
@@ -147,9 +150,6 @@ func parseCAMT(data []byte, account Account) (File, error) {
 		}
 		for _, entry := range statement.Entries {
 			entries++
-			if entries > MaxRows {
-				return File{}, fault.ImportTooManyRows
-			}
 			status := strings.TrimSpace(entry.Status.Code)
 			if status == "" {
 				status = strings.TrimSpace(entry.Status.Text)
@@ -167,6 +167,61 @@ func parseCAMT(data []byte, account Account) (File, error) {
 		}
 	}
 	return file, nil
+}
+
+func camtDecoder(data []byte) *xml.Decoder {
+	decoder := xml.NewDecoder(bytes.NewReader(bytes.TrimPrefix(data, byteOrderMark)))
+	decoder.CharsetReader = func(label string, input io.Reader) (io.Reader, error) {
+		switch strings.ToLower(label) {
+		case "iso-8859-1":
+			return charmap.ISO8859_1.NewDecoder().Reader(input), nil
+		case "windows-1252":
+			return charmap.Windows1252.NewDecoder().Reader(input), nil
+		}
+		return nil, errors.New("unsupported charset")
+	}
+	return decoder
+}
+
+// checkCAMTSize reads the file token by token and stops at the first element over a limit, so that
+// an oversized file is never decoded.
+func checkCAMTSize(data []byte) error {
+	if bytes.Count(data, []byte("=")) > maxAttributes {
+		return fault.ImportUnreadable
+	}
+	// The elements the decoder keeps every one of.
+	limits := map[string]int{"Ntry": MaxRows, "Stmt": maxRepeats, "Bal": maxRepeats, "TxDtls": maxRepeats, "Ustrd": maxRepeats}
+	counts := map[string]int{}
+	depth := 0
+	decoder := camtDecoder(data)
+	for {
+		token, err := decoder.Token()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return fault.ImportUnreadable
+		}
+		switch t := token.(type) {
+		case xml.StartElement:
+			if depth++; depth > maxDepth {
+				return fault.ImportUnreadable
+			}
+			name := t.Name.Local
+			limit, kept := limits[name]
+			if !kept {
+				continue
+			}
+			if counts[name]++; counts[name] > limit {
+				if name == "Ntry" {
+					return fault.ImportTooManyRows
+				}
+				return fault.ImportUnreadable
+			}
+		case xml.EndElement:
+			depth--
+		}
+	}
 }
 
 // camtSigned applies the credit or debit indicator to the unsigned amount. A reversal has the
@@ -257,10 +312,7 @@ func camtRow(entry camtEntry, currency string) (Row, error) {
 	if domain := strings.TrimSpace(entry.Domain); domain != "" {
 		code = strings.Trim(domain+"-"+strings.TrimSpace(entry.Family)+"-"+strings.TrimSpace(entry.SubFamily), "-")
 	}
-	raw, err := json.Marshal(map[string]string{"format": "camt.053", "entry": entry.Inner})
-	if err != nil {
-		return Row{}, fault.ImportUnreadable
-	}
+	raw := encodeRecord(map[string]string{"format": "camt.053", "entry": entry.Inner})
 	return Row{
 		BookingDate: booking, ValueDate: value, Amount: amount, Currency: currency,
 		CounterpartyName: name, CounterpartyIBAN: number, Purpose: text(purpose), BankCode: text(code), Raw: raw,
