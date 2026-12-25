@@ -76,8 +76,8 @@ func New(o Options) *Worker {
 	return &Worker{o: o}
 }
 
-// Run queues the due scheduled syncs and works on the queue until ctx ends. A run that is cut off stays claimed until its lease ends, then it
-// starts its window again.
+// Run queues the due scheduled syncs and works on the queue until ctx ends. A run that is cut off
+// stays claimed until its lease ends, then it starts its window again.
 func (w *Worker) Run(ctx context.Context) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
