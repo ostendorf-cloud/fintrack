@@ -84,23 +84,6 @@ func (q *Queries) GetSession(ctx context.Context, tokenHash []byte) (GetSessionR
 	return i, err
 }
 
-const getUser = `-- name: GetUser :one
-SELECT id, email, name FROM users WHERE id = $1
-`
-
-type GetUserRow struct {
-	ID    uuid.UUID
-	Email string
-	Name  string
-}
-
-func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (GetUserRow, error) {
-	row := q.db.QueryRow(ctx, getUser, id)
-	var i GetUserRow
-	err := row.Scan(&i.ID, &i.Email, &i.Name)
-	return i, err
-}
-
 const insertLoginAttempt = `-- name: InsertLoginAttempt :exec
 INSERT INTO login_attempts (state_hash, nonce_hash, cookie_hash, locale, expires_at)
 VALUES ($1, $2, $3, $4, $5)

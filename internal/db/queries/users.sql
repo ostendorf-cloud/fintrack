@@ -12,9 +12,6 @@ UPDATE users SET email = @email, name = @name, updated_at = now()
 WHERE issuer = @issuer AND subject = @subject
 RETURNING id;
 
--- name: GetUser :one
-SELECT id, email, name FROM users WHERE id = @id;
-
 -- name: LockUser :one
 SELECT id FROM users WHERE id = @id FOR UPDATE;
 

@@ -60,9 +60,6 @@ DELETE FROM account_shares WHERE space_id = @space_id AND user_id = @user_id;
 INSERT INTO account_shares (id, space_id, account_id, user_id, percent)
 VALUES (@id, @space_id, @account_id, @user_id, CAST(CAST(@percent AS text) AS numeric));
 
--- name: SumShares :one
-SELECT COALESCE(sum(percent), 0) <= 100 AS within FROM account_shares WHERE account_id = @account_id;
-
 -- name: ListManagedAccounts :many
 SELECT id, space_id FROM accounts WHERE managed_by = @managed_by AND space_id = @space_id ORDER BY id;
 

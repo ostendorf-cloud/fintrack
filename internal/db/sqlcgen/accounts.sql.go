@@ -479,14 +479,3 @@ func (q *Queries) RenameAccount(ctx context.Context, arg RenameAccountParams) er
 	_, err := q.db.Exec(ctx, renameAccount, arg.Name, arg.ID)
 	return err
 }
-
-const sumShares = `-- name: SumShares :one
-SELECT COALESCE(sum(percent), 0) <= 100 AS within FROM account_shares WHERE account_id = $1
-`
-
-func (q *Queries) SumShares(ctx context.Context, accountID uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, sumShares, accountID)
-	var within bool
-	err := row.Scan(&within)
-	return within, err
-}
