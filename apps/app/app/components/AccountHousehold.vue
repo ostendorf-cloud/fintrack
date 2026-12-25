@@ -47,7 +47,7 @@ async function assign(householdId: string | null) {
         <dl class="grid grid-cols-[1fr_auto] gap-x-6 gap-y-2 text-sm tabular-nums">
           <template v-for="share in account.shares" :key="share.user_id">
             <dt class="min-w-0 break-words">
-              {{ share.user_id === session.me?.id ? t('account.household.you') : share.name }}
+              {{ share.user_id === session.me?.id ? t('account.household.you') : share.name || share.email }}
             </dt>
             <dd class="text-right">{{ percent(share.percent) }}</dd>
           </template>

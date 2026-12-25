@@ -41,7 +41,7 @@ func TestHouseholdSharesAnAccount(t *testing.T) {
 
 	var a gen.Account
 	anna.do(http.MethodPut, path+"/assignment", assign(&h.Id), http.StatusOK, &a)
-	if a.Space.Kind != "household" || a.MySharePercent != "50.00" || a.UnassignedPercent != "0.00" || len(a.Shares) != 2 {
+	if a.Space.Kind != "household" || a.MySharePercent != "50.00" || a.UnassignedPercent != "0.00" || len(a.Shares) != 2 || a.Shares[0].Email == "" || a.Shares[1].Email == "" {
 		t.Fatalf("%+v", a)
 	}
 	seen := ben.account(bankstub.CurrentIBAN)

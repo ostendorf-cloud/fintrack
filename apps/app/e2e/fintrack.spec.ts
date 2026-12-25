@@ -88,6 +88,18 @@ test.describe('signed in', () => {
     await expect(page.getByText('36.66%')).toBeVisible()
   })
 
+  test('names a member without a name by the address', async ({ page }) => {
+    await page.route('**/v1/accounts/*', async (route) => {
+      const response = await route.fetch()
+      const account = (await response.json()) as { shares: { name: string }[] }
+      for (const share of account.shares) share.name = ''
+      await route.fulfill({ response, json: account })
+    })
+    await page.goto('/en-US')
+    await page.getByRole('link', { name: 'Joint account' }).click()
+    await expect(page.getByRole('term').filter({ hasText: 'sam@example.com' })).toBeVisible()
+  })
+
   test('renames and deletes an account that no connection reads', async ({ page }) => {
     await page.goto(`/en-US/accounts/${savings}`)
     await page.getByRole('button', { name: 'Rename account' }).click()

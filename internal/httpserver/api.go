@@ -329,7 +329,7 @@ func toAccount(x account.Account) gen.Account {
 		Shares:    []gen.Share{}, MySharePercent: x.MySharePercent, UnassignedPercent: x.Unassigned, MyBalance: optional(x.MyBalance),
 	}
 	for _, s := range x.Shares {
-		out.Shares = append(out.Shares, gen.Share{UserId: s.UserID, Name: s.Name, Percent: s.Percent})
+		out.Shares = append(out.Shares, gen.Share{UserId: s.UserID, Name: s.Name, Email: s.Email, Percent: s.Percent})
 	}
 	if x.Balance != "" {
 		out.Balance = &gen.Balance{Amount: x.Balance, AsOf: x.BalanceAsOf}

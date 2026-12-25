@@ -80,8 +80,8 @@ export function seed(now: number): State {
         kind: 'current',
         space: householdSpace,
         shares: [
-          { user_id: alex.user_id, name: 'Alex', percent: '50.00' },
-          { user_id: sam.user_id, name: 'Sam', percent: '30.00' },
+          { user_id: alex.user_id, name: 'Alex', email: alex.email, percent: '50.00' },
+          { user_id: sam.user_id, name: 'Sam', email: sam.email, percent: '30.00' },
         ],
         my_share_percent: '50.00',
         unassigned_percent: '20.00',
@@ -99,8 +99,8 @@ export function seed(now: number): State {
         space: householdSpace,
         managed_by: sam,
         shares: [
-          { user_id: alex.user_id, name: 'Alex', percent: '50.00' },
-          { user_id: sam.user_id, name: 'Sam', percent: '50.00' },
+          { user_id: alex.user_id, name: 'Alex', email: alex.email, percent: '50.00' },
+          { user_id: sam.user_id, name: 'Sam', email: sam.email, percent: '50.00' },
         ],
         my_share_percent: '50.00',
         my_balance: '-60.20',

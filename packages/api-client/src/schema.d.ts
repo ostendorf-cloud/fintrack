@@ -983,10 +983,15 @@ export interface components {
              */
             user_id: string;
             /**
-             * @description Their name.
+             * @description Their name. Empty when the sign-in provider gives none.
              * @example Alex
              */
             name: string;
+            /**
+             * @description Their address.
+             * @example alex@example.com
+             */
+            email: string;
             /**
              * @description The share in percent.
              * @example 50.00

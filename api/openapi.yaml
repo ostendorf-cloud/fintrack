@@ -1421,7 +1421,7 @@ components:
     Share:
       type: "object"
       description: "The part of a household account that counts for a member."
-      required: ["user_id", "name", "percent"]
+      required: ["user_id", "name", "email", "percent"]
       properties:
         user_id:
           type: "string"
@@ -1430,8 +1430,12 @@ components:
           examples: ["01970000-0000-7000-8000-000000000001"]
         name:
           type: "string"
-          description: "Their name."
+          description: "Their name. Empty when the sign-in provider gives none."
           examples: ["Alex"]
+        email:
+          type: "string"
+          description: "Their address."
+          examples: ["alex@example.com"]
         percent:
           type: "string"
           description: "The share in percent."

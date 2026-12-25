@@ -708,7 +708,12 @@ type ReceivedInvitationList struct {
 
 // Share The part of a household account that counts for a member.
 type Share struct {
-	// Name Their name.
+	// Email Their address.
+	//
+	// Examples: alex@example.com
+	Email string `json:"email"`
+
+	// Name Their name. Empty when the sign-in provider gives none.
 	//
 	// Examples: Alex
 	Name string `json:"name"`

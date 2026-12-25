@@ -213,6 +213,7 @@ createServer(async (request, response) => {
         account.shares = members.map((member) => ({
           user_id: member.user_id,
           name: member.name,
+          email: member.email,
           percent: body.shares
             ? (shares.find((share) => share.user_id === member.user_id)?.percent ?? '0')
             : '50',
