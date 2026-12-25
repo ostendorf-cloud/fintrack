@@ -355,7 +355,8 @@
       "name": "Name",
       "email": "E-Mail",
       "household": "Haushalt",
-      "none": "Keine Angabe"
+      "none": "Keine Angabe",
+      "noHousehold": "Keiner"
     },
     "appearance": {
       "title": "Darstellung",

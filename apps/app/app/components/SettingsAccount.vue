@@ -17,7 +17,7 @@ const session = useSessionStore()
         <dt class="text-muted-foreground">{{ t('settings.account.email') }}</dt>
         <dd class="break-words">{{ session.me?.email || t('settings.account.none') }}</dd>
         <dt class="text-muted-foreground">{{ t('settings.account.household') }}</dt>
-        <dd class="break-words">{{ session.household?.name || t('settings.account.none') }}</dd>
+        <dd class="break-words">{{ session.household?.name || t('settings.account.noHousehold') }}</dd>
       </dl>
     </UiCardContent>
   </UiCard>
