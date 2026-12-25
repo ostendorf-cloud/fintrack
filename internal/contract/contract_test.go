@@ -434,3 +434,61 @@ func TestFollowStaysFastWithManyPaymentsAndOldDueDates(t *testing.T) {
 		t.Errorf("got %s due %s", got.Amount, got.NextDue().Format(time.DateOnly))
 	}
 }
+
+// Many payments of different amounts to one counterparty must not make a read slow. Within 20 days
+// none follows another, so each one starts a series that stays open.
+func TestManyPaymentsToOneCounterpartyStayFast(t *testing.T) {
+	t.Parallel()
+	today := date(t, "2026-06-30")
+	charges := make([]*Charge, 100000)
+	for i := range charges {
+		text := fmt.Sprintf("%d.%02d", 1+i*7919%9973, i%100)
+		charges[i] = &Charge{
+			ID: uuid.Must(uuid.NewV7()), AccountID: testAccount, Currency: "EUR", Text: text, Amount: rat(text),
+			Date: today.AddDate(0, 0, -(i % 20)), Party: Party{Name: "Streaming"},
+		}
+	}
+	// These follow all of the above, a month later.
+	charges = append(charges, payments(t, "2026-04-15 12.99", "2026-05-15 12.99", "2026-06-15 12.99")...)
+	contracts := make([]Contract, 200)
+	for i := range contracts {
+		contracts[i] = monthlyContract(t, i, fmt.Sprintf("%d", 10+i), "2026-06-15")
+	}
+	start := time.Now()
+	series := Detect(charges, today)
+	states, _ := Follow(contracts, charges, series, today)
+	// Comparing each charge with each open series takes minutes, this a few seconds at most.
+	if took := time.Since(start); took > 30*time.Second {
+		t.Errorf("took %s", took)
+	}
+	if len(states) != 200 || states[0].LastCharge.IsZero() {
+		t.Errorf("%d states, the first without a payment", len(states))
+	}
+}
+
+// The rejections of a counterparty must not be compared with each of its series.
+func TestOfferedStaysFastWithManyRejections(t *testing.T) {
+	t.Parallel()
+	today := date(t, "2026-06-30")
+	charges := payments(t, "2026-04-15 12.99", "2026-05-15 12.99", "2026-06-15 12.99")
+	series := make([]*Series, 20000)
+	for i := range series {
+		series[i] = &Series{Charges: charges, Interval: Monthly}
+	}
+	rejections := make([]Rejection, 5000)
+	for i := range rejections {
+		// No series has an amount like this one, so none of them covers a series.
+		rejections[i] = Rejection{
+			AccountID: testAccount, Party: Party{Name: "streaming"}, Currency: "EUR", Interval: Monthly,
+			Amount: "1000000", LastCharge: today.AddDate(0, 0, -(i % 400)),
+		}
+	}
+	start := time.Now()
+	offered := Offered(series, nil, rejections, today)
+	if took := time.Since(start); took > 30*time.Second {
+		t.Errorf("took %s", took)
+	}
+	if len(offered) != len(series) {
+		t.Errorf("%d offered", len(offered))
+	}
+}

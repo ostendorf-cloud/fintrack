@@ -108,58 +108,95 @@ type partyKey struct {
 	currency, value string
 }
 
-// index finds the charges of a counterparty without looking at the others. Each list is by date.
-type index struct {
-	byIBAN, byName map[partyKey][]*Charge
-	// bare are the charges without an IBAN, by name: they also match a counterparty with one.
-	bare map[partyKey][]*Charge
+// onDay are the charges of one counterparty on one day. later are those that a detected series
+// holds after its first one.
+type onDay struct {
+	date         time.Time
+	first, later *ladder[*Charge, *big.Rat]
 }
 
-func newIndex(charges []*Charge) index {
-	i := index{byIBAN: map[partyKey][]*Charge{}, byName: map[partyKey][]*Charge{}, bare: map[partyKey][]*Charge{}}
+// index finds the charges of a counterparty without looking at the others. Each list is by date.
+type index struct {
+	byIBAN, byName map[partyKey][]onDay
+	// bare are the charges without an IBAN, by name: they also match a counterparty with one.
+	bare map[partyKey][]onDay
+}
+
+func newIndex(charges []*Charge, series []*Series) index {
+	later := map[uuid.UUID]bool{}
+	for _, s := range series {
+		for _, c := range s.Charges[1:] {
+			later[c.ID] = true
+		}
+	}
+	byIBAN, byName, bare := map[partyKey][]*Charge{}, map[partyKey][]*Charge{}, map[partyKey][]*Charge{}
 	for _, c := range slices.SortedFunc(slices.Values(charges), compareCharges) {
 		p := c.Party.compared()
 		if p.iban != "" {
 			k := partyKey{c.AccountID, c.Currency, p.iban}
-			i.byIBAN[k] = append(i.byIBAN[k], c)
+			byIBAN[k] = append(byIBAN[k], c)
 		}
 		if p.name != "" {
 			k := partyKey{c.AccountID, c.Currency, p.name}
-			i.byName[k] = append(i.byName[k], c)
+			byName[k] = append(byName[k], c)
 			if p.iban == "" {
-				i.bare[k] = append(i.bare[k], c)
+				bare[k] = append(bare[k], c)
 			}
 		}
 	}
-	return i
+	days := func(lists map[partyKey][]*Charge) map[partyKey][]onDay {
+		out := make(map[partyKey][]onDay, len(lists))
+		for k, list := range lists {
+			out[k] = byDay(list, later)
+		}
+		return out
+	}
+	return index{byIBAN: days(byIBAN), byName: days(byName), bare: days(bare)}
+}
+
+// byDay splits charges sorted by date into their days.
+func byDay(list []*Charge, later map[uuid.UUID]bool) []onDay {
+	amount := func(c *Charge) *big.Rat { return c.Amount }
+	var out []onDay
+	for len(list) > 0 {
+		date := list[0].Date
+		var first, rest []*Charge
+		for len(list) > 0 && list[0].Date.Equal(date) {
+			if later[list[0].ID] {
+				rest = append(rest, list[0])
+			} else {
+				first = append(first, list[0])
+			}
+			list = list[1:]
+		}
+		out = append(out, onDay{
+			date,
+			newLadder(first, amount, (*big.Rat).Cmp, compareCharges),
+			newLadder(rest, amount, (*big.Rat).Cmp, compareCharges),
+		})
+	}
+	return out
 }
 
 // lists returns the charges of the counterparties that are the same as p, in one or two lists.
-func (i index) lists(account uuid.UUID, currency string, p compared) [2][]*Charge {
+func (i index) lists(account uuid.UUID, currency string, p compared) [2][]onDay {
 	name := partyKey{account, currency, p.name}
 	if p.iban == "" {
-		return [2][]*Charge{i.byName[name]}
+		return [2][]onDay{i.byName[name]}
 	}
-	return [2][]*Charge{i.byIBAN[partyKey{account, currency, p.iban}], i.bare[name]}
+	return [2][]onDay{i.byIBAN[partyKey{account, currency, p.iban}], i.bare[name]}
 }
 
 // follower claims the charges of contracts.
 type follower struct {
 	charges index
-	// later are the charges that a detected series holds after its first one.
-	later   map[uuid.UUID]bool
 	claimed map[uuid.UUID]bool
 }
 
 // Follow follows the contracts in the order of their IDs and returns their states, and the IDs of
 // the charges they claimed.
 func Follow(contracts []Contract, charges []*Charge, series []*Series, today time.Time) ([]State, map[uuid.UUID]bool) {
-	f := follower{charges: newIndex(charges), later: map[uuid.UUID]bool{}, claimed: map[uuid.UUID]bool{}}
-	for _, s := range series {
-		for _, c := range s.Charges[1:] {
-			f.later[c.ID] = true
-		}
-	}
+	f := follower{charges: newIndex(charges, series), claimed: map[uuid.UUID]bool{}}
 	sorted := slices.Clone(contracts)
 	slices.SortFunc(sorted, func(a, b Contract) int { return slices.Compare(a.ID[:], b.ID[:]) })
 	out := make([]State, 0, len(sorted))
@@ -194,30 +231,32 @@ func (f *follower) follow(c Contract, today time.Time) State {
 // claim takes the charge that pays the due date best, or returns nil. A charge within 10 % of the
 // current amount wins. Without one, a charge within 50 % counts when it is no later charge of a
 // series: a price jump starts a new series, and a second contract has an older one.
+//
+// Only the charges nearest to the amount are looked at, on each day of the window.
 func (f *follower) claim(s *State, party compared, due time.Time) *Charge {
 	window := intervalRules[s.Interval].window
 	from, to := due.AddDate(0, 0, -window), due.AddDate(0, 0, window)
-	var candidates []*Charge
-	for _, list := range f.charges.lists(s.AccountID, s.Currency, party) {
-		i, _ := slices.BinarySearchFunc(list, from, byDate)
-		for ; i < len(list) && !list[i].Date.After(to); i++ {
-			if !f.claimed[list[i].ID] {
-				candidates = append(candidates, list[i])
-			}
-		}
-	}
-	if len(candidates) == 0 {
-		return nil
-	}
 	amount := rat(s.Amount)
 	small, wide := around(amount, 10), around(amount, 50)
+	gone := func(c *Charge) bool { return f.claimed[c.ID] }
 	var near, far []*Charge
-	for _, c := range candidates {
-		switch {
-		case small.has(c.Amount):
-			near = append(near, c)
-		case !f.later[c.ID] && wide.has(c.Amount):
-			far = append(far, c)
+	for _, list := range f.charges.lists(s.AccountID, s.Currency, party) {
+		i, _ := slices.BinarySearchFunc(list, from, func(d onDay, day time.Time) int { return d.date.Compare(day) })
+		for ; i < len(list) && !list[i].date.After(to); i++ {
+			for _, l := range []*ladder[*Charge, *big.Rat]{list[i].first, list[i].later} {
+				above, below := l.nearest(amount, gone)
+				for _, n := range []int{above, below} {
+					if n < 0 {
+						continue
+					}
+					switch c := l.items[n]; {
+					case small.has(c.Amount):
+						near = append(near, c)
+					case l == list[i].first && wide.has(c.Amount):
+						far = append(far, c)
+					}
+				}
+			}
 		}
 	}
 	if len(near) == 0 {
@@ -272,41 +311,116 @@ type Rejection struct {
 	LastCharge             time.Time
 }
 
-// covers says that a series is the rejected one, also after a price jump. rejected and party are
-// the normalized counterparties of the two.
-func (r Rejection) covers(s *Series, rejected, party compared) bool {
-	last := s.last()
-	if r.AccountID != last.AccountID || r.Currency != last.Currency || r.Interval != s.Interval || !rejected.same(party) {
-		return false
+// rejectionKey is what a rejection and a series must share, apart from the dates and amounts.
+type rejectionKey struct {
+	partyKey
+	interval Interval
+}
+
+type dayOfKey struct {
+	rejectionKey
+	day time.Time
+}
+
+// turnedDown finds the rejections of a series without looking at the others. A rejected series is
+// covered when it has a charge on the last day of the rejection within 10 % of its amount, or, to
+// keep it away after a price jump, when it starts after that day within 50 % of the amount.
+type turnedDown struct {
+	// waiting are the rejections by last charge. earlier holds the amounts of those that lie before
+	// the series asked about, sorted.
+	waiting map[rejectionKey][]Rejection
+	earlier map[rejectionKey][]*big.Rat
+	// on are the sorted amounts by the day of the last charge.
+	on map[dayOfKey][]*big.Rat
+}
+
+// The keys of keyName hold every name, those of keyBare only the names of rejections without an IBAN.
+const keyIBAN, keyName, keyBare = "iban:", "name:", "bare:"
+
+func newTurnedDown(rejections []Rejection) turnedDown {
+	t := turnedDown{waiting: map[rejectionKey][]Rejection{}, earlier: map[rejectionKey][]*big.Rat{}, on: map[dayOfKey][]*big.Rat{}}
+	sorted := slices.Clone(rejections)
+	slices.SortFunc(sorted, func(a, b Rejection) int { return a.LastCharge.Compare(b.LastCharge) })
+	for _, r := range sorted {
+		p := r.Party.compared()
+		var values []string
+		if p.iban != "" {
+			values = append(values, keyIBAN+p.iban)
+		}
+		if p.name != "" {
+			values = append(values, keyName+p.name)
+			if p.iban == "" {
+				values = append(values, keyBare+p.name)
+			}
+		}
+		for _, value := range values {
+			k := rejectionKey{partyKey{r.AccountID, r.Currency, value}, r.Interval}
+			t.waiting[k] = append(t.waiting[k], r)
+			d := dayOfKey{k, r.LastCharge}
+			t.on[d] = insert(t.on[d], rat(r.Amount))
+		}
 	}
-	amount := rat(r.Amount)
-	if first := s.first(); first.Date.After(r.LastCharge) {
-		return within(first.Amount, amount, 50)
+	return t
+}
+
+// insert adds an amount to sorted ones.
+func insert(amounts []*big.Rat, amount *big.Rat) []*big.Rat {
+	i, _ := slices.BinarySearchFunc(amounts, amount, (*big.Rat).Cmp)
+	return slices.Insert(amounts, i, amount)
+}
+
+// anyWithin says that one of the sorted amounts lies from low to high.
+func anyWithin(amounts []*big.Rat, low, high *big.Rat) bool {
+	i, _ := slices.BinarySearchFunc(amounts, low, (*big.Rat).Cmp)
+	return i < len(amounts) && amounts[i].Cmp(high) <= 0
+}
+
+// covers says that a series is a rejected one. The series are asked about in the order they start.
+func (t turnedDown) covers(s *Series) bool {
+	last, first := s.last(), s.first()
+	p := last.Party.compared()
+	values := []string{keyName + p.name}
+	if p.iban != "" {
+		values = []string{keyIBAN + p.iban, keyBare + p.name}
 	}
-	return slices.ContainsFunc(s.Charges, func(c *Charge) bool {
-		return c.Date.Equal(r.LastCharge) && within(c.Amount, amount, 10)
-	})
+	times := func(amount *big.Rat, num, den int64) *big.Rat { return new(big.Rat).Mul(amount, big.NewRat(num, den)) }
+	for _, value := range values {
+		k := rejectionKey{partyKey{last.AccountID, last.Currency, value}, s.Interval}
+		waiting := t.waiting[k]
+		if waiting == nil {
+			continue
+		}
+		for len(waiting) > 0 && waiting[0].LastCharge.Before(first.Date) {
+			t.earlier[k] = insert(t.earlier[k], rat(waiting[0].Amount))
+			waiting = waiting[1:]
+		}
+		// Empty but not nil when all are earlier, so the key is still looked at.
+		t.waiting[k] = waiting
+		// |first - r| <= r / 2
+		if anyWithin(t.earlier[k], times(first.Amount, 2, 3), times(first.Amount, 2, 1)) {
+			return true
+		}
+		// |charge - r| <= r / 10
+		if slices.ContainsFunc(s.Charges, func(c *Charge) bool {
+			amounts := t.on[dayOfKey{k, c.Date}]
+			return amounts != nil && anyWithin(amounts, times(c.Amount, 10, 11), times(c.Amount, 10, 9))
+		}) {
+			return true
+		}
+	}
+	return false
 }
 
 // Offered returns the series to suggest, by the ID of their latest charge: not paid by a contract,
 // not rejected and not older than the grace period.
 func Offered(series []*Series, claimed map[uuid.UUID]bool, rejections []Rejection, today time.Time) []*Series {
-	parties := make([]compared, len(rejections))
-	for i, r := range rejections {
-		parties[i] = r.Party.compared()
-	}
+	turned := newTurnedDown(rejections)
 	var out []*Series
-	for _, s := range series {
+	for _, s := range slices.SortedFunc(slices.Values(series), func(a, b *Series) int { return a.first().Date.Compare(b.first().Date) }) {
 		if claimed[s.last().ID] || days(s.last().Date, today) > intervalRules[s.Interval].grace {
 			continue
 		}
-		party, rejected := s.last().Party.compared(), false
-		for i, r := range rejections {
-			if rejected = r.covers(s, parties[i], party); rejected {
-				break
-			}
-		}
-		if !rejected {
+		if !turned.covers(s) {
 			out = append(out, s)
 		}
 	}

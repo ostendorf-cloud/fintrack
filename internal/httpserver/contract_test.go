@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -363,6 +365,52 @@ func TestSuggestionsWithUnusualCounterpartiesCanBeConfirmedAndRejected(t *testin
 			})
 		}
 	}
+}
+
+func TestRejectingASuggestionTwiceAtOnce(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	p := f.signIn(t, ada)
+	p.monthly(p.manualAccount("Cash", "cash", "1000").Id, "-5", "Magazine")
+	path := "/v1/contract-suggestions/" + p.suggestions()[0].Id.String() + "/reject"
+
+	codes := make([]int, 8)
+	var wg sync.WaitGroup
+	for i := range codes {
+		wg.Go(func() { codes[i] = p.send(http.MethodPost, path, nil).Code })
+	}
+	wg.Wait()
+	slices.Sort(codes)
+	want := append([]int{204}, slices.Repeat([]int{404}, len(codes)-1)...)
+	if got := p.rejections(); len(got) != 1 || !slices.Equal(codes, want) {
+		t.Errorf("answers %v, %d rejections", codes, len(got))
+	}
+}
+
+func TestContractRequestsAreLimitedPerPerson(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	p, other := f.signIn(t, ada), f.signIn(t, grace)
+	for range 120 {
+		p.summary("person")
+	}
+	account := p.manualAccount("Cash", "cash", "1000")
+	for _, call := range []struct {
+		method, path string
+		body         any
+	}{
+		{http.MethodGet, "/v1/contracts", nil},
+		{http.MethodGet, "/v1/contract-suggestions", nil},
+		{http.MethodGet, "/v1/contract-summary?scope=person", nil},
+		{http.MethodPost, "/v1/contracts", contractBody(account.Id, "Rent", "1", "monthly", today())},
+		{http.MethodPut, "/v1/contracts/" + account.Id.String(), contractBody(account.Id, "Rent", "1", "monthly", today())},
+		{http.MethodPost, "/v1/contract-suggestions/" + account.Id.String() + "/reject", nil},
+	} {
+		p.refused(call.method, call.path, call.body, http.StatusTooManyRequests, "rate_limited")
+	}
+	other.summary("person")
+	f.clock.Advance(time.Minute)
+	p.summary("person")
 }
 
 func TestContractsAreExported(t *testing.T) {

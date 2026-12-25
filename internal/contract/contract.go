@@ -183,45 +183,73 @@ func rejections(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) ([]Re
 	return out, nil
 }
 
-// load follows the contracts of a person and finds the series to suggest.
-func (s *Service) load(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) (v view, err error) {
+// input is what a view is computed from.
+type input struct {
+	contracts  []Contract
+	rejections []Rejection
+	charges    []*Charge
+}
+
+// fetch reads the rows of a person. The computation is not part of it, so that it can run without a
+// database connection and without a lock.
+func (s *Service) fetch(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) (in input, err error) {
 	rows, err := q.ListContracts(ctx, userID)
 	if err != nil {
-		return v, fmt.Errorf("list the contracts: %w", err)
+		return in, fmt.Errorf("list the contracts: %w", err)
 	}
-	today := s.today()
-	from := addMonths(today, -12*historyYears)
-	contracts := make([]Contract, 0, len(rows))
+	from := addMonths(s.today(), -12*historyYears)
+	in.contracts = make([]Contract, 0, len(rows))
 	for _, row := range rows {
 		c, err := stored(row)
 		if err != nil {
-			return v, err
+			return in, err
 		}
 		rule := intervalRules[c.Interval]
 		if first := addMonths(c.Due, -rule.months).AddDate(0, 0, -rule.window); first.Before(from) {
 			from = first
 		}
-		contracts = append(contracts, c)
+		in.contracts = append(in.contracts, c)
 	}
-	if v.rejections, err = rejections(ctx, q, userID); err != nil {
-		return v, err
+	if in.rejections, err = rejections(ctx, q, userID); err != nil {
+		return in, err
 	}
-	all, err := charges(ctx, q, userID, from)
-	if err != nil {
-		return v, err
+	in.charges, err = charges(ctx, q, userID, from)
+	return in, err
+}
+
+// compute follows the contracts and finds the series to suggest. It stops when nobody waits for the
+// result any more.
+func (s *Service) compute(ctx context.Context, in input) (v view, err error) {
+	if err := ctx.Err(); err != nil {
+		return v, fmt.Errorf("follow the contracts: %w", err)
 	}
-	series := Detect(all, today)
-	states, claimed := Follow(contracts, all, series, today)
-	v.states, v.offered = states, Offered(series, claimed, v.rejections, today)
+	today := s.today()
+	series := Detect(in.charges, today)
+	if err := ctx.Err(); err != nil {
+		return v, fmt.Errorf("follow the contracts: %w", err)
+	}
+	states, claimed := Follow(in.contracts, in.charges, series, today)
+	v.states, v.rejections, v.offered = states, in.rejections, Offered(series, claimed, in.rejections, today)
 	return v, nil
 }
 
-func (s *Service) read(ctx context.Context, userID uuid.UUID) (v view, err error) {
+// read computes the view of a person after the transaction has ended. check runs inside it first,
+// when it is not nil.
+func (s *Service) read(ctx context.Context, userID uuid.UUID, check func(*sqlcgen.Queries) error) (v view, err error) {
+	var in input
 	err = db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
-		v, err = s.load(ctx, q, userID)
+		if check != nil {
+			if err := check(q); err != nil {
+				return err
+			}
+		}
+		in, err = s.fetch(ctx, q, userID)
 		return err
 	})
-	return v, err
+	if err != nil {
+		return v, err
+	}
+	return s.compute(ctx, in)
 }
 
 func inSpace[T any](items []T, spaceID *uuid.UUID, space func(T) uuid.UUID) []T {
@@ -233,7 +261,7 @@ func inSpace[T any](items []T, spaceID *uuid.UUID, space func(T) uuid.UUID) []T 
 
 // List returns the contracts of the own spaces, or of one of them.
 func (s *Service) List(ctx context.Context, userID uuid.UUID, spaceID *uuid.UUID) ([]State, error) {
-	v, err := s.read(ctx, userID)
+	v, err := s.read(ctx, userID, nil)
 	if err != nil {
 		return nil, fmt.Errorf("list the contracts: %w", err)
 	}
@@ -257,7 +285,7 @@ func suggestion(series *Series) Suggestion {
 
 // Suggestions returns the recurring payments that are no contract yet.
 func (s *Service) Suggestions(ctx context.Context, userID uuid.UUID, spaceID *uuid.UUID) ([]Suggestion, error) {
-	v, err := s.read(ctx, userID)
+	v, err := s.read(ctx, userID, nil)
 	if err != nil {
 		return nil, fmt.Errorf("list the suggestions: %w", err)
 	}
@@ -285,24 +313,23 @@ func (s *Service) Summary(ctx context.Context, userID uuid.UUID, scope Scope) (o
 	if scope != Person && scope != Household {
 		return out, fault.Invalid
 	}
-	err = db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
-		if scope == Household {
-			_, err := q.GetSpaceOfUser(ctx, sqlcgen.GetSpaceOfUserParams{UserID: userID, Kind: "household"})
-			if db.IsNoRows(err) {
-				return fault.NotFound
-			}
-			if err != nil {
-				return fmt.Errorf("find the household: %w", err)
-			}
+	v, err := s.read(ctx, userID, func(q *sqlcgen.Queries) error {
+		if scope != Household {
+			return nil
 		}
-		v, err := s.load(ctx, q, userID)
+		_, err := q.GetSpaceOfUser(ctx, sqlcgen.GetSpaceOfUserParams{UserID: userID, Kind: "household"})
+		if db.IsNoRows(err) {
+			return fault.NotFound
+		}
 		if err != nil {
-			return err
+			return fmt.Errorf("find the household: %w", err)
 		}
-		out = Summarize(v.states, scope, s.today())
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	return Summarize(v.states, scope, s.today()), nil
 }
 
 func validText(value string, limit int) bool {
@@ -400,12 +427,22 @@ func params(id, spaceID uuid.UUID, t Terms) sqlcgen.InsertContractParams {
 	}
 }
 
+// state computes one contract.
+func (s *Service) state(ctx context.Context, in input, id uuid.UUID) (State, error) {
+	v, err := s.compute(ctx, in)
+	if err != nil {
+		return State{}, err
+	}
+	return v.state(id)
+}
+
 // Create adds a contract, by hand or from a suggestion.
 func (s *Service) Create(ctx context.Context, userID uuid.UUID, in Terms) (out State, err error) {
 	if in, err = in.check(s.today()); err != nil {
 		return out, err
 	}
 	id := uuid.Must(uuid.NewV7())
+	var rows input
 	err = s.write(ctx, userID, func(q *sqlcgen.Queries) error {
 		spaceID, err := lockAccount(ctx, q, userID, in.AccountID)
 		if err != nil {
@@ -417,14 +454,13 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in Terms) (out S
 		if err := q.InsertContract(ctx, params(id, spaceID, in)); err != nil {
 			return fmt.Errorf("store the contract: %w", err)
 		}
-		v, err := s.load(ctx, q, userID)
-		if err != nil {
-			return err
-		}
-		out, err = v.state(id)
+		rows, err = s.fetch(ctx, q, userID)
 		return err
 	})
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	return s.state(ctx, rows, id)
 }
 
 // find returns a contract the person sees, and locks its account.
@@ -446,6 +482,7 @@ func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, in Terms) (o
 	if in, err = in.check(s.today()); err != nil {
 		return out, err
 	}
+	var rows input
 	err = s.write(ctx, userID, func(q *sqlcgen.Queries) error {
 		old, err := find(ctx, q, userID, id)
 		if err != nil {
@@ -469,14 +506,13 @@ func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, in Terms) (o
 		}); err != nil {
 			return fmt.Errorf("change the contract: %w", err)
 		}
-		v, err := s.load(ctx, q, userID)
-		if err != nil {
-			return err
-		}
-		out, err = v.state(id)
+		rows, err = s.fetch(ctx, q, userID)
 		return err
 	})
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	return s.state(ctx, rows, id)
 }
 
 // Delete removes a contract.
@@ -492,26 +528,38 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	})
 }
 
-// Reject turns a suggestion down, by the ID it has now.
+// Reject turns a suggestion down, by the ID it has now. The suggestion is found before the spaces
+// are locked, so that the others of a household do not wait for the computation.
 func (s *Service) Reject(ctx context.Context, userID, id uuid.UUID) error {
+	v, err := s.read(ctx, userID, nil)
+	if err != nil {
+		return fmt.Errorf("find the suggestion: %w", err)
+	}
+	i := slices.IndexFunc(v.offered, func(x *Series) bool { return x.last().ID == id })
+	if i < 0 {
+		return fault.NotFound
+	}
+	last, interval := v.offered[i].last(), v.offered[i].Interval
 	return s.write(ctx, userID, func(q *sqlcgen.Queries) error {
-		v, err := s.load(ctx, q, userID)
-		if err != nil {
-			return err
-		}
-		i := slices.IndexFunc(v.offered, func(x *Series) bool { return x.last().ID == id })
-		if i < 0 {
-			return fault.NotFound
-		}
-		last := v.offered[i].last()
 		spaceID, err := lockAccount(ctx, q, userID, last.AccountID)
 		if err != nil {
 			return err
 		}
+		// Another request may have rejected it since it was found.
+		all, err := rejections(ctx, q, userID)
+		if err != nil {
+			return err
+		}
+		if slices.ContainsFunc(all, func(r Rejection) bool {
+			return r.AccountID == last.AccountID && r.Currency == last.Currency && r.Party == last.Party &&
+				r.Interval == interval && r.LastCharge.Equal(last.Date) && rat(r.Amount).Cmp(last.Amount) == 0
+		}) {
+			return fault.NotFound
+		}
 		if err := q.InsertContractRejection(ctx, sqlcgen.InsertContractRejectionParams{
 			ID: uuid.Must(uuid.NewV7()), SpaceID: spaceID, AccountID: last.AccountID,
 			CounterpartyName: last.Party.Name, CounterpartyIban: last.Party.IBAN, Amount: last.Text, Currency: last.Currency,
-			BillingInterval: string(v.offered[i].Interval), LastChargeOn: last.Date.Format(time.DateOnly),
+			BillingInterval: string(interval), LastChargeOn: last.Date.Format(time.DateOnly),
 		}); err != nil {
 			return fmt.Errorf("store the rejection: %w", err)
 		}

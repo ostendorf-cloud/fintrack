@@ -78,6 +78,9 @@ func contractTerms(b *gen.ContractInput) (contract.Terms, error) {
 }
 
 func (a *api) ListContracts(ctx context.Context, r gen.ListContractsRequestObject) (gen.ListContractsResponseObject, error) {
+	if err := a.limited(a.limits.contract, userFrom(ctx).ID); err != nil {
+		return nil, err
+	}
 	rows, err := a.Contracts.List(ctx, userFrom(ctx).ID, r.Params.SpaceId)
 	if err != nil {
 		return nil, err
@@ -94,6 +97,9 @@ func (a *api) ListContracts(ctx context.Context, r gen.ListContractsRequestObjec
 }
 
 func (a *api) CreateContract(ctx context.Context, r gen.CreateContractRequestObject) (gen.CreateContractResponseObject, error) {
+	if err := a.limited(a.limits.contract, userFrom(ctx).ID); err != nil {
+		return nil, err
+	}
 	terms, err := contractTerms(r.Body)
 	if err != nil {
 		return nil, err
@@ -106,6 +112,9 @@ func (a *api) CreateContract(ctx context.Context, r gen.CreateContractRequestObj
 }
 
 func (a *api) UpdateContract(ctx context.Context, r gen.UpdateContractRequestObject) (gen.UpdateContractResponseObject, error) {
+	if err := a.limited(a.limits.contract, userFrom(ctx).ID); err != nil {
+		return nil, err
+	}
 	terms, err := contractTerms(r.Body)
 	if err != nil {
 		return nil, err
@@ -125,6 +134,9 @@ func (a *api) DeleteContract(ctx context.Context, r gen.DeleteContractRequestObj
 }
 
 func (a *api) ListContractSuggestions(ctx context.Context, r gen.ListContractSuggestionsRequestObject) (gen.ListContractSuggestionsResponseObject, error) {
+	if err := a.limited(a.limits.contract, userFrom(ctx).ID); err != nil {
+		return nil, err
+	}
 	rows, err := a.Contracts.Suggestions(ctx, userFrom(ctx).ID, r.Params.SpaceId)
 	if err != nil {
 		return nil, err
@@ -146,6 +158,9 @@ func (a *api) ListContractSuggestions(ctx context.Context, r gen.ListContractSug
 }
 
 func (a *api) RejectContractSuggestion(ctx context.Context, r gen.RejectContractSuggestionRequestObject) (gen.RejectContractSuggestionResponseObject, error) {
+	if err := a.limited(a.limits.contract, userFrom(ctx).ID); err != nil {
+		return nil, err
+	}
 	if err := a.Contracts.Reject(ctx, userFrom(ctx).ID, r.Id); err != nil {
 		return nil, err
 	}
@@ -180,6 +195,9 @@ func (a *api) DeleteContractRejection(ctx context.Context, r gen.DeleteContractR
 }
 
 func (a *api) GetContractSummary(ctx context.Context, r gen.GetContractSummaryRequestObject) (gen.GetContractSummaryResponseObject, error) {
+	if err := a.limited(a.limits.contract, userFrom(ctx).ID); err != nil {
+		return nil, err
+	}
 	s, err := a.Contracts.Summary(ctx, userFrom(ctx).ID, contract.Scope(r.Params.Scope))
 	if err != nil {
 		return nil, err

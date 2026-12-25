@@ -102,6 +102,9 @@ func writeRateLimited(w http.ResponseWriter, retry time.Duration) {
 // limits are the rate limits of the process.
 type limits struct {
 	signIn, consent, application, upload, export *auth.Limiter
+	// contract holds the requests that compute from all transactions of a person. The page of the
+	// contracts sends three, and sends them again after a change.
+	contract *auth.Limiter
 }
 
 func newLimits(now func() time.Time) limits {
@@ -111,6 +114,7 @@ func newLimits(now func() time.Time) limits {
 		application: auth.NewLimiter(10, time.Minute, now),
 		upload:      auth.NewLimiter(30, time.Minute, now),
 		export:      auth.NewLimiter(10, time.Minute, now),
+		contract:    auth.NewLimiter(120, time.Minute, now),
 	}
 }
 

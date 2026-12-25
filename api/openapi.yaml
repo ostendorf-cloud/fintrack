@@ -1579,6 +1579,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "401":
           $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
     post:
       operationId: "createContract"
       tags: ["contracts"]
@@ -1606,6 +1608,8 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
         "409":
+          $ref: "#/components/responses/Problem"
+        "429":
           $ref: "#/components/responses/Problem"
   "/v1/contracts/{id}":
     put:
@@ -1644,6 +1648,8 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
         "409":
+          $ref: "#/components/responses/Problem"
+        "429":
           $ref: "#/components/responses/Problem"
     delete:
       operationId: "deleteContract"
@@ -1696,6 +1702,8 @@ paths:
           $ref: "#/components/responses/Problem"
         "401":
           $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
   "/v1/contract-suggestions/{id}/reject":
     post:
       operationId: "rejectContractSuggestion"
@@ -1719,6 +1727,8 @@ paths:
         "403":
           $ref: "#/components/responses/Problem"
         "404":
+          $ref: "#/components/responses/Problem"
+        "429":
           $ref: "#/components/responses/Problem"
   "/v1/contract-rejections":
     get:
@@ -1798,6 +1808,8 @@ paths:
         "401":
           $ref: "#/components/responses/Problem"
         "404":
+          $ref: "#/components/responses/Problem"
+        "429":
           $ref: "#/components/responses/Problem"
   "/v1/exports/accounts":
     get:
