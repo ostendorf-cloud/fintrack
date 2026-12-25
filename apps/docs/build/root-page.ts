@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 // The page at the root address. Every page of the site lives under a locale, so the root only sends
-// a visitor on: public/choose-language.js reads the language of the
-// browser, and a link for each language works without a script. It is written once at build time.
-// The script is a file of its own, so the page has no inline code.
+// a visitor on: public/choose-language.js reads the language of the browser, and a link for each
+// language works without a script. It is written once at build time. The script is a file of its
+// own, so the page has no inline code.
 
 const languages = [
   { code: 'de-DE', name: 'Deutsch' },
