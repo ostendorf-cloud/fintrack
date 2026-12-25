@@ -4,6 +4,8 @@ package httpserver_test
 
 import (
 	"context"
+	"encoding/json"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -396,10 +398,46 @@ func TestSecretsAndPersonalDataStayInside(t *testing.T) {
 			}
 		}
 	}
-	log := f.log.String()
+	log := searchable(t, f.log.String())
 	for _, secret := range append(append(bankstub.Sensitive(), sessionIDs...), keyLine, "PRIVATE KEY") {
 		if strings.Contains(log, secret) {
 			t.Errorf("the log holds %q", secret)
 		}
+	}
+}
+
+// searchable is the log without the time and the duration of each line. Both are digits that change
+// from run to run and can hold a short amount such as 3.95 by chance.
+func searchable(t *testing.T, log string) string {
+	t.Helper()
+	var out strings.Builder
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false)
+	dec := json.NewDecoder(strings.NewReader(log))
+	dec.UseNumber()
+	for dec.More() {
+		var line map[string]any
+		if err := dec.Decode(&line); err != nil {
+			t.Fatal(err)
+		}
+		delete(line, slog.TimeKey)
+		delete(line, "duration_ms")
+		if err := enc.Encode(line); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return out.String()
+}
+
+func TestSearchableLogKeepsAllButTimeAndDuration(t *testing.T) {
+	t.Parallel()
+	got := searchable(t, `{"time":"2026-01-02T03:04:13.954Z","msg":"a <b>","duration_ms":3.954}
+{"time":"2026-01-02T03:04:12.345Z","amount":"12.34","sum":-3.95}
+`)
+	want := `{"msg":"a <b>"}
+{"amount":"12.34","sum":-3.95}
+`
+	if got != want {
+		t.Errorf("got %s", got)
 	}
 }
