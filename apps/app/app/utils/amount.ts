@@ -10,6 +10,12 @@ export function isNegative(value: string): boolean {
   return value.startsWith('-') && /[1-9]/.test(value)
 }
 
+/** True when two decimal strings are the same amount, whatever their scale. */
+export function sameAmount(a: string, b: string): boolean {
+  const trimmed = (value: string) => (value.includes('.') ? value.replace(/\.?0+$/, '') : value)
+  return trimmed(a) === trimmed(b)
+}
+
 function exact(value: string): Intl.StringNumericLiteral {
   return value as Intl.StringNumericLiteral
 }

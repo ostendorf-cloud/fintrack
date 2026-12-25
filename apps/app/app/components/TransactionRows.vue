@@ -6,7 +6,11 @@
     Row extends Pick<
       Transaction,
       'id' | 'account_name' | 'booking_date' | 'amount' | 'currency' | 'counterparty_name' | 'purpose'
-    > & { source?: Transaction['source']; category_id?: Transaction['category_id'] }
+    > & {
+      source?: Transaction['source']
+      category_id?: Transaction['category_id']
+      counted_amount?: string
+    }
   "
 >
 import type { Transaction } from '@fintrack/api-client'
@@ -14,7 +18,8 @@ import type { Transaction } from '@fintrack/api-client'
 // Transactions, newest first, with the button that loads the next page. The label names the list. A
 // row that did not come from a bank says so. With `editable`, a row entered by hand can be changed
 // and deleted. A booked transaction has a category, which is a button. A pending row has no source
-// and no category.
+// and no category. A row behind a figure of the statistics shows what counts, and what was booked
+// when that differs.
 defineProps<{
   items: Row[]
   label: string
@@ -89,7 +94,17 @@ const { day, signedMoney } = useFormat()
             </UiButton>
           </div>
         </div>
-        <p class="shrink-0 font-semibold tabular-nums">{{ signedMoney(item.amount, item.currency) }}</p>
+        <div class="flex shrink-0 flex-col items-end gap-0.5">
+          <p class="font-semibold tabular-nums">
+            {{ signedMoney(item.counted_amount ?? item.amount, item.currency) }}
+          </p>
+          <p
+            v-if="item.counted_amount !== undefined && !sameAmount(item.counted_amount, item.amount)"
+            class="text-xs text-muted-foreground tabular-nums"
+          >
+            {{ t('statistics.booked', { amount: signedMoney(item.amount, item.currency) }) }}
+          </p>
+        </div>
       </li>
     </ul>
     <UiButton

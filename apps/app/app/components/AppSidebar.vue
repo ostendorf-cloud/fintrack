@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import { ArrowLeftRight, Landmark, ListFilter, Tags, Users, Wallet } from '@lucide/vue'
+import { ArrowLeftRight, ChartColumn, Landmark, ListFilter, Tags, Users, Wallet } from '@lucide/vue'
 import { useSidebar } from '#ui/components/ui/sidebar'
 
 const { t } = useI18n()
@@ -17,16 +17,18 @@ watch(
 const items = [
   { to: '/', icon: Wallet, labelKey: 'nav.accounts' },
   { to: '/transactions', icon: ArrowLeftRight, labelKey: 'nav.transactions' },
+  { to: '/statistics', icon: ChartColumn, labelKey: 'nav.statistics' },
   { to: '/categories', icon: Tags, labelKey: 'nav.categories' },
   { to: '/rules', icon: ListFilter, labelKey: 'nav.rules' },
   { to: '/household', icon: Users, labelKey: 'nav.household' },
   { to: '/bank-access', icon: Landmark, labelKey: 'nav.bankAccess' },
 ]
 
-// The page of one account belongs to the accounts.
+// The page of one account belongs to the accounts, the list behind a figure to the statistics.
 function active(path: string): boolean {
   const here = route.path.replace(/\/$/, '')
-  if (path !== '/') return here === localePath(path).replace(/\/$/, '')
+  const target = localePath(path).replace(/\/$/, '')
+  if (path !== '/') return here === target || (path === '/statistics' && here.startsWith(`${target}/`))
   const start = localePath('/').replace(/\/$/, '')
   return here === start || here.startsWith(`${start}/accounts/`)
 }

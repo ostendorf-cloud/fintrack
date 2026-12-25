@@ -11,6 +11,7 @@
     "toggle": "Toggle the sidebar",
     "accounts": "Accounts",
     "transactions": "Transactions",
+    "statistics": "Statistics",
     "household": "Household",
     "bankAccess": "Bank access",
     "settings": "Settings",
@@ -770,5 +771,78 @@
       "consent_ending": "A bank consent ends soon. Renew it in fintrack.",
       "sync_failing": "A bank sync keeps failing. See what is wrong in fintrack."
     }
+  },
+  "statistics": {
+    "title": "Statistics",
+    "filter": {
+      "label": "Choose what the figures show",
+      "view": "Figures of",
+      "person": "Me",
+      "household": "Household",
+      "month": "Month",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "currency": "Currency",
+      "compare": "Compare with"
+    },
+    "running": "This month is not over yet.",
+    "figure": {
+      "income": "Income",
+      "spending": "Spending",
+      "remaining": "Left",
+      "saved": "Saved",
+      "savingsRate": "Savings rate"
+    },
+    "noRate": "None without income",
+    "open": "{name}, {month}: {amount}",
+    "span": "{from} to {to}",
+    "data": "Show as table",
+    "month": "Month",
+    "months": {
+      "title": "Income and spending per month",
+      "chart": "Bar chart of income and spending per month"
+    },
+    "categories": {
+      "title": "Spending by category",
+      "empty": "Nothing was spent in this month or in the months before.",
+      "noValue": "No value",
+      "previous": "Previous month",
+      "lastYear": "Same month last year",
+      "average": "Average of the months before",
+      "averageOver": "No full month to average yet. | Average over {count} month | Average over {count} months",
+      "subcategoriesOf": "Subcategories of {name}"
+    },
+    "balances": {
+      "title": "Balances",
+      "chart": "Line chart of the balances at the end of each month",
+      "balance": "Balance",
+      "stored": "Stored",
+      "computed": "Computed",
+      "note": "The computed part is worked back from the transactions. It is wrong where transactions are missing.",
+      "missing": "No account is missing. | {count} account without a known balance is missing. | {count} accounts without a known balance are missing.",
+      "missingNote": "Some points leave out accounts without a known balance. The table says how many.",
+      "empty": "No balance is known yet.",
+      "details": "Details"
+    },
+    "counterparties": {
+      "title": "Largest counterparties",
+      "empty": "No spending with a name in this month.",
+      "note": "Transactions without a name are not in this list."
+    },
+    "empty": {
+      "title": "No figures for this month",
+      "text": "Income, spending and balances show here once a bank, an import or an entry by hand brings in transactions.",
+      "action": "Connect a bank"
+    },
+    "list": {
+      "back": "Back to statistics",
+      "title": "{figure}, {when}",
+      "all": "Income and spending",
+      "empty": {
+        "title": "No transaction counts here",
+        "text": "Nothing in these months adds to this figure. Go back and choose another one."
+      }
+    },
+    "booked": "Booked: {amount}"
   }
 }

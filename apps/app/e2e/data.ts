@@ -254,3 +254,71 @@ export function seed(now: number): State {
     ],
   }
 }
+
+const cents = (value: number) => (value / 100).toFixed(2)
+
+function monthBefore(month: string, n: number): string {
+  const [year = 0, number = 1] = month.split('-').map(Number)
+  return new Date(Date.UTC(year, number - 1 - n, 1)).toISOString().slice(0, 7)
+}
+
+type Entry = [space: number[], cents: number]
+
+function categorySums(view: 'person' | 'household', [ids, spent]: Entry): Schemas['StatisticsSubcategory'] {
+  const spaces = view === 'person' ? [personalSpace.id, householdSpace.id] : [householdSpace.id]
+  return {
+    category_ids: ids.flatMap((n) => spaces.map((space) => categoryId(space, n))),
+    spent: cents(spent),
+    previous_month: cents(Math.round(spent * 0.9)),
+    same_month_last_year: cents(Math.round(spent * 1.1)),
+    average: cents(Math.round(spent * 0.95)),
+  }
+}
+
+/** Invented figures of a month and the 12 before it. The household has a part of those of a person. */
+export function statisticsOf(view: 'person' | 'household', month: string): Schemas['Statistics'] {
+  const part = view === 'person' ? 1 : 0.6
+  const scaled = (value: number) => Math.round(value * part)
+  const months = Array.from({ length: 13 }, (_, n) => {
+    const back = 12 - n
+    const income = scaled(285_000 + ((back * 7) % 5) * 4_000)
+    const spending = scaled(190_000 + ((back * 11) % 7) * 9_000)
+    return {
+      month: monthBefore(month, back),
+      income: cents(income),
+      spending: cents(spending),
+      remaining: cents(income - spending),
+      saved: cents(scaled(30_000)),
+      savings_rate: (((income - spending) * 100) / income).toFixed(1),
+    }
+  })
+  const living = categorySums(view, [[2], scaled(62_400)])
+  return {
+    view,
+    month,
+    currencies: [
+      {
+        currency: 'EUR',
+        months,
+        average_months: 12,
+        categories: [
+          { ...living, subcategories: [categorySums(view, [[3], scaled(48_215)])] },
+          { ...categorySums(view, [[4], scaled(21_730)]), subcategories: [] },
+          { ...categorySums(view, [[5], scaled(6_200)]), subcategories: [] },
+          { ...categorySums(view, [[], scaled(3_150)]), previous_month: null, subcategories: [] },
+        ],
+        counterparties: [
+          { name: 'Green Grocer', spent: cents(scaled(31_075)) },
+          { name: 'City Utilities', spent: cents(scaled(8_400)) },
+          { name: 'Corner Bakery', spent: cents(scaled(4_200)) },
+        ],
+        balances: Array.from({ length: 13 }, (_, n) => ({
+          month: monthBefore(month, 12 - n),
+          amount: cents(scaled(640_000 + n * 21_000 + ((n * 5) % 3) * 30_000)),
+          computed: n < 5,
+          accounts_missing: n < 2 ? 1 : 0,
+        })),
+      },
+    ],
+  }
+}
