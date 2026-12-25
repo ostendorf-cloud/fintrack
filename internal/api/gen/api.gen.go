@@ -10,6 +10,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"time"
 
@@ -20,6 +22,7 @@ import (
 // Defines values for AccountKind.
 const (
 	Card    AccountKind = "card"
+	Cash    AccountKind = "cash"
 	Current AccountKind = "current"
 	Loan    AccountKind = "loan"
 	Other   AccountKind = "other"
@@ -30,6 +33,8 @@ const (
 func (e AccountKind) Valid() bool {
 	switch e {
 	case Card:
+		return true
+	case Cash:
 		return true
 	case Current:
 		return true
@@ -62,6 +67,24 @@ func (e ConnectionState) Valid() bool {
 	case ConnectionStatePending:
 		return true
 	case ConnectionStateRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ImportFormat.
+const (
+	Camt053 ImportFormat = "camt053"
+	Csv     ImportFormat = "csv"
+)
+
+// Valid indicates whether the value is a known member of the ImportFormat enum.
+func (e ImportFormat) Valid() bool {
+	switch e {
+	case Camt053:
+		return true
+	case Csv:
 		return true
 	default:
 		return false
@@ -117,6 +140,7 @@ func (e Language) Valid() bool {
 const (
 	AccountAlreadyInHousehold ProblemCode = "account_already_in_household"
 	AccountConnected          ProblemCode = "account_connected"
+	AccountExists             ProblemCode = "account_exists"
 	ApplicationExists         ProblemCode = "application_exists"
 	ApplicationInUse          ProblemCode = "application_in_use"
 	ApplicationMissing        ProblemCode = "application_missing"
@@ -126,15 +150,20 @@ const (
 	ConnectionNotActive       ProblemCode = "connection_not_active"
 	Forbidden                 ProblemCode = "forbidden"
 	HouseholdExists           ProblemCode = "household_exists"
+	ImportTooManyRows         ProblemCode = "import_too_many_rows"
+	ImportUnreadable          ProblemCode = "import_unreadable"
+	ImportWrongAccount        ProblemCode = "import_wrong_account"
 	Internal                  ProblemCode = "internal"
 	InvalidRequest            ProblemCode = "invalid_request"
 	MethodNotAllowed          ProblemCode = "method_not_allowed"
 	NotFound                  ProblemCode = "not_found"
 	NotManager                ProblemCode = "not_manager"
+	PreviewChanged            ProblemCode = "preview_changed"
 	RateLimited               ProblemCode = "rate_limited"
 	SharesExceed              ProblemCode = "shares_exceed"
 	SyncLimitReached          ProblemCode = "sync_limit_reached"
 	TooLarge                  ProblemCode = "too_large"
+	TransactionNotManual      ProblemCode = "transaction_not_manual"
 	Unauthenticated           ProblemCode = "unauthenticated"
 	Unavailable               ProblemCode = "unavailable"
 )
@@ -145,6 +174,8 @@ func (e ProblemCode) Valid() bool {
 	case AccountAlreadyInHousehold:
 		return true
 	case AccountConnected:
+		return true
+	case AccountExists:
 		return true
 	case ApplicationExists:
 		return true
@@ -164,6 +195,12 @@ func (e ProblemCode) Valid() bool {
 		return true
 	case HouseholdExists:
 		return true
+	case ImportTooManyRows:
+		return true
+	case ImportUnreadable:
+		return true
+	case ImportWrongAccount:
+		return true
 	case Internal:
 		return true
 	case InvalidRequest:
@@ -174,6 +211,8 @@ func (e ProblemCode) Valid() bool {
 		return true
 	case NotManager:
 		return true
+	case PreviewChanged:
+		return true
 	case RateLimited:
 		return true
 	case SharesExceed:
@@ -181,6 +220,8 @@ func (e ProblemCode) Valid() bool {
 	case SyncLimitReached:
 		return true
 	case TooLarge:
+		return true
+	case TransactionNotManual:
 		return true
 	case Unauthenticated:
 		return true
@@ -233,9 +274,30 @@ func (e SyncState) Valid() bool {
 	}
 }
 
+// Defines values for TransactionSource.
+const (
+	TransactionSourceBank   TransactionSource = "bank"
+	TransactionSourceImport TransactionSource = "import"
+	TransactionSourceManual TransactionSource = "manual"
+)
+
+// Valid indicates whether the value is a known member of the TransactionSource enum.
+func (e TransactionSource) Valid() bool {
+	switch e {
+	case TransactionSourceBank:
+		return true
+	case TransactionSourceImport:
+		return true
+	case TransactionSourceManual:
+		return true
+	default:
+		return false
+	}
+}
+
 // Account A bank account.
 type Account struct {
-	// Balance Null before the first sync.
+	// Balance Null before a balance is known.
 	Balance *Balance `json:"balance"`
 
 	// Connected Whether the own bank connection reads this account. False for accounts of others.
@@ -299,6 +361,37 @@ type Account struct {
 	UnassignedPercent string `json:"unassigned_percent"`
 }
 
+// AccountCreateInput A manual account to add.
+type AccountCreateInput struct {
+	// Balance The balance now.
+	//
+	// Examples: 50.00
+	Balance string `json:"balance"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Date Today where the person is.
+	//
+	// Examples: 2026-01-15
+	Date string `json:"date"`
+
+	// Iban The IBAN, or nothing. Cash has none.
+	//
+	// Examples: DE89370400440532013000
+	Iban *string `json:"iban,omitempty"`
+
+	// Kind The kind of an account.
+	Kind AccountKind `json:"kind"`
+
+	// Name A name of 1 to 100 characters.
+	//
+	// Examples: Cash box
+	Name string `json:"name"`
+}
+
 // AccountInput The new name of an account.
 type AccountInput struct {
 	// Name A name of 1 to 100 characters.
@@ -357,6 +450,19 @@ type Balance struct {
 	//
 	// Examples: 2026-01-15
 	AsOf string `json:"as_of"`
+}
+
+// BalanceInput The balance as it is now.
+type BalanceInput struct {
+	// Amount The balance now.
+	//
+	// Examples: 50.00
+	Amount string `json:"amount"`
+
+	// Date Today where the person is.
+	//
+	// Examples: 2026-01-15
+	Date string `json:"date"`
 }
 
 // Bank A bank that can be connected.
@@ -506,6 +612,298 @@ type BankList struct {
 // ConnectionState pending: no consent yet. active: fintrack can read. expired: the consent ended. revoked: the bank closed it.
 type ConnectionState string
 
+// CsvMapping How a CSV file is read. booking_date and either amount or both debit and credit are needed. Left out means not chosen.
+type CsvMapping struct {
+	// Amount The column of the signed amount.
+	//
+	// Examples: Amount
+	Amount *string `json:"amount,omitempty"`
+
+	// BookingDate The column of the booking date.
+	//
+	// Examples: Booking date
+	BookingDate *string `json:"booking_date,omitempty"`
+
+	// CounterpartyIban The column of its IBAN.
+	//
+	// Examples: IBAN
+	CounterpartyIban *string `json:"counterparty_iban,omitempty"`
+
+	// CounterpartyName The column of the other side.
+	//
+	// Examples: Payee
+	CounterpartyName *string `json:"counterparty_name,omitempty"`
+
+	// Credit The column of received amounts.
+	//
+	// Examples: Credit
+	Credit *string `json:"credit,omitempty"`
+
+	// Currency The column of the currency.
+	//
+	// Examples: Currency
+	Currency *string `json:"currency,omitempty"`
+
+	// DateFormat YYYY-MM-DD, DD.MM.YYYY, DD.MM.YY, DD/MM/YYYY or MM/DD/YYYY.
+	//
+	// Examples: DD.MM.YYYY
+	DateFormat *string `json:"date_format,omitempty"`
+
+	// Debit The column of spent amounts.
+	//
+	// Examples: Debit
+	Debit *string `json:"debit,omitempty"`
+
+	// DecimalSeparator A comma or a point.
+	//
+	// Examples: ,
+	DecimalSeparator *string `json:"decimal_separator,omitempty"`
+
+	// Delimiter A semicolon, a comma or a tab.
+	//
+	// Examples: ;
+	Delimiter *string `json:"delimiter,omitempty"`
+
+	// Direction The column that says whether an amount is spent or received.
+	//
+	// Examples: Direction
+	Direction *string `json:"direction,omitempty"`
+
+	// HeaderLine The line of the header, from 1.
+	//
+	// Examples: 1
+	HeaderLine *int `json:"header_line,omitempty"`
+
+	// Purpose The column of the purpose.
+	//
+	// Examples: Purpose
+	Purpose *string `json:"purpose,omitempty"`
+
+	// ValueDate The column of the value date.
+	//
+	// Examples: Value date
+	ValueDate *string `json:"value_date,omitempty"`
+}
+
+// DataExport The own data.
+type DataExport struct {
+	// Accounts The accounts the person manages.
+	Accounts []ExportAccount `json:"accounts"`
+
+	// BankApplications The bank applications without the private key.
+	BankApplications []BankApplication `json:"bank_applications"`
+
+	// BankConnections The bank connections without the session.
+	BankConnections []ExportConnection `json:"bank_connections"`
+
+	// Household The household, or null.
+	Household *ExportHousehold `json:"household"`
+
+	// Person The person.
+	Person ExportPerson `json:"person"`
+
+	// Shares The own shares.
+	Shares []ExportShare `json:"shares"`
+}
+
+// ExportAccount A managed account with its rows.
+type ExportAccount struct {
+	// Balances Every stored balance.
+	Balances []Balance `json:"balances"`
+
+	// CsvMapping The kept CSV mapping, or null.
+	CsvMapping *CsvMapping `json:"csv_mapping"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Iban The IBAN.
+	//
+	// Examples: DE89370400440532013000
+	Iban *string `json:"iban"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Imports Every import.
+	Imports []ExportImport `json:"imports"`
+
+	// Kind The kind of an account.
+	Kind AccountKind `json:"kind"`
+
+	// Name The name.
+	//
+	// Examples: Cash box
+	Name string `json:"name"`
+
+	// Space A space.
+	Space SpaceRef `json:"space"`
+
+	// Transactions Every transaction.
+	Transactions []ExportTransaction `json:"transactions"`
+}
+
+// ExportConnection A bank connection without its session.
+type ExportConnection struct {
+	// BankCountry The country.
+	//
+	// Examples: DE
+	BankCountry string `json:"bank_country"`
+
+	// BankName The bank.
+	//
+	// Examples: Stub Bank
+	BankName string `json:"bank_name"`
+
+	// ConsentExpiresAt When the consent ends.
+	//
+	// Examples: 2026-01-15T08:00:00Z
+	ConsentExpiresAt *time.Time `json:"consent_expires_at"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// LastSyncedAt The last sync.
+	//
+	// Examples: 2026-01-15T08:00:00Z
+	LastSyncedAt *time.Time `json:"last_synced_at"`
+
+	// State pending: no consent yet. active: fintrack can read. expired: the consent ended. revoked: the bank closed it.
+	State ConnectionState `json:"state"`
+}
+
+// ExportHousehold The household of the person.
+type ExportHousehold struct {
+	// Name Its name.
+	//
+	// Examples: Home
+	Name string `json:"name"`
+}
+
+// ExportImport An import, also an undone one.
+type ExportImport struct {
+	// CreatedAt When it was imported.
+	//
+	// Examples: 2026-01-15T08:00:00Z
+	CreatedAt time.Time `json:"created_at"`
+
+	// FirstDate The first booking date.
+	//
+	// Examples: 2026-01-01
+	FirstDate *string `json:"first_date"`
+
+	// Format The format of an imported file.
+	Format ImportFormat `json:"format"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Inserted The stored rows.
+	//
+	// Examples: 12
+	Inserted int `json:"inserted"`
+
+	// LastDate The last booking date.
+	//
+	// Examples: 2026-01-31
+	LastDate *string `json:"last_date"`
+
+	// UndoneAt When it was undone.
+	//
+	// Examples: 2026-01-15T08:00:00Z
+	UndoneAt *time.Time `json:"undone_at"`
+}
+
+// ExportPerson The person.
+type ExportPerson struct {
+	// Email The address.
+	//
+	// Examples: user@example.com
+	Email string `json:"email"`
+
+	// Name The name.
+	//
+	// Examples: Alex
+	Name string `json:"name"`
+}
+
+// ExportShare The own share of a household account.
+type ExportShare struct {
+	// AccountId The account.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	AccountId openapi_types.UUID `json:"account_id"`
+
+	// Percent The share in percent.
+	//
+	// Examples: 50.00
+	Percent string `json:"percent"`
+}
+
+// ExportTransaction A transaction of a managed account.
+type ExportTransaction struct {
+	// Amount Negative is spent.
+	//
+	// Examples: -12.34
+	Amount string `json:"amount"`
+
+	// BankCode The code of the bank.
+	//
+	// Examples: PMNT
+	BankCode string `json:"bank_code"`
+
+	// BookingDate The booking date.
+	//
+	// Examples: 2026-01-15
+	BookingDate string `json:"booking_date"`
+
+	// CounterpartyIban Its IBAN.
+	//
+	// Examples: DE02120300000000202051
+	CounterpartyIban string `json:"counterparty_iban"`
+
+	// CounterpartyName The other side.
+	//
+	// Examples: Bakery
+	CounterpartyName string `json:"counterparty_name"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// MerchantCategoryCode The merchant category code.
+	//
+	// Examples: 5411
+	MerchantCategoryCode string `json:"merchant_category_code"`
+
+	// Purpose The purpose text.
+	//
+	// Examples: Invoice 42
+	Purpose string `json:"purpose"`
+
+	// Source Where a transaction comes from: the bank, an imported file or an entry by hand.
+	Source TransactionSource `json:"source"`
+
+	// ValueDate The value date.
+	//
+	// Examples: 2026-01-15
+	ValueDate *string `json:"value_date"`
+}
+
 // Household A household with its members.
 type Household struct {
 	// Id The id of the household.
@@ -541,6 +939,259 @@ type HouseholdRef struct {
 	//
 	// Examples: Home
 	Name string `json:"name"`
+}
+
+// Import One import of a file.
+type Import struct {
+	// CreatedAt When it was imported.
+	//
+	// Examples: 2026-01-15T08:00:00Z
+	CreatedAt time.Time `json:"created_at"`
+
+	// FirstDate The first booking date.
+	//
+	// Examples: 2026-01-01
+	FirstDate *string `json:"first_date"`
+
+	// Format The format of an imported file.
+	Format ImportFormat `json:"format"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Inserted The stored rows.
+	//
+	// Examples: 12
+	Inserted int `json:"inserted"`
+
+	// LastDate The last booking date.
+	//
+	// Examples: 2026-01-31
+	LastDate *string `json:"last_date"`
+}
+
+// ImportCounts How many rows of each state the file has.
+type ImportCounts struct {
+	// Doubtful Like a stored row.
+	//
+	// Examples: 1
+	Doubtful int `json:"doubtful"`
+
+	// Known Already imported.
+	//
+	// Examples: 0
+	Known int `json:"known"`
+
+	// New Not stored yet.
+	//
+	// Examples: 10
+	New int `json:"new"`
+
+	// Unreadable Cannot be read.
+	//
+	// Examples: 1
+	Unreadable int `json:"unreadable"`
+}
+
+// ImportDoubt A row that may already be stored.
+type ImportDoubt struct {
+	// Row A row of a file.
+	Row ImportRow `json:"row"`
+
+	// Stored A stored transaction that a row resembles.
+	Stored ImportStoredRow `json:"stored"`
+}
+
+// ImportFormat The format of an imported file.
+type ImportFormat string
+
+// ImportInput A file to import.
+type ImportInput struct {
+	// Digest The digest of the preview.
+	//
+	// Examples: 4bf5122f344554c53bde2ebb8cd2b7e3
+	Digest string `json:"digest"`
+
+	// File A CAMT.053 or CSV file of at most 10 MiB.
+	File openapi_types.File `json:"file"`
+
+	// Include The row numbers of the doubtful rows to import, as a JSON list.
+	//
+	// Examples: [3]
+	Include *string `json:"include,omitempty"`
+
+	// KeepMapping Whether the mapping is kept for this account.
+	//
+	// Examples: true
+	KeepMapping *bool `json:"keep_mapping,omitempty"`
+
+	// Mapping A CsvMapping as JSON, for a CSV file.
+	//
+	// Examples: {}
+	Mapping *string `json:"mapping,omitempty"`
+}
+
+// ImportList A page of Import entries.
+type ImportList struct {
+	// Items The entries of this page.
+	Items []Import `json:"items"`
+
+	// NextCursor The cursor of the next page, or null on the last one.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	NextCursor *string `json:"next_cursor"`
+}
+
+// ImportPreview What a file would add.
+type ImportPreview struct {
+	// Columns The header names of a CSV file.
+	Columns []string `json:"columns"`
+
+	// Counts How many rows of each state the file has.
+	Counts ImportCounts `json:"counts"`
+
+	// Digest Names what was shown. The import sends it back.
+	//
+	// Examples: 4bf5122f344554c53bde2ebb8cd2b7e3
+	Digest string `json:"digest"`
+
+	// Doubtful Every doubtful row.
+	Doubtful []ImportDoubt `json:"doubtful"`
+
+	// Format The format of an imported file.
+	Format ImportFormat `json:"format"`
+
+	// Mapping The mapping that was used, or null for CAMT.
+	Mapping *CsvMapping `json:"mapping"`
+
+	// MappingComplete Whether the file can be imported with this mapping.
+	//
+	// Examples: true
+	MappingComplete bool `json:"mapping_complete"`
+
+	// Sample The first 20 new rows.
+	Sample []ImportRow `json:"sample"`
+
+	// Unreadable The first 50 unreadable rows.
+	Unreadable []ImportUnreadableRow `json:"unreadable"`
+}
+
+// ImportPreviewInput A file to look at.
+type ImportPreviewInput struct {
+	// File A CAMT.053 or CSV file of at most 10 MiB.
+	File openapi_types.File `json:"file"`
+
+	// Mapping A CsvMapping as JSON, for a CSV file.
+	//
+	// Examples: {}
+	Mapping *string `json:"mapping,omitempty"`
+}
+
+// ImportResult What an import stored.
+type ImportResult struct {
+	// ImportId The import, or null when no row was stored.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	ImportId *openapi_types.UUID `json:"import_id"`
+
+	// Inserted The stored rows.
+	//
+	// Examples: 12
+	Inserted int `json:"inserted"`
+}
+
+// ImportRow A row of a file.
+type ImportRow struct {
+	// Amount Negative is spent.
+	//
+	// Examples: -12.34
+	Amount string `json:"amount"`
+
+	// BookingDate The booking date.
+	//
+	// Examples: 2026-01-15
+	BookingDate string `json:"booking_date"`
+
+	// CounterpartyIban Its IBAN.
+	//
+	// Examples: DE02120300000000202051
+	CounterpartyIban string `json:"counterparty_iban"`
+
+	// CounterpartyName The other side.
+	//
+	// Examples: Bakery
+	CounterpartyName string `json:"counterparty_name"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Purpose The purpose text.
+	//
+	// Examples: Invoice 42
+	Purpose string `json:"purpose"`
+
+	// Row The line of a CSV file or the number of a CAMT entry.
+	//
+	// Examples: 3
+	Row int `json:"row"`
+
+	// ValueDate The value date.
+	//
+	// Examples: 2026-01-15
+	ValueDate *string `json:"value_date"`
+}
+
+// ImportStoredRow A stored transaction that a row resembles.
+type ImportStoredRow struct {
+	// Amount Negative is spent.
+	//
+	// Examples: -12.34
+	Amount string `json:"amount"`
+
+	// BookingDate The booking date.
+	//
+	// Examples: 2026-01-15
+	BookingDate string `json:"booking_date"`
+
+	// CounterpartyName The other side.
+	//
+	// Examples: Bakery
+	CounterpartyName string `json:"counterparty_name"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Purpose The purpose text.
+	//
+	// Examples: Invoice 42
+	Purpose string `json:"purpose"`
+
+	// Source Where a transaction comes from: the bank, an imported file or an entry by hand.
+	Source TransactionSource `json:"source"`
+}
+
+// ImportUnreadableRow A row that cannot be read. It is never stored.
+type ImportUnreadableRow struct {
+	// Field The field that cannot be read, or quote when a quotation mark out of place breaks the line.
+	//
+	// Examples: booking_date
+	Field string `json:"field"`
+
+	// Line The line of the file.
+	//
+	// Examples: 12
+	Line int `json:"line"`
 }
 
 // Invitation An invitation of a household.
@@ -911,6 +1562,9 @@ type Transaction struct {
 	// Examples: Invoice 42
 	Purpose string `json:"purpose"`
 
+	// Source Where a transaction comes from: the bank, an imported file or an entry by hand.
+	Source TransactionSource `json:"source"`
+
 	// SpaceId The space of the account.
 	//
 	// Examples: 01970000-0000-7000-8000-000000000001
@@ -920,6 +1574,57 @@ type Transaction struct {
 	//
 	// Examples: 2026-01-15
 	ValueDate *string `json:"value_date"`
+}
+
+// TransactionCreateInput A transaction to enter by hand. The currency is the one of the account.
+type TransactionCreateInput struct {
+	// AccountId The account.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	AccountId openapi_types.UUID `json:"account_id"`
+
+	// Amount Negative is spent. Not zero.
+	//
+	// Examples: -12.34
+	Amount string `json:"amount"`
+
+	// BookingDate The day of the entry.
+	//
+	// Examples: 2026-01-15
+	BookingDate string `json:"booking_date"`
+
+	// CounterpartyName The other side. One of counterparty and purpose is filled.
+	//
+	// Examples: Bakery
+	CounterpartyName string `json:"counterparty_name"`
+
+	// Purpose What it was for.
+	//
+	// Examples: Bread
+	Purpose string `json:"purpose"`
+}
+
+// TransactionInput A transaction entered by hand. The currency is the one of the account.
+type TransactionInput struct {
+	// Amount Negative is spent. Not zero.
+	//
+	// Examples: -12.34
+	Amount string `json:"amount"`
+
+	// BookingDate The day of the entry.
+	//
+	// Examples: 2026-01-15
+	BookingDate string `json:"booking_date"`
+
+	// CounterpartyName The other side. One of counterparty and purpose is filled.
+	//
+	// Examples: Bakery
+	CounterpartyName string `json:"counterparty_name"`
+
+	// Purpose What it was for.
+	//
+	// Examples: Bread
+	Purpose string `json:"purpose"`
 }
 
 // TransactionList A page of Transaction entries.
@@ -933,6 +1638,9 @@ type TransactionList struct {
 	NextCursor *string `json:"next_cursor"`
 }
 
+// TransactionSource Where a transaction comes from: the bank, an imported file or an entry by hand.
+type TransactionSource string
+
 // Cursor defines model for Cursor.
 type Cursor = string
 
@@ -941,6 +1649,15 @@ type Limit = int
 
 // ListAccountsParams defines parameters for ListAccounts.
 type ListAccountsParams struct {
+	// Limit The most entries of a page.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The next_cursor of the page before.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListImportsParams defines parameters for ListImports.
+type ListImportsParams struct {
 	// Limit The most entries of a page.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
@@ -1044,11 +1761,23 @@ type ListTransactionsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// CreateAccountJSONRequestBody defines body for CreateAccount for application/json ContentType.
+type CreateAccountJSONRequestBody = AccountCreateInput
+
 // UpdateAccountJSONRequestBody defines body for UpdateAccount for application/json ContentType.
 type UpdateAccountJSONRequestBody = AccountInput
 
 // AssignAccountJSONRequestBody defines body for AssignAccount for application/json ContentType.
 type AssignAccountJSONRequestBody = AssignmentInput
+
+// SetAccountBalanceJSONRequestBody defines body for SetAccountBalance for application/json ContentType.
+type SetAccountBalanceJSONRequestBody = BalanceInput
+
+// PreviewImportMultipartRequestBody defines body for PreviewImport for multipart/form-data ContentType.
+type PreviewImportMultipartRequestBody = ImportPreviewInput
+
+// CreateImportMultipartRequestBody defines body for CreateImport for multipart/form-data ContentType.
+type CreateImportMultipartRequestBody = ImportInput
 
 // CreateBankApplicationJSONRequestBody defines body for CreateBankApplication for application/json ContentType.
 type CreateBankApplicationJSONRequestBody = BankApplicationInput
@@ -1068,11 +1797,20 @@ type UpdateHouseholdJSONRequestBody = HouseholdInput
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = InvitationInput
 
+// CreateTransactionJSONRequestBody defines body for CreateTransaction for application/json ContentType.
+type CreateTransactionJSONRequestBody = TransactionCreateInput
+
+// UpdateTransactionJSONRequestBody defines body for UpdateTransaction for application/json ContentType.
+type UpdateTransactionJSONRequestBody = TransactionInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListAccounts The accounts
 	// (GET /v1/accounts)
 	ListAccounts(w http.ResponseWriter, r *http.Request, params ListAccountsParams)
+	// CreateAccount Add a manual account
+	// (POST /v1/accounts)
+	CreateAccount(w http.ResponseWriter, r *http.Request)
 	// DeleteAccount Delete an account
 	// (DELETE /v1/accounts/{id})
 	DeleteAccount(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -1085,6 +1823,21 @@ type ServerInterface interface {
 	// AssignAccount Assign an account or change its shares
 	// (PUT /v1/accounts/{id}/assignment)
 	AssignAccount(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// SetAccountBalance Set the balance
+	// (PUT /v1/accounts/{id}/balance)
+	SetAccountBalance(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// PreviewImport Preview an import
+	// (POST /v1/accounts/{id}/import-preview)
+	PreviewImport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListImports The imports of an account
+	// (GET /v1/accounts/{id}/imports)
+	ListImports(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListImportsParams)
+	// CreateImport Import a file
+	// (POST /v1/accounts/{id}/imports)
+	CreateImport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UndoImport Undo an import
+	// (DELETE /v1/accounts/{id}/imports/{import_id})
+	UndoImport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, importId openapi_types.UUID)
 	// ListBankApplications The own bank applications
 	// (GET /v1/bank-applications)
 	ListBankApplications(w http.ResponseWriter, r *http.Request, params ListBankApplicationsParams)
@@ -1112,6 +1865,15 @@ type ServerInterface interface {
 	// ListBanks The banks of a country
 	// (GET /v1/banks)
 	ListBanks(w http.ResponseWriter, r *http.Request, params ListBanksParams)
+	// ExportAccounts The accounts as CSV
+	// (GET /v1/exports/accounts)
+	ExportAccounts(w http.ResponseWriter, r *http.Request)
+	// ExportData The own data as JSON
+	// (GET /v1/exports/data)
+	ExportData(w http.ResponseWriter, r *http.Request)
+	// ExportTransactions The transactions as CSV
+	// (GET /v1/exports/transactions)
+	ExportTransactions(w http.ResponseWriter, r *http.Request)
 	// CreateHousehold Create a household
 	// (POST /v1/households)
 	CreateHousehold(w http.ResponseWriter, r *http.Request)
@@ -1154,9 +1916,18 @@ type ServerInterface interface {
 	// ListTransactions The transactions
 	// (GET /v1/transactions)
 	ListTransactions(w http.ResponseWriter, r *http.Request, params ListTransactionsParams)
+	// CreateTransaction Enter a transaction
+	// (POST /v1/transactions)
+	CreateTransaction(w http.ResponseWriter, r *http.Request)
+	// DeleteTransaction Delete a transaction
+	// (DELETE /v1/transactions/{id})
+	DeleteTransaction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetTransaction A transaction
 	// (GET /v1/transactions/{id})
 	GetTransaction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateTransaction Change a transaction
+	// (PUT /v1/transactions/{id})
+	UpdateTransaction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1205,6 +1976,20 @@ func (siw *ServerInterfaceWrapper) ListAccounts(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAccounts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAccount operation middleware
+func (siw *ServerInterfaceWrapper) CreateAccount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAccount(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1309,6 +2094,174 @@ func (siw *ServerInterfaceWrapper) AssignAccount(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AssignAccount(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAccountBalance operation middleware
+func (siw *ServerInterfaceWrapper) SetAccountBalance(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAccountBalance(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewImport operation middleware
+func (siw *ServerInterfaceWrapper) PreviewImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewImport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListImports operation middleware
+func (siw *ServerInterfaceWrapper) ListImports(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListImportsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListImports(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateImport operation middleware
+func (siw *ServerInterfaceWrapper) CreateImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateImport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoImport operation middleware
+func (siw *ServerInterfaceWrapper) UndoImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "import_id" -------------
+	var importId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "import_id", r.PathValue("import_id"), &importId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "import_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoImport(w, r, id, importId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1592,6 +2545,48 @@ func (siw *ServerInterfaceWrapper) ListBanks(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListBanks(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportAccounts operation middleware
+func (siw *ServerInterfaceWrapper) ExportAccounts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportAccounts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportData operation middleware
+func (siw *ServerInterfaceWrapper) ExportData(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportData(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportTransactions operation middleware
+func (siw *ServerInterfaceWrapper) ExportTransactions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportTransactions(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2157,6 +3152,46 @@ func (siw *ServerInterfaceWrapper) ListTransactions(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// CreateTransaction operation middleware
+func (siw *ServerInterfaceWrapper) CreateTransaction(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateTransaction(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteTransaction operation middleware
+func (siw *ServerInterfaceWrapper) DeleteTransaction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteTransaction(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTransaction operation middleware
 func (siw *ServerInterfaceWrapper) GetTransaction(w http.ResponseWriter, r *http.Request) {
 
@@ -2174,6 +3209,32 @@ func (siw *ServerInterfaceWrapper) GetTransaction(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetTransaction(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateTransaction operation middleware
+func (siw *ServerInterfaceWrapper) UpdateTransaction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateTransaction(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2325,13 +3386,25 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/bank-connections/{id}/authorize", wrapper.AuthorizeBankConnection)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/bank-connections/{id}/sync", wrapper.SyncBankConnection)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/accounts", wrapper.ListAccounts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/accounts", wrapper.CreateAccount)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/accounts/{id}", wrapper.DeleteAccount)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/accounts/{id}", wrapper.GetAccount)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/accounts/{id}", wrapper.UpdateAccount)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/accounts/{id}/assignment", wrapper.AssignAccount)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/accounts/{id}/balance", wrapper.SetAccountBalance)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/accounts/{id}/import-preview", wrapper.PreviewImport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/accounts/{id}/imports", wrapper.ListImports)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/accounts/{id}/imports", wrapper.CreateImport)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/accounts/{id}/imports/{import_id}", wrapper.UndoImport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/transactions", wrapper.ListTransactions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/transactions", wrapper.CreateTransaction)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/pending-transactions", wrapper.ListPendingTransactions)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/transactions/{id}", wrapper.DeleteTransaction)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/transactions/{id}", wrapper.GetTransaction)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/transactions/{id}", wrapper.UpdateTransaction)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/accounts", wrapper.ExportAccounts)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/transactions", wrapper.ExportTransactions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/data", wrapper.ExportData)
 
 	return m
 }
@@ -2386,6 +3459,86 @@ func (response ListAccounts401ApplicationProblemPlusJSONResponse) VisitListAccou
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccountRequestObject struct {
+	Body *CreateAccountJSONRequestBody
+}
+
+type CreateAccountResponseObject interface {
+	VisitCreateAccountResponse(w http.ResponseWriter) error
+}
+
+type CreateAccount201JSONResponse Account
+
+func (response CreateAccount201JSONResponse) VisitCreateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccount400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAccount400ApplicationProblemPlusJSONResponse) VisitCreateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccount401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateAccount401ApplicationProblemPlusJSONResponse) VisitCreateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccount403ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateAccount403ApplicationProblemPlusJSONResponse) VisitCreateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAccount409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateAccount409ApplicationProblemPlusJSONResponse) VisitCreateAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2702,6 +3855,503 @@ func (response AssignAccount422ApplicationProblemPlusJSONResponse) VisitAssignAc
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAccountBalanceRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *SetAccountBalanceJSONRequestBody
+}
+
+type SetAccountBalanceResponseObject interface {
+	VisitSetAccountBalanceResponse(w http.ResponseWriter) error
+}
+
+type SetAccountBalance200JSONResponse Account
+
+func (response SetAccountBalance200JSONResponse) VisitSetAccountBalanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAccountBalance400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response SetAccountBalance400ApplicationProblemPlusJSONResponse) VisitSetAccountBalanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAccountBalance401ApplicationProblemPlusJSONResponse Problem
+
+func (response SetAccountBalance401ApplicationProblemPlusJSONResponse) VisitSetAccountBalanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAccountBalance403ApplicationProblemPlusJSONResponse Problem
+
+func (response SetAccountBalance403ApplicationProblemPlusJSONResponse) VisitSetAccountBalanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAccountBalance404ApplicationProblemPlusJSONResponse Problem
+
+func (response SetAccountBalance404ApplicationProblemPlusJSONResponse) VisitSetAccountBalanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAccountBalance409ApplicationProblemPlusJSONResponse Problem
+
+func (response SetAccountBalance409ApplicationProblemPlusJSONResponse) VisitSetAccountBalanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewImportRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *multipart.Reader
+}
+
+type PreviewImportResponseObject interface {
+	VisitPreviewImportResponse(w http.ResponseWriter) error
+}
+
+type PreviewImport200JSONResponse ImportPreview
+
+func (response PreviewImport200JSONResponse) VisitPreviewImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewImport400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewImport400ApplicationProblemPlusJSONResponse) VisitPreviewImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewImport401ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewImport401ApplicationProblemPlusJSONResponse) VisitPreviewImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewImport403ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewImport403ApplicationProblemPlusJSONResponse) VisitPreviewImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewImport404ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewImport404ApplicationProblemPlusJSONResponse) VisitPreviewImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewImport413ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewImport413ApplicationProblemPlusJSONResponse) VisitPreviewImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewImport422ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewImport422ApplicationProblemPlusJSONResponse) VisitPreviewImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewImport429ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewImport429ApplicationProblemPlusJSONResponse) VisitPreviewImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListImportsRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params ListImportsParams
+}
+
+type ListImportsResponseObject interface {
+	VisitListImportsResponse(w http.ResponseWriter) error
+}
+
+type ListImports200JSONResponse ImportList
+
+func (response ListImports200JSONResponse) VisitListImportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListImports400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListImports400ApplicationProblemPlusJSONResponse) VisitListImportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListImports401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListImports401ApplicationProblemPlusJSONResponse) VisitListImportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListImports403ApplicationProblemPlusJSONResponse Problem
+
+func (response ListImports403ApplicationProblemPlusJSONResponse) VisitListImportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListImports404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListImports404ApplicationProblemPlusJSONResponse) VisitListImportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImportRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *multipart.Reader
+}
+
+type CreateImportResponseObject interface {
+	VisitCreateImportResponse(w http.ResponseWriter) error
+}
+
+type CreateImport201JSONResponse ImportResult
+
+func (response CreateImport201JSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateImport400ApplicationProblemPlusJSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateImport401ApplicationProblemPlusJSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport403ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateImport403ApplicationProblemPlusJSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport404ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateImport404ApplicationProblemPlusJSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateImport409ApplicationProblemPlusJSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport413ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateImport413ApplicationProblemPlusJSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport422ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateImport422ApplicationProblemPlusJSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImport429ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateImport429ApplicationProblemPlusJSONResponse) VisitCreateImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoImportRequestObject struct {
+	Id       openapi_types.UUID `json:"id"`
+	ImportId openapi_types.UUID `json:"import_id"`
+}
+
+type UndoImportResponseObject interface {
+	VisitUndoImportResponse(w http.ResponseWriter) error
+}
+
+type UndoImport204Response struct {
+}
+
+func (response UndoImport204Response) VisitUndoImportResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type UndoImport401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UndoImport401ApplicationProblemPlusJSONResponse) VisitUndoImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoImport403ApplicationProblemPlusJSONResponse Problem
+
+func (response UndoImport403ApplicationProblemPlusJSONResponse) VisitUndoImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoImport404ApplicationProblemPlusJSONResponse Problem
+
+func (response UndoImport404ApplicationProblemPlusJSONResponse) VisitUndoImportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3433,6 +5083,215 @@ func (response ListBanks502ApplicationProblemPlusJSONResponse) VisitListBanksRes
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAccountsRequestObject struct {
+}
+
+type ExportAccountsResponseObject interface {
+	VisitExportAccountsResponse(w http.ResponseWriter) error
+}
+
+type ExportAccounts200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportAccounts200TextcsvResponse struct {
+	Body          io.Reader
+	Headers       ExportAccounts200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportAccounts200TextcsvResponse) VisitExportAccountsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/csv")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportAccounts401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAccounts401ApplicationProblemPlusJSONResponse) VisitExportAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAccounts429ApplicationProblemPlusJSONResponse Problem
+
+func (response ExportAccounts429ApplicationProblemPlusJSONResponse) VisitExportAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportDataRequestObject struct {
+}
+
+type ExportDataResponseObject interface {
+	VisitExportDataResponse(w http.ResponseWriter) error
+}
+
+type ExportData200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportData200JSONResponse struct {
+	Body    DataExport
+	Headers ExportData200ResponseHeaders
+}
+
+func (response ExportData200JSONResponse) VisitExportDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportData401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ExportData401ApplicationProblemPlusJSONResponse) VisitExportDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportData429ApplicationProblemPlusJSONResponse Problem
+
+func (response ExportData429ApplicationProblemPlusJSONResponse) VisitExportDataResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportTransactionsRequestObject struct {
+}
+
+type ExportTransactionsResponseObject interface {
+	VisitExportTransactionsResponse(w http.ResponseWriter) error
+}
+
+type ExportTransactions200ResponseHeaders struct {
+	ContentDisposition *string
+}
+
+type ExportTransactions200TextcsvResponse struct {
+	Body          io.Reader
+	Headers       ExportTransactions200ResponseHeaders
+	ContentLength int64
+}
+
+func (response ExportTransactions200TextcsvResponse) VisitExportTransactionsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/csv")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportTransactions401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ExportTransactions401ApplicationProblemPlusJSONResponse) VisitExportTransactionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportTransactions429ApplicationProblemPlusJSONResponse Problem
+
+func (response ExportTransactions429ApplicationProblemPlusJSONResponse) VisitExportTransactionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4297,6 +6156,174 @@ func (response ListTransactions401ApplicationProblemPlusJSONResponse) VisitListT
 	return err
 }
 
+type CreateTransactionRequestObject struct {
+	Body *CreateTransactionJSONRequestBody
+}
+
+type CreateTransactionResponseObject interface {
+	VisitCreateTransactionResponse(w http.ResponseWriter) error
+}
+
+type CreateTransaction201JSONResponse Transaction
+
+func (response CreateTransaction201JSONResponse) VisitCreateTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateTransaction400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateTransaction400ApplicationProblemPlusJSONResponse) VisitCreateTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateTransaction401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateTransaction401ApplicationProblemPlusJSONResponse) VisitCreateTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateTransaction403ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateTransaction403ApplicationProblemPlusJSONResponse) VisitCreateTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateTransaction404ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateTransaction404ApplicationProblemPlusJSONResponse) VisitCreateTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateTransaction409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateTransaction409ApplicationProblemPlusJSONResponse) VisitCreateTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteTransactionRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteTransactionResponseObject interface {
+	VisitDeleteTransactionResponse(w http.ResponseWriter) error
+}
+
+type DeleteTransaction204Response struct {
+}
+
+func (response DeleteTransaction204Response) VisitDeleteTransactionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteTransaction401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteTransaction401ApplicationProblemPlusJSONResponse) VisitDeleteTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteTransaction403ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteTransaction403ApplicationProblemPlusJSONResponse) VisitDeleteTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteTransaction404ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteTransaction404ApplicationProblemPlusJSONResponse) VisitDeleteTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteTransaction409ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteTransaction409ApplicationProblemPlusJSONResponse) VisitDeleteTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTransactionRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
@@ -4349,11 +6376,109 @@ func (response GetTransaction404ApplicationProblemPlusJSONResponse) VisitGetTran
 	return err
 }
 
+type UpdateTransactionRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateTransactionJSONRequestBody
+}
+
+type UpdateTransactionResponseObject interface {
+	VisitUpdateTransactionResponse(w http.ResponseWriter) error
+}
+
+type UpdateTransaction200JSONResponse Transaction
+
+func (response UpdateTransaction200JSONResponse) VisitUpdateTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTransaction400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTransaction400ApplicationProblemPlusJSONResponse) VisitUpdateTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTransaction401ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateTransaction401ApplicationProblemPlusJSONResponse) VisitUpdateTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTransaction403ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateTransaction403ApplicationProblemPlusJSONResponse) VisitUpdateTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTransaction404ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateTransaction404ApplicationProblemPlusJSONResponse) VisitUpdateTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTransaction409ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateTransaction409ApplicationProblemPlusJSONResponse) VisitUpdateTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListAccounts The accounts
 	// (GET /v1/accounts)
 	ListAccounts(ctx context.Context, request ListAccountsRequestObject) (ListAccountsResponseObject, error)
+	// CreateAccount Add a manual account
+	// (POST /v1/accounts)
+	CreateAccount(ctx context.Context, request CreateAccountRequestObject) (CreateAccountResponseObject, error)
 	// DeleteAccount Delete an account
 	// (DELETE /v1/accounts/{id})
 	DeleteAccount(ctx context.Context, request DeleteAccountRequestObject) (DeleteAccountResponseObject, error)
@@ -4366,6 +6491,21 @@ type StrictServerInterface interface {
 	// AssignAccount Assign an account or change its shares
 	// (PUT /v1/accounts/{id}/assignment)
 	AssignAccount(ctx context.Context, request AssignAccountRequestObject) (AssignAccountResponseObject, error)
+	// SetAccountBalance Set the balance
+	// (PUT /v1/accounts/{id}/balance)
+	SetAccountBalance(ctx context.Context, request SetAccountBalanceRequestObject) (SetAccountBalanceResponseObject, error)
+	// PreviewImport Preview an import
+	// (POST /v1/accounts/{id}/import-preview)
+	PreviewImport(ctx context.Context, request PreviewImportRequestObject) (PreviewImportResponseObject, error)
+	// ListImports The imports of an account
+	// (GET /v1/accounts/{id}/imports)
+	ListImports(ctx context.Context, request ListImportsRequestObject) (ListImportsResponseObject, error)
+	// CreateImport Import a file
+	// (POST /v1/accounts/{id}/imports)
+	CreateImport(ctx context.Context, request CreateImportRequestObject) (CreateImportResponseObject, error)
+	// UndoImport Undo an import
+	// (DELETE /v1/accounts/{id}/imports/{import_id})
+	UndoImport(ctx context.Context, request UndoImportRequestObject) (UndoImportResponseObject, error)
 	// ListBankApplications The own bank applications
 	// (GET /v1/bank-applications)
 	ListBankApplications(ctx context.Context, request ListBankApplicationsRequestObject) (ListBankApplicationsResponseObject, error)
@@ -4393,6 +6533,15 @@ type StrictServerInterface interface {
 	// ListBanks The banks of a country
 	// (GET /v1/banks)
 	ListBanks(ctx context.Context, request ListBanksRequestObject) (ListBanksResponseObject, error)
+	// ExportAccounts The accounts as CSV
+	// (GET /v1/exports/accounts)
+	ExportAccounts(ctx context.Context, request ExportAccountsRequestObject) (ExportAccountsResponseObject, error)
+	// ExportData The own data as JSON
+	// (GET /v1/exports/data)
+	ExportData(ctx context.Context, request ExportDataRequestObject) (ExportDataResponseObject, error)
+	// ExportTransactions The transactions as CSV
+	// (GET /v1/exports/transactions)
+	ExportTransactions(ctx context.Context, request ExportTransactionsRequestObject) (ExportTransactionsResponseObject, error)
 	// CreateHousehold Create a household
 	// (POST /v1/households)
 	CreateHousehold(ctx context.Context, request CreateHouseholdRequestObject) (CreateHouseholdResponseObject, error)
@@ -4435,9 +6584,18 @@ type StrictServerInterface interface {
 	// ListTransactions The transactions
 	// (GET /v1/transactions)
 	ListTransactions(ctx context.Context, request ListTransactionsRequestObject) (ListTransactionsResponseObject, error)
+	// CreateTransaction Enter a transaction
+	// (POST /v1/transactions)
+	CreateTransaction(ctx context.Context, request CreateTransactionRequestObject) (CreateTransactionResponseObject, error)
+	// DeleteTransaction Delete a transaction
+	// (DELETE /v1/transactions/{id})
+	DeleteTransaction(ctx context.Context, request DeleteTransactionRequestObject) (DeleteTransactionResponseObject, error)
 	// GetTransaction A transaction
 	// (GET /v1/transactions/{id})
 	GetTransaction(ctx context.Context, request GetTransactionRequestObject) (GetTransactionResponseObject, error)
+	// UpdateTransaction Change a transaction
+	// (PUT /v1/transactions/{id})
+	UpdateTransaction(ctx context.Context, request UpdateTransactionRequestObject) (UpdateTransactionResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -4501,6 +6659,37 @@ func (sh *strictHandler) ListAccounts(w http.ResponseWriter, r *http.Request, pa
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAccountsResponseObject); ok {
 		if err := validResponse.VisitListAccountsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAccount operation middleware
+func (sh *strictHandler) CreateAccount(w http.ResponseWriter, r *http.Request) {
+	var request CreateAccountRequestObject
+
+	var body CreateAccountJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateAccount(ctx, request.(CreateAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAccountResponseObject); ok {
+		if err := validResponse.VisitCreateAccountResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -4619,6 +6808,159 @@ func (sh *strictHandler) AssignAccount(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AssignAccountResponseObject); ok {
 		if err := validResponse.VisitAssignAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetAccountBalance operation middleware
+func (sh *strictHandler) SetAccountBalance(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request SetAccountBalanceRequestObject
+
+	request.Id = id
+
+	var body SetAccountBalanceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetAccountBalance(ctx, request.(SetAccountBalanceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetAccountBalance")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetAccountBalanceResponseObject); ok {
+		if err := validResponse.VisitSetAccountBalanceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewImport operation middleware
+func (sh *strictHandler) PreviewImport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request PreviewImportRequestObject
+
+	request.Id = id
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewImport(ctx, request.(PreviewImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewImportResponseObject); ok {
+		if err := validResponse.VisitPreviewImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListImports operation middleware
+func (sh *strictHandler) ListImports(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListImportsParams) {
+	var request ListImportsRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListImports(ctx, request.(ListImportsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListImports")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListImportsResponseObject); ok {
+		if err := validResponse.VisitListImportsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateImport operation middleware
+func (sh *strictHandler) CreateImport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request CreateImportRequestObject
+
+	request.Id = id
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateImport(ctx, request.(CreateImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateImportResponseObject); ok {
+		if err := validResponse.VisitCreateImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UndoImport operation middleware
+func (sh *strictHandler) UndoImport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, importId openapi_types.UUID) {
+	var request UndoImportRequestObject
+
+	request.Id = id
+	request.ImportId = importId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UndoImport(ctx, request.(UndoImportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UndoImport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UndoImportResponseObject); ok {
+		if err := validResponse.VisitUndoImportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -4870,6 +7212,78 @@ func (sh *strictHandler) ListBanks(w http.ResponseWriter, r *http.Request, param
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListBanksResponseObject); ok {
 		if err := validResponse.VisitListBanksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportAccounts operation middleware
+func (sh *strictHandler) ExportAccounts(w http.ResponseWriter, r *http.Request) {
+	var request ExportAccountsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportAccounts(ctx, request.(ExportAccountsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportAccounts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportAccountsResponseObject); ok {
+		if err := validResponse.VisitExportAccountsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportData operation middleware
+func (sh *strictHandler) ExportData(w http.ResponseWriter, r *http.Request) {
+	var request ExportDataRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportData(ctx, request.(ExportDataRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportData")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportDataResponseObject); ok {
+		if err := validResponse.VisitExportDataResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportTransactions operation middleware
+func (sh *strictHandler) ExportTransactions(w http.ResponseWriter, r *http.Request) {
+	var request ExportTransactionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportTransactions(ctx, request.(ExportTransactionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportTransactions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportTransactionsResponseObject); ok {
+		if err := validResponse.VisitExportTransactionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5258,6 +7672,63 @@ func (sh *strictHandler) ListTransactions(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// CreateTransaction operation middleware
+func (sh *strictHandler) CreateTransaction(w http.ResponseWriter, r *http.Request) {
+	var request CreateTransactionRequestObject
+
+	var body CreateTransactionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateTransaction(ctx, request.(CreateTransactionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateTransaction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateTransactionResponseObject); ok {
+		if err := validResponse.VisitCreateTransactionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteTransaction operation middleware
+func (sh *strictHandler) DeleteTransaction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteTransactionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteTransaction(ctx, request.(DeleteTransactionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteTransaction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteTransactionResponseObject); ok {
+		if err := validResponse.VisitDeleteTransactionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetTransaction operation middleware
 func (sh *strictHandler) GetTransaction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	var request GetTransactionRequestObject
@@ -5277,6 +7748,39 @@ func (sh *strictHandler) GetTransaction(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTransactionResponseObject); ok {
 		if err := validResponse.VisitGetTransactionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateTransaction operation middleware
+func (sh *strictHandler) UpdateTransaction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateTransactionRequestObject
+
+	request.Id = id
+
+	var body UpdateTransactionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateTransaction(ctx, request.(UpdateTransactionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateTransaction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateTransactionResponseObject); ok {
+		if err := validResponse.VisitUpdateTransactionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

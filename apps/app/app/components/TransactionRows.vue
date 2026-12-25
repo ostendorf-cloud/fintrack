@@ -1,14 +1,28 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
-<script setup lang="ts">
+<script
+  setup
+  lang="ts"
+  generic="
+    Row extends Pick<
+      Transaction,
+      'id' | 'account_name' | 'booking_date' | 'amount' | 'currency' | 'counterparty_name' | 'purpose'
+    > & { source?: Transaction['source'] }
+  "
+>
 import type { Transaction } from '@fintrack/api-client'
 
-// Transactions, newest first, with the button that loads the next page. The label names the list.
-type Row = Pick<
-  Transaction,
-  'id' | 'account_name' | 'booking_date' | 'amount' | 'currency' | 'counterparty_name' | 'purpose'
->
-defineProps<{ items: Row[]; label: string; more?: boolean; busy?: boolean; showAccount?: boolean }>()
-const emit = defineEmits<{ more: [] }>()
+// Transactions, newest first, with the button that loads the next page. The label names the list. A
+// row that did not come from a bank says so. With `editable`, a row entered by hand can be changed
+// and deleted. A pending row has no source.
+defineProps<{
+  items: Row[]
+  label: string
+  more?: boolean
+  busy?: boolean
+  showAccount?: boolean
+  editable?: boolean
+}>()
+const emit = defineEmits<{ more: []; edit: [item: Row]; remove: [item: Row] }>()
 const { t } = useI18n()
 const { day, signedMoney } = useFormat()
 </script>
@@ -26,6 +40,39 @@ const { day, signedMoney } = useFormat()
             <time :datetime="item.booking_date">{{ day(item.booking_date) }}</time>
             <template v-if="showAccount"> · {{ item.account_name }}</template>
           </p>
+          <p v-if="item.source && item.source !== 'bank'">
+            <UiBadge variant="secondary">{{ t(`transactionSource.${item.source}`) }}</UiBadge>
+          </p>
+          <div v-if="editable && item.source === 'manual'" class="mt-1 flex flex-wrap gap-2">
+            <UiButton
+              variant="outline"
+              size="sm"
+              class="max-md:h-11"
+              :aria-label="
+                t('transactions.editName', {
+                  name: item.counterparty_name || item.purpose,
+                  date: day(item.booking_date),
+                })
+              "
+              @click="emit('edit', item)"
+            >
+              {{ t('transactions.edit') }}
+            </UiButton>
+            <UiButton
+              variant="outline"
+              size="sm"
+              class="max-md:h-11"
+              :aria-label="
+                t('transactions.removeName', {
+                  name: item.counterparty_name || item.purpose,
+                  date: day(item.booking_date),
+                })
+              "
+              @click="emit('remove', item)"
+            >
+              {{ t('transactions.remove') }}
+            </UiButton>
+          </div>
         </div>
         <p class="shrink-0 font-semibold tabular-nums">{{ signedMoney(item.amount, item.currency) }}</p>
       </li>

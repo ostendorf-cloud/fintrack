@@ -42,6 +42,13 @@ var (
 	BankUnavailable           = &Error{Status: 502, Code: "bank_unavailable", Detail: "The bank provider does not answer."}
 	BankRateLimited           = &Error{Status: 429, Code: "bank_rate_limited", Detail: "The bank allows no further request for now."}
 	UnknownBank               = &Error{Status: 404, Code: "not_found", Detail: "The provider has no bank of this name."}
+	TooLarge                  = &Error{Status: 413, Code: "too_large", Detail: "The file is larger than 10 MiB."}
+	AccountExists             = &Error{Status: 409, Code: "account_exists", Detail: "You have an account with this IBAN and currency."}
+	TransactionNotManual      = &Error{Status: 409, Code: "transaction_not_manual", Detail: "Only a transaction entered by hand can be changed or deleted."}
+	PreviewChanged            = &Error{Status: 409, Code: "preview_changed", Detail: "The account changed since the preview. Look at the preview again."}
+	ImportUnreadable          = &Error{Status: 422, Code: "import_unreadable", Detail: "The file cannot be read as CAMT.053 or CSV."}
+	ImportWrongAccount        = &Error{Status: 422, Code: "import_wrong_account", Detail: "The file belongs to another account or currency."}
+	ImportTooManyRows         = &Error{Status: 422, Code: "import_too_many_rows", Detail: "A file has at most 10,000 rows."}
 )
 
 // SyncLimit is SyncLimitReached with the time from which a sync can start again.

@@ -27,6 +27,12 @@ const byCode: Record<ErrorCode, string> = {
   sync_limit_reached: messageKey('errors.code.syncLimitReached'),
   bank_unavailable: messageKey('errors.code.bankUnavailable'),
   bank_rate_limited: messageKey('errors.code.bankRateLimited'),
+  account_exists: messageKey('errors.code.accountExists'),
+  transaction_not_manual: messageKey('errors.code.transactionNotManual'),
+  preview_changed: messageKey('errors.code.previewChanged'),
+  import_unreadable: messageKey('errors.code.importUnreadable'),
+  import_wrong_account: messageKey('errors.code.importWrongAccount'),
+  import_too_many_rows: messageKey('errors.code.importTooManyRows'),
 }
 
 export interface ErrorMessage {

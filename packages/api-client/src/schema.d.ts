@@ -354,7 +354,11 @@ export interface paths {
          */
         get: operations["listAccounts"];
         put?: never;
-        post?: never;
+        /**
+         * Add a manual account
+         * @description An account without a bank connection, in the personal space of the person.
+         */
+        post: operations["createAccount"];
         delete?: never;
         options?: never;
         head?: never;
@@ -409,6 +413,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/accounts/{id}/balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the balance
+         * @description The balance of an account without a bank connection, as it is now. Only the person who manages it.
+         */
+        put: operations["setAccountBalance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounts/{id}/import-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview an import
+         * @description What a CAMT.053 or CSV file would add. It stores nothing. Only the person who manages the account.
+         */
+        post: operations["previewImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounts/{id}/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The imports of an account
+         * @description Newest first, without the undone ones. Only the person who manages the account.
+         */
+        get: operations["listImports"];
+        put?: never;
+        /**
+         * Import a file
+         * @description Stores the new rows of the file and the doubtful ones named in include. Only the person who manages the account.
+         */
+        post: operations["createImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/accounts/{id}/imports/{import_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Undo an import
+         * @description Removes the rows of the import. Rows that the bank has confirmed since stay as rows of the bank.
+         */
+        delete: operations["undoImport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/transactions": {
         parameters: {
             query?: never;
@@ -422,7 +510,11 @@ export interface paths {
          */
         get: operations["listTransactions"];
         put?: never;
-        post?: never;
+        /**
+         * Enter a transaction
+         * @description Only on an account without a bank connection, by the person who manages it.
+         */
+        post: operations["createTransaction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -461,6 +553,74 @@ export interface paths {
          * @description A transaction of another person answers 404.
          */
         get: operations["getTransaction"];
+        /**
+         * Change a transaction
+         * @description Only one that was entered by hand, by the person who manages the account.
+         */
+        put: operations["updateTransaction"];
+        post?: never;
+        /**
+         * Delete a transaction
+         * @description Only one that was entered by hand, by the person who manages the account.
+         */
+        delete: operations["deleteTransaction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exports/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The accounts as CSV
+         * @description The accounts the person manages.
+         */
+        get: operations["exportAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exports/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The transactions as CSV
+         * @description Every transaction of the accounts the person manages.
+         */
+        get: operations["exportTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/exports/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The own data as JSON
+         * @description The person, the bank access, the managed accounts with their rows and the own shares. No key and no session.
+         */
+        get: operations["exportData"];
         put?: never;
         post?: never;
         delete?: never;
@@ -577,7 +737,7 @@ export interface components {
          * @description The stable name of an error.
          * @enum {string}
          */
-        ProblemCode: "invalid_request" | "unauthenticated" | "forbidden" | "not_found" | "method_not_allowed" | "too_large" | "rate_limited" | "internal" | "unavailable" | "household_exists" | "account_already_in_household" | "account_connected" | "not_manager" | "shares_exceed" | "application_exists" | "application_in_use" | "application_missing" | "application_rejected" | "connection_not_active" | "sync_limit_reached" | "bank_unavailable" | "bank_rate_limited";
+        ProblemCode: "invalid_request" | "unauthenticated" | "forbidden" | "not_found" | "method_not_allowed" | "too_large" | "rate_limited" | "internal" | "unavailable" | "household_exists" | "account_already_in_household" | "account_connected" | "not_manager" | "shares_exceed" | "application_exists" | "application_in_use" | "application_missing" | "application_rejected" | "connection_not_active" | "sync_limit_reached" | "bank_unavailable" | "bank_rate_limited" | "account_exists" | "transaction_not_manual" | "preview_changed" | "import_unreadable" | "import_wrong_account" | "import_too_many_rows";
         /** @description An error, as application/problem+json. */
         Problem: {
             /**
@@ -999,7 +1159,7 @@ export interface components {
          * @description The kind of an account.
          * @enum {string}
          */
-        AccountKind: "current" | "savings" | "card" | "loan" | "other";
+        AccountKind: "current" | "savings" | "card" | "loan" | "cash" | "other";
         /** @description The part of a household account that counts for a member. */
         Share: {
             /**
@@ -1075,7 +1235,7 @@ export interface components {
              * @example 0.00
              */
             unassigned_percent: string;
-            /** @description Null before the first sync. */
+            /** @description Null before a balance is known. */
             balance: components["schemas"]["Balance"] | null;
             /**
              * @description The own part of the balance, rounded to two digits.
@@ -1209,6 +1369,7 @@ export interface components {
              * @example 5411
              */
             merchant_category_code: string;
+            source: components["schemas"]["TransactionSource"];
         };
         /** @description A page of Transaction entries. */
         TransactionList: {
@@ -1219,6 +1380,630 @@ export interface components {
              * @example 01970000-0000-7000-8000-000000000001
              */
             next_cursor: string | null;
+        };
+        /**
+         * @description Where a transaction comes from: the bank, an imported file or an entry by hand.
+         * @enum {string}
+         */
+        TransactionSource: "bank" | "import" | "manual";
+        /** @description A manual account to add. */
+        AccountCreateInput: {
+            /**
+             * @description A name of 1 to 100 characters.
+             * @example Cash box
+             */
+            name: string;
+            kind: components["schemas"]["AccountKind"];
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description The IBAN, or nothing. Cash has none.
+             * @example DE89370400440532013000
+             */
+            iban?: string;
+            /**
+             * @description The balance now.
+             * @example 50.00
+             */
+            balance: string;
+            /**
+             * @description Today where the person is.
+             * @example 2026-01-15
+             */
+            date: string;
+        };
+        /** @description The balance as it is now. */
+        BalanceInput: {
+            /**
+             * @description The balance now.
+             * @example 50.00
+             */
+            amount: string;
+            /**
+             * @description Today where the person is.
+             * @example 2026-01-15
+             */
+            date: string;
+        };
+        /** @description A transaction entered by hand. The currency is the one of the account. */
+        TransactionInput: {
+            /**
+             * @description The day of the entry.
+             * @example 2026-01-15
+             */
+            booking_date: string;
+            /**
+             * @description Negative is spent. Not zero.
+             * @example -12.34
+             */
+            amount: string;
+            /**
+             * @description The other side. One of counterparty and purpose is filled.
+             * @example Bakery
+             */
+            counterparty_name: string;
+            /**
+             * @description What it was for.
+             * @example Bread
+             */
+            purpose: string;
+        };
+        /** @description A transaction to enter by hand. The currency is the one of the account. */
+        TransactionCreateInput: {
+            /**
+             * Format: uuid
+             * @description The account.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            account_id: string;
+            /**
+             * @description The day of the entry.
+             * @example 2026-01-15
+             */
+            booking_date: string;
+            /**
+             * @description Negative is spent. Not zero.
+             * @example -12.34
+             */
+            amount: string;
+            /**
+             * @description The other side. One of counterparty and purpose is filled.
+             * @example Bakery
+             */
+            counterparty_name: string;
+            /**
+             * @description What it was for.
+             * @example Bread
+             */
+            purpose: string;
+        };
+        /**
+         * @description The format of an imported file.
+         * @enum {string}
+         */
+        ImportFormat: "csv" | "camt053";
+        /** @description How a CSV file is read. booking_date and either amount or both debit and credit are needed. Left out means not chosen. */
+        CsvMapping: {
+            /**
+             * @description The line of the header, from 1.
+             * @example 1
+             */
+            header_line?: number;
+            /**
+             * @description A semicolon, a comma or a tab.
+             * @example ;
+             */
+            delimiter?: string;
+            /**
+             * @description YYYY-MM-DD, DD.MM.YYYY, DD.MM.YY, DD/MM/YYYY or MM/DD/YYYY.
+             * @example DD.MM.YYYY
+             */
+            date_format?: string;
+            /**
+             * @description A comma or a point.
+             * @example ,
+             */
+            decimal_separator?: string;
+            /**
+             * @description The column of the booking date.
+             * @example Booking date
+             */
+            booking_date?: string;
+            /**
+             * @description The column of the value date.
+             * @example Value date
+             */
+            value_date?: string;
+            /**
+             * @description The column of the signed amount.
+             * @example Amount
+             */
+            amount?: string;
+            /**
+             * @description The column that says whether an amount is spent or received.
+             * @example Direction
+             */
+            direction?: string;
+            /**
+             * @description The column of spent amounts.
+             * @example Debit
+             */
+            debit?: string;
+            /**
+             * @description The column of received amounts.
+             * @example Credit
+             */
+            credit?: string;
+            /**
+             * @description The column of the currency.
+             * @example Currency
+             */
+            currency?: string;
+            /**
+             * @description The column of the other side.
+             * @example Payee
+             */
+            counterparty_name?: string;
+            /**
+             * @description The column of its IBAN.
+             * @example IBAN
+             */
+            counterparty_iban?: string;
+            /**
+             * @description The column of the purpose.
+             * @example Purpose
+             */
+            purpose?: string;
+        };
+        /** @description A file to look at. */
+        ImportPreviewInput: {
+            /**
+             * Format: binary
+             * @description A CAMT.053 or CSV file of at most 10 MiB.
+             */
+            file: string;
+            /**
+             * @description A CsvMapping as JSON, for a CSV file.
+             * @example {}
+             */
+            mapping?: string;
+        };
+        /** @description A file to import. */
+        ImportInput: {
+            /**
+             * Format: binary
+             * @description A CAMT.053 or CSV file of at most 10 MiB.
+             */
+            file: string;
+            /**
+             * @description A CsvMapping as JSON, for a CSV file.
+             * @example {}
+             */
+            mapping?: string;
+            /**
+             * @description The digest of the preview.
+             * @example 4bf5122f344554c53bde2ebb8cd2b7e3
+             */
+            digest: string;
+            /**
+             * @description The row numbers of the doubtful rows to import, as a JSON list.
+             * @example [3]
+             */
+            include?: string;
+            /**
+             * @description Whether the mapping is kept for this account.
+             * @example true
+             */
+            keep_mapping?: boolean;
+        };
+        /** @description A row of a file. */
+        ImportRow: {
+            /**
+             * @description The line of a CSV file or the number of a CAMT entry.
+             * @example 3
+             */
+            row: number;
+            /**
+             * @description The booking date.
+             * @example 2026-01-15
+             */
+            booking_date: string;
+            /**
+             * @description The value date.
+             * @example 2026-01-15
+             */
+            value_date: string | null;
+            /**
+             * @description Negative is spent.
+             * @example -12.34
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description The other side.
+             * @example Bakery
+             */
+            counterparty_name: string;
+            /**
+             * @description Its IBAN.
+             * @example DE02120300000000202051
+             */
+            counterparty_iban: string;
+            /**
+             * @description The purpose text.
+             * @example Invoice 42
+             */
+            purpose: string;
+        };
+        /** @description A stored transaction that a row resembles. */
+        ImportStoredRow: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * @description The booking date.
+             * @example 2026-01-15
+             */
+            booking_date: string;
+            /**
+             * @description Negative is spent.
+             * @example -12.34
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description The other side.
+             * @example Bakery
+             */
+            counterparty_name: string;
+            /**
+             * @description The purpose text.
+             * @example Invoice 42
+             */
+            purpose: string;
+            source: components["schemas"]["TransactionSource"];
+        };
+        /** @description A row that may already be stored. */
+        ImportDoubt: {
+            row: components["schemas"]["ImportRow"];
+            stored: components["schemas"]["ImportStoredRow"];
+        };
+        /** @description A row that cannot be read. It is never stored. */
+        ImportUnreadableRow: {
+            /**
+             * @description The line of the file.
+             * @example 12
+             */
+            line: number;
+            /**
+             * @description The field that cannot be read, or quote when a quotation mark out of place breaks the line.
+             * @example booking_date
+             */
+            field: string;
+        };
+        /** @description How many rows of each state the file has. */
+        ImportCounts: {
+            /**
+             * @description Not stored yet.
+             * @example 10
+             */
+            new: number;
+            /**
+             * @description Already imported.
+             * @example 0
+             */
+            known: number;
+            /**
+             * @description Like a stored row.
+             * @example 1
+             */
+            doubtful: number;
+            /**
+             * @description Cannot be read.
+             * @example 1
+             */
+            unreadable: number;
+        };
+        /** @description What a file would add. */
+        ImportPreview: {
+            format: components["schemas"]["ImportFormat"];
+            /** @description The header names of a CSV file. */
+            columns: string[];
+            /** @description The mapping that was used, or null for CAMT. */
+            mapping: components["schemas"]["CsvMapping"] | null;
+            /**
+             * @description Whether the file can be imported with this mapping.
+             * @example true
+             */
+            mapping_complete: boolean;
+            counts: components["schemas"]["ImportCounts"];
+            /** @description The first 20 new rows. */
+            sample: components["schemas"]["ImportRow"][];
+            /** @description Every doubtful row. */
+            doubtful: components["schemas"]["ImportDoubt"][];
+            /** @description The first 50 unreadable rows. */
+            unreadable: components["schemas"]["ImportUnreadableRow"][];
+            /**
+             * @description Names what was shown. The import sends it back.
+             * @example 4bf5122f344554c53bde2ebb8cd2b7e3
+             */
+            digest: string;
+        };
+        /** @description One import of a file. */
+        Import: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When it was imported.
+             * @example 2026-01-15T08:00:00Z
+             */
+            created_at: string;
+            format: components["schemas"]["ImportFormat"];
+            /**
+             * @description The stored rows.
+             * @example 12
+             */
+            inserted: number;
+            /**
+             * @description The first booking date.
+             * @example 2026-01-01
+             */
+            first_date: string | null;
+            /**
+             * @description The last booking date.
+             * @example 2026-01-31
+             */
+            last_date: string | null;
+        };
+        /** @description A page of Import entries. */
+        ImportList: {
+            /** @description The entries of this page. */
+            items: components["schemas"]["Import"][];
+            /**
+             * @description The cursor of the next page, or null on the last one.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            next_cursor: string | null;
+        };
+        /** @description What an import stored. */
+        ImportResult: {
+            /**
+             * Format: uuid
+             * @description The import, or null when no row was stored.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            import_id: string | null;
+            /**
+             * @description The stored rows.
+             * @example 12
+             */
+            inserted: number;
+        };
+        /** @description The person. */
+        ExportPerson: {
+            /**
+             * @description The address.
+             * @example user@example.com
+             */
+            email: string;
+            /**
+             * @description The name.
+             * @example Alex
+             */
+            name: string;
+        };
+        /** @description The household of the person. */
+        ExportHousehold: {
+            /**
+             * @description Its name.
+             * @example Home
+             */
+            name: string;
+        };
+        /** @description A bank connection without its session. */
+        ExportConnection: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * @description The bank.
+             * @example Stub Bank
+             */
+            bank_name: string;
+            /**
+             * @description The country.
+             * @example DE
+             */
+            bank_country: string;
+            state: components["schemas"]["ConnectionState"];
+            /**
+             * Format: date-time
+             * @description When the consent ends.
+             * @example 2026-01-15T08:00:00Z
+             */
+            consent_expires_at: string | null;
+            /**
+             * Format: date-time
+             * @description The last sync.
+             * @example 2026-01-15T08:00:00Z
+             */
+            last_synced_at: string | null;
+        };
+        /** @description A transaction of a managed account. */
+        ExportTransaction: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * @description The booking date.
+             * @example 2026-01-15
+             */
+            booking_date: string;
+            /**
+             * @description The value date.
+             * @example 2026-01-15
+             */
+            value_date: string | null;
+            /**
+             * @description Negative is spent.
+             * @example -12.34
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description The other side.
+             * @example Bakery
+             */
+            counterparty_name: string;
+            /**
+             * @description Its IBAN.
+             * @example DE02120300000000202051
+             */
+            counterparty_iban: string;
+            /**
+             * @description The purpose text.
+             * @example Invoice 42
+             */
+            purpose: string;
+            /**
+             * @description The code of the bank.
+             * @example PMNT
+             */
+            bank_code: string;
+            /**
+             * @description The merchant category code.
+             * @example 5411
+             */
+            merchant_category_code: string;
+            source: components["schemas"]["TransactionSource"];
+        };
+        /** @description An import, also an undone one. */
+        ExportImport: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * Format: date-time
+             * @description When it was imported.
+             * @example 2026-01-15T08:00:00Z
+             */
+            created_at: string;
+            format: components["schemas"]["ImportFormat"];
+            /**
+             * @description The stored rows.
+             * @example 12
+             */
+            inserted: number;
+            /**
+             * @description The first booking date.
+             * @example 2026-01-01
+             */
+            first_date: string | null;
+            /**
+             * @description The last booking date.
+             * @example 2026-01-31
+             */
+            last_date: string | null;
+            /**
+             * Format: date-time
+             * @description When it was undone.
+             * @example 2026-01-15T08:00:00Z
+             */
+            undone_at: string | null;
+        };
+        /** @description A managed account with its rows. */
+        ExportAccount: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * @description The name.
+             * @example Cash box
+             */
+            name: string;
+            kind: components["schemas"]["AccountKind"];
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description The IBAN.
+             * @example DE89370400440532013000
+             */
+            iban: string | null;
+            space: components["schemas"]["SpaceRef"];
+            /** @description Every stored balance. */
+            balances: components["schemas"]["Balance"][];
+            /** @description Every transaction. */
+            transactions: components["schemas"]["ExportTransaction"][];
+            /** @description Every import. */
+            imports: components["schemas"]["ExportImport"][];
+            /** @description The kept CSV mapping, or null. */
+            csv_mapping: components["schemas"]["CsvMapping"] | null;
+        };
+        /** @description The own share of a household account. */
+        ExportShare: {
+            /**
+             * Format: uuid
+             * @description The account.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            account_id: string;
+            /**
+             * @description The share in percent.
+             * @example 50.00
+             */
+            percent: string;
+        };
+        /** @description The own data. */
+        DataExport: {
+            person: components["schemas"]["ExportPerson"];
+            /** @description The household, or null. */
+            household: components["schemas"]["ExportHousehold"] | null;
+            /** @description The bank applications without the private key. */
+            bank_applications: components["schemas"]["BankApplication"][];
+            /** @description The bank connections without the session. */
+            bank_connections: components["schemas"]["ExportConnection"][];
+            /** @description The accounts the person manages. */
+            accounts: components["schemas"]["ExportAccount"][];
+            /** @description The own shares. */
+            shares: components["schemas"]["ExportShare"][];
         };
         /** @description A transaction the bank has announced and not booked. */
         PendingTransaction: {
@@ -1989,6 +2774,34 @@ export interface operations {
             401: components["responses"]["Problem"];
         };
     };
+    createAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountCreateInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
     getAccount: {
         parameters: {
             query?: never;
@@ -2115,6 +2928,189 @@ export interface operations {
             422: components["responses"]["Problem"];
         };
     };
+    setAccountBalance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BalanceInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    previewImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ImportPreviewInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    listImports: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The most entries of a page.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description The next_cursor of the page before.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    createImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ImportInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    undoImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+                /**
+                 * @description The import.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                import_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
     listTransactions: {
         parameters: {
             query?: {
@@ -2171,6 +3167,35 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
+        };
+    };
+    createTransaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionCreateInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transaction"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     listPendingTransactions: {
@@ -2257,6 +3282,150 @@ export interface operations {
             };
             401: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    updateTransaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transaction"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteTransaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    exportAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    /**
+                     * @description The answer is a file to save.
+                     * @example attachment
+                     */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    exportTransactions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    /**
+                     * @description The answer is a file to save.
+                     * @example attachment
+                     */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    exportData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    /**
+                     * @description The answer is a file to save.
+                     * @example attachment
+                     */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataExport"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
         };
     };
     startSignIn: {

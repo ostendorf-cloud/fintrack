@@ -26,6 +26,10 @@ tags:
     description: "Bank accounts and shares."
   - name: "transactions"
     description: "Booked transactions."
+  - name: "imports"
+    description: "Imports of bank files."
+  - name: "exports"
+    description: "Downloads of the own data."
   - name: "auth"
     description: "Sign-in with OpenID Connect."
   - name: "bank-callback"
@@ -613,6 +617,32 @@ paths:
           $ref: "#/components/responses/Problem"
         "401":
           $ref: "#/components/responses/Problem"
+    post:
+      operationId: "createAccount"
+      tags: ["accounts"]
+      summary: "Add a manual account"
+      description: "An account without a bank connection, in the personal space of the person."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/AccountCreateInput"
+      responses:
+        "201":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
   "/v1/accounts/{id}":
     get:
       operationId: "getAccount"
@@ -739,6 +769,193 @@ paths:
           $ref: "#/components/responses/Problem"
         "422":
           $ref: "#/components/responses/Problem"
+  "/v1/accounts/{id}/balance":
+    put:
+      operationId: "setAccountBalance"
+      tags: ["accounts"]
+      summary: "Set the balance"
+      description: "The balance of an account without a bank connection, as it is now. Only the person who manages it."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/BalanceInput"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  "/v1/accounts/{id}/import-preview":
+    post:
+      operationId: "previewImport"
+      tags: ["imports"]
+      summary: "Preview an import"
+      description: "What a CAMT.053 or CSV file would add. It stores nothing. Only the person who manages the account."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "multipart/form-data":
+            schema:
+              $ref: "#/components/schemas/ImportPreviewInput"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ImportPreview"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "413":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+  "/v1/accounts/{id}/imports":
+    get:
+      operationId: "listImports"
+      tags: ["imports"]
+      summary: "The imports of an account"
+      description: "Newest first, without the undone ones. Only the person who manages the account."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ImportList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: "createImport"
+      tags: ["imports"]
+      summary: "Import a file"
+      description: "Stores the new rows of the file and the doubtful ones named in include. Only the person who manages the account."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "multipart/form-data":
+            schema:
+              $ref: "#/components/schemas/ImportInput"
+      responses:
+        "201":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ImportResult"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "413":
+          $ref: "#/components/responses/Problem"
+        "422":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+  "/v1/accounts/{id}/imports/{import_id}":
+    delete:
+      operationId: "undoImport"
+      tags: ["imports"]
+      summary: "Undo an import"
+      description: "Removes the rows of the import. Rows that the bank has confirmed since stay as rows of the bank."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+        - name: "import_id"
+          in: "path"
+          required: true
+          description: "The import."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      responses:
+        "204":
+          description: "Done."
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
   "/v1/transactions":
     get:
       operationId: "listTransactions"
@@ -798,6 +1015,34 @@ paths:
         "400":
           $ref: "#/components/responses/Problem"
         "401":
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: "createTransaction"
+      tags: ["transactions"]
+      summary: "Enter a transaction"
+      description: "Only on an account without a bank connection, by the person who manages it."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/TransactionCreateInput"
+      responses:
+        "201":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
           $ref: "#/components/responses/Problem"
   "/v1/pending-transactions":
     get:
@@ -884,6 +1129,139 @@ paths:
         "401":
           $ref: "#/components/responses/Problem"
         "404":
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: "updateTransaction"
+      tags: ["transactions"]
+      summary: "Change a transaction"
+      description: "Only one that was entered by hand, by the person who manages the account."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/TransactionInput"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: "deleteTransaction"
+      tags: ["transactions"]
+      summary: "Delete a transaction"
+      description: "Only one that was entered by hand, by the person who manages the account."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      responses:
+        "204":
+          description: "Done."
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  "/v1/exports/accounts":
+    get:
+      operationId: "exportAccounts"
+      tags: ["exports"]
+      summary: "The accounts as CSV"
+      description: "The accounts the person manages."
+      responses:
+        "200":
+          description: "The answer."
+          headers:
+            Content-Disposition:
+              description: "The answer is a file to save."
+              schema:
+                type: "string"
+              example: "attachment"
+          content:
+            "text/csv":
+              schema:
+                type: "string"
+                examples: ["name,kind"]
+        "401":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+  "/v1/exports/transactions":
+    get:
+      operationId: "exportTransactions"
+      tags: ["exports"]
+      summary: "The transactions as CSV"
+      description: "Every transaction of the accounts the person manages."
+      responses:
+        "200":
+          description: "The answer."
+          headers:
+            Content-Disposition:
+              description: "The answer is a file to save."
+              schema:
+                type: "string"
+              example: "attachment"
+          content:
+            "text/csv":
+              schema:
+                type: "string"
+                examples: ["name,kind"]
+        "401":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+  "/v1/exports/data":
+    get:
+      operationId: "exportData"
+      tags: ["exports"]
+      summary: "The own data as JSON"
+      description: "The person, the bank access, the managed accounts with their rows and the own shares. No key and no session."
+      responses:
+        "200":
+          description: "The answer."
+          headers:
+            Content-Disposition:
+              description: "The answer is a file to save."
+              schema:
+                type: "string"
+              example: "attachment"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/DataExport"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "429":
           $ref: "#/components/responses/Problem"
   "/v1/auth/login":
     get:
@@ -1032,7 +1410,7 @@ components:
     ProblemCode:
       type: "string"
       description: "The stable name of an error."
-      enum: ["invalid_request", "unauthenticated", "forbidden", "not_found", "method_not_allowed", "too_large", "rate_limited", "internal", "unavailable", "household_exists", "account_already_in_household", "account_connected", "not_manager", "shares_exceed", "application_exists", "application_in_use", "application_missing", "application_rejected", "connection_not_active", "sync_limit_reached", "bank_unavailable", "bank_rate_limited"]
+      enum: ["invalid_request", "unauthenticated", "forbidden", "not_found", "method_not_allowed", "too_large", "rate_limited", "internal", "unavailable", "household_exists", "account_already_in_household", "account_connected", "not_manager", "shares_exceed", "application_exists", "application_in_use", "application_missing", "application_rejected", "connection_not_active", "sync_limit_reached", "bank_unavailable", "bank_rate_limited", "account_exists", "transaction_not_manual", "preview_changed", "import_unreadable", "import_wrong_account", "import_too_many_rows"]
     Problem:
       type: "object"
       description: "An error, as application/problem+json."
@@ -1482,7 +1860,7 @@ components:
     AccountKind:
       type: "string"
       description: "The kind of an account."
-      enum: ["current", "savings", "card", "loan", "other"]
+      enum: ["current", "savings", "card", "loan", "cash", "other"]
     Share:
       type: "object"
       description: "The part of a household account that counts for a member."
@@ -1568,7 +1946,7 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Balance"
             - type: "null"
-          description: "Null before the first sync."
+          description: "Null before a balance is known."
         my_balance:
           type: ["string", "null"]
           description: "The own part of the balance, rounded to two digits."
@@ -1646,7 +2024,7 @@ components:
     Transaction:
       type: "object"
       description: "A booked transaction."
-      required: ["id", "account_id", "account_name", "space_id", "booking_date", "value_date", "amount", "currency", "counterparty_name", "counterparty_iban", "purpose", "bank_code", "merchant_category_code"]
+      required: ["id", "account_id", "account_name", "space_id", "booking_date", "value_date", "amount", "currency", "counterparty_name", "counterparty_iban", "purpose", "bank_code", "merchant_category_code", "source"]
       properties:
         id:
           type: "string"
@@ -1706,6 +2084,8 @@ components:
           type: "string"
           description: "The merchant category code."
           examples: ["5411"]
+        source:
+          $ref: "#/components/schemas/TransactionSource"
     TransactionList:
       type: "object"
       description: "A page of Transaction entries."
@@ -1720,6 +2100,666 @@ components:
           type: ["string", "null"]
           description: "The cursor of the next page, or null on the last one."
           examples: ["01970000-0000-7000-8000-000000000001"]
+    TransactionSource:
+      type: "string"
+      description: "Where a transaction comes from: the bank, an imported file or an entry by hand."
+      enum: ["bank", "import", "manual"]
+    AccountCreateInput:
+      type: "object"
+      description: "A manual account to add."
+      required: ["name", "kind", "currency", "balance", "date"]
+      properties:
+        name:
+          type: "string"
+          description: "A name of 1 to 100 characters."
+          minLength: 1
+          maxLength: 100
+          examples: ["Cash box"]
+        kind:
+          $ref: "#/components/schemas/AccountKind"
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          pattern: "^[A-Z]{3}$"
+          examples: ["EUR"]
+        iban:
+          type: "string"
+          description: "The IBAN, or nothing. Cash has none."
+          maxLength: 50
+          examples: ["DE89370400440532013000"]
+        balance:
+          type: "string"
+          description: "The balance now."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["50.00"]
+        date:
+          type: "string"
+          description: "Today where the person is."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+    BalanceInput:
+      type: "object"
+      description: "The balance as it is now."
+      required: ["amount", "date"]
+      properties:
+        amount:
+          type: "string"
+          description: "The balance now."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["50.00"]
+        date:
+          type: "string"
+          description: "Today where the person is."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+    TransactionInput:
+      type: "object"
+      description: "A transaction entered by hand. The currency is the one of the account."
+      required: ["booking_date", "amount", "counterparty_name", "purpose"]
+      properties:
+        booking_date:
+          type: "string"
+          description: "The day of the entry."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        amount:
+          type: "string"
+          description: "Negative is spent. Not zero."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["-12.34"]
+        counterparty_name:
+          type: "string"
+          description: "The other side. One of counterparty and purpose is filled."
+          maxLength: 200
+          examples: ["Bakery"]
+        purpose:
+          type: "string"
+          description: "What it was for."
+          maxLength: 1000
+          examples: ["Bread"]
+    TransactionCreateInput:
+      type: "object"
+      description: "A transaction to enter by hand. The currency is the one of the account."
+      required: ["account_id", "booking_date", "amount", "counterparty_name", "purpose"]
+      properties:
+        account_id:
+          type: "string"
+          description: "The account."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        booking_date:
+          type: "string"
+          description: "The day of the entry."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        amount:
+          type: "string"
+          description: "Negative is spent. Not zero."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["-12.34"]
+        counterparty_name:
+          type: "string"
+          description: "The other side. One of counterparty and purpose is filled."
+          maxLength: 200
+          examples: ["Bakery"]
+        purpose:
+          type: "string"
+          description: "What it was for."
+          maxLength: 1000
+          examples: ["Bread"]
+    ImportFormat:
+      type: "string"
+      description: "The format of an imported file."
+      enum: ["csv", "camt053"]
+    CsvMapping:
+      type: "object"
+      description: "How a CSV file is read. booking_date and either amount or both debit and credit are needed. Left out means not chosen."
+      required: []
+      properties:
+        header_line:
+          type: "integer"
+          description: "The line of the header, from 1."
+          examples: [1]
+        delimiter:
+          type: "string"
+          description: "A semicolon, a comma or a tab."
+          examples: [";"]
+        date_format:
+          type: "string"
+          description: "YYYY-MM-DD, DD.MM.YYYY, DD.MM.YY, DD/MM/YYYY or MM/DD/YYYY."
+          examples: ["DD.MM.YYYY"]
+        decimal_separator:
+          type: "string"
+          description: "A comma or a point."
+          examples: [","]
+        booking_date:
+          type: "string"
+          description: "The column of the booking date."
+          examples: ["Booking date"]
+        value_date:
+          type: "string"
+          description: "The column of the value date."
+          examples: ["Value date"]
+        amount:
+          type: "string"
+          description: "The column of the signed amount."
+          examples: ["Amount"]
+        direction:
+          type: "string"
+          description: "The column that says whether an amount is spent or received."
+          examples: ["Direction"]
+        debit:
+          type: "string"
+          description: "The column of spent amounts."
+          examples: ["Debit"]
+        credit:
+          type: "string"
+          description: "The column of received amounts."
+          examples: ["Credit"]
+        currency:
+          type: "string"
+          description: "The column of the currency."
+          examples: ["Currency"]
+        counterparty_name:
+          type: "string"
+          description: "The column of the other side."
+          examples: ["Payee"]
+        counterparty_iban:
+          type: "string"
+          description: "The column of its IBAN."
+          examples: ["IBAN"]
+        purpose:
+          type: "string"
+          description: "The column of the purpose."
+          examples: ["Purpose"]
+    ImportPreviewInput:
+      type: "object"
+      description: "A file to look at."
+      required: ["file"]
+      properties:
+        file:
+          type: "string"
+          format: "binary"
+          description: "A CAMT.053 or CSV file of at most 10 MiB."
+        mapping:
+          type: "string"
+          description: "A CsvMapping as JSON, for a CSV file."
+          examples: ["{}"]
+    ImportInput:
+      type: "object"
+      description: "A file to import."
+      required: ["file", "digest"]
+      properties:
+        file:
+          type: "string"
+          format: "binary"
+          description: "A CAMT.053 or CSV file of at most 10 MiB."
+        mapping:
+          type: "string"
+          description: "A CsvMapping as JSON, for a CSV file."
+          examples: ["{}"]
+        digest:
+          type: "string"
+          description: "The digest of the preview."
+          examples: ["4bf5122f344554c53bde2ebb8cd2b7e3"]
+        include:
+          type: "string"
+          description: "The row numbers of the doubtful rows to import, as a JSON list."
+          examples: ["[3]"]
+        keep_mapping:
+          type: "boolean"
+          description: "Whether the mapping is kept for this account."
+          examples: [true]
+    ImportRow:
+      type: "object"
+      description: "A row of a file."
+      required: ["row", "booking_date", "value_date", "amount", "currency", "counterparty_name", "counterparty_iban", "purpose"]
+      properties:
+        row:
+          type: "integer"
+          description: "The line of a CSV file or the number of a CAMT entry."
+          examples: [3]
+        booking_date:
+          type: "string"
+          description: "The booking date."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        value_date:
+          type: ["string", "null"]
+          description: "The value date."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        amount:
+          type: "string"
+          description: "Negative is spent."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["-12.34"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          examples: ["EUR"]
+        counterparty_name:
+          type: "string"
+          description: "The other side."
+          examples: ["Bakery"]
+        counterparty_iban:
+          type: "string"
+          description: "Its IBAN."
+          examples: ["DE02120300000000202051"]
+        purpose:
+          type: "string"
+          description: "The purpose text."
+          examples: ["Invoice 42"]
+    ImportStoredRow:
+      type: "object"
+      description: "A stored transaction that a row resembles."
+      required: ["id", "booking_date", "amount", "currency", "counterparty_name", "purpose", "source"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        booking_date:
+          type: "string"
+          description: "The booking date."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        amount:
+          type: "string"
+          description: "Negative is spent."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["-12.34"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          examples: ["EUR"]
+        counterparty_name:
+          type: "string"
+          description: "The other side."
+          examples: ["Bakery"]
+        purpose:
+          type: "string"
+          description: "The purpose text."
+          examples: ["Invoice 42"]
+        source:
+          $ref: "#/components/schemas/TransactionSource"
+    ImportDoubt:
+      type: "object"
+      description: "A row that may already be stored."
+      required: ["row", "stored"]
+      properties:
+        row:
+          $ref: "#/components/schemas/ImportRow"
+        stored:
+          $ref: "#/components/schemas/ImportStoredRow"
+    ImportUnreadableRow:
+      type: "object"
+      description: "A row that cannot be read. It is never stored."
+      required: ["line", "field"]
+      properties:
+        line:
+          type: "integer"
+          description: "The line of the file."
+          examples: [12]
+        field:
+          type: "string"
+          description: "The field that cannot be read, or quote when a quotation mark out of place breaks the line."
+          examples: ["booking_date"]
+    ImportCounts:
+      type: "object"
+      description: "How many rows of each state the file has."
+      required: ["new", "known", "doubtful", "unreadable"]
+      properties:
+        new:
+          type: "integer"
+          description: "Not stored yet."
+          examples: [10]
+        known:
+          type: "integer"
+          description: "Already imported."
+          examples: [0]
+        doubtful:
+          type: "integer"
+          description: "Like a stored row."
+          examples: [1]
+        unreadable:
+          type: "integer"
+          description: "Cannot be read."
+          examples: [1]
+    ImportPreview:
+      type: "object"
+      description: "What a file would add."
+      required: ["format", "columns", "mapping", "mapping_complete", "counts", "sample", "doubtful", "unreadable", "digest"]
+      properties:
+        format:
+          $ref: "#/components/schemas/ImportFormat"
+        columns:
+          type: "array"
+          description: "The header names of a CSV file."
+          items:
+            type: "string"
+            examples: ["Amount"]
+        mapping:
+          oneOf:
+            - $ref: "#/components/schemas/CsvMapping"
+            - type: "null"
+          description: "The mapping that was used, or null for CAMT."
+        mapping_complete:
+          type: "boolean"
+          description: "Whether the file can be imported with this mapping."
+          examples: [true]
+        counts:
+          $ref: "#/components/schemas/ImportCounts"
+        sample:
+          type: "array"
+          description: "The first 20 new rows."
+          items:
+            $ref: "#/components/schemas/ImportRow"
+        doubtful:
+          type: "array"
+          description: "Every doubtful row."
+          items:
+            $ref: "#/components/schemas/ImportDoubt"
+        unreadable:
+          type: "array"
+          description: "The first 50 unreadable rows."
+          items:
+            $ref: "#/components/schemas/ImportUnreadableRow"
+        digest:
+          type: "string"
+          description: "Names what was shown. The import sends it back."
+          examples: ["4bf5122f344554c53bde2ebb8cd2b7e3"]
+    Import:
+      type: "object"
+      description: "One import of a file."
+      required: ["id", "created_at", "format", "inserted", "first_date", "last_date"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        created_at:
+          type: "string"
+          description: "When it was imported."
+          format: "date-time"
+          examples: ["2026-01-15T08:00:00Z"]
+        format:
+          $ref: "#/components/schemas/ImportFormat"
+        inserted:
+          type: "integer"
+          description: "The stored rows."
+          examples: [12]
+        first_date:
+          type: ["string", "null"]
+          description: "The first booking date."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-01"]
+        last_date:
+          type: ["string", "null"]
+          description: "The last booking date."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-31"]
+    ImportList:
+      type: "object"
+      description: "A page of Import entries."
+      required: ["items", "next_cursor"]
+      properties:
+        items:
+          type: "array"
+          description: "The entries of this page."
+          items:
+            $ref: "#/components/schemas/Import"
+        next_cursor:
+          type: ["string", "null"]
+          description: "The cursor of the next page, or null on the last one."
+          examples: ["01970000-0000-7000-8000-000000000001"]
+    ImportResult:
+      type: "object"
+      description: "What an import stored."
+      required: ["import_id", "inserted"]
+      properties:
+        import_id:
+          type: ["string", "null"]
+          description: "The import, or null when no row was stored."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        inserted:
+          type: "integer"
+          description: "The stored rows."
+          examples: [12]
+    ExportPerson:
+      type: "object"
+      description: "The person."
+      required: ["email", "name"]
+      properties:
+        email:
+          type: "string"
+          description: "The address."
+          examples: ["user@example.com"]
+        name:
+          type: "string"
+          description: "The name."
+          examples: ["Alex"]
+    ExportHousehold:
+      type: "object"
+      description: "The household of the person."
+      required: ["name"]
+      properties:
+        name:
+          type: "string"
+          description: "Its name."
+          examples: ["Home"]
+    ExportConnection:
+      type: "object"
+      description: "A bank connection without its session."
+      required: ["id", "bank_name", "bank_country", "state", "consent_expires_at", "last_synced_at"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        bank_name:
+          type: "string"
+          description: "The bank."
+          examples: ["Stub Bank"]
+        bank_country:
+          type: "string"
+          description: "The country."
+          examples: ["DE"]
+        state:
+          $ref: "#/components/schemas/ConnectionState"
+        consent_expires_at:
+          type: ["string", "null"]
+          description: "When the consent ends."
+          format: "date-time"
+          examples: ["2026-01-15T08:00:00Z"]
+        last_synced_at:
+          type: ["string", "null"]
+          description: "The last sync."
+          format: "date-time"
+          examples: ["2026-01-15T08:00:00Z"]
+    ExportTransaction:
+      type: "object"
+      description: "A transaction of a managed account."
+      required: ["id", "booking_date", "value_date", "amount", "currency", "counterparty_name", "counterparty_iban", "purpose", "bank_code", "merchant_category_code", "source"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        booking_date:
+          type: "string"
+          description: "The booking date."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        value_date:
+          type: ["string", "null"]
+          description: "The value date."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        amount:
+          type: "string"
+          description: "Negative is spent."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["-12.34"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          examples: ["EUR"]
+        counterparty_name:
+          type: "string"
+          description: "The other side."
+          examples: ["Bakery"]
+        counterparty_iban:
+          type: "string"
+          description: "Its IBAN."
+          examples: ["DE02120300000000202051"]
+        purpose:
+          type: "string"
+          description: "The purpose text."
+          examples: ["Invoice 42"]
+        bank_code:
+          type: "string"
+          description: "The code of the bank."
+          examples: ["PMNT"]
+        merchant_category_code:
+          type: "string"
+          description: "The merchant category code."
+          examples: ["5411"]
+        source:
+          $ref: "#/components/schemas/TransactionSource"
+    ExportImport:
+      type: "object"
+      description: "An import, also an undone one."
+      required: ["id", "created_at", "format", "inserted", "first_date", "last_date", "undone_at"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        created_at:
+          type: "string"
+          description: "When it was imported."
+          format: "date-time"
+          examples: ["2026-01-15T08:00:00Z"]
+        format:
+          $ref: "#/components/schemas/ImportFormat"
+        inserted:
+          type: "integer"
+          description: "The stored rows."
+          examples: [12]
+        first_date:
+          type: ["string", "null"]
+          description: "The first booking date."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-01"]
+        last_date:
+          type: ["string", "null"]
+          description: "The last booking date."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-31"]
+        undone_at:
+          type: ["string", "null"]
+          description: "When it was undone."
+          format: "date-time"
+          examples: ["2026-01-15T08:00:00Z"]
+    ExportAccount:
+      type: "object"
+      description: "A managed account with its rows."
+      required: ["id", "name", "kind", "currency", "iban", "space", "balances", "transactions", "imports", "csv_mapping"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        name:
+          type: "string"
+          description: "The name."
+          examples: ["Cash box"]
+        kind:
+          $ref: "#/components/schemas/AccountKind"
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          examples: ["EUR"]
+        iban:
+          type: ["string", "null"]
+          description: "The IBAN."
+          examples: ["DE89370400440532013000"]
+        space:
+          $ref: "#/components/schemas/SpaceRef"
+        balances:
+          type: "array"
+          description: "Every stored balance."
+          items:
+            $ref: "#/components/schemas/Balance"
+        transactions:
+          type: "array"
+          description: "Every transaction."
+          items:
+            $ref: "#/components/schemas/ExportTransaction"
+        imports:
+          type: "array"
+          description: "Every import."
+          items:
+            $ref: "#/components/schemas/ExportImport"
+        csv_mapping:
+          oneOf:
+            - $ref: "#/components/schemas/CsvMapping"
+            - type: "null"
+          description: "The kept CSV mapping, or null."
+    ExportShare:
+      type: "object"
+      description: "The own share of a household account."
+      required: ["account_id", "percent"]
+      properties:
+        account_id:
+          type: "string"
+          description: "The account."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        percent:
+          type: "string"
+          description: "The share in percent."
+          examples: ["50.00"]
+    DataExport:
+      type: "object"
+      description: "The own data."
+      required: ["person", "household", "bank_applications", "bank_connections", "accounts", "shares"]
+      properties:
+        person:
+          $ref: "#/components/schemas/ExportPerson"
+        household:
+          oneOf:
+            - $ref: "#/components/schemas/ExportHousehold"
+            - type: "null"
+          description: "The household, or null."
+        bank_applications:
+          type: "array"
+          description: "The bank applications without the private key."
+          items:
+            $ref: "#/components/schemas/BankApplication"
+        bank_connections:
+          type: "array"
+          description: "The bank connections without the session."
+          items:
+            $ref: "#/components/schemas/ExportConnection"
+        accounts:
+          type: "array"
+          description: "The accounts the person manages."
+          items:
+            $ref: "#/components/schemas/ExportAccount"
+        shares:
+          type: "array"
+          description: "The own shares."
+          items:
+            $ref: "#/components/schemas/ExportShare"
     PendingTransaction:
       type: "object"
       description: "A transaction the bank has announced and not booked."

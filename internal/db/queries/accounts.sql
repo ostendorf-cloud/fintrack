@@ -1,13 +1,15 @@
 -- SPDX-License-Identifier: Elastic-2.0
 
 -- name: ListAccounts :many
--- The accounts of the spaces of a person, each with its latest balance, the own share and the own
--- part of the balance. A personal account counts in full. numeric rounds half away from zero.
+-- The accounts of the spaces of a person, each with its balance, the own share and the own part of
+-- the balance. The balance is the latest stored one plus the imported and hand entered rows after
+-- its day that no bank entry stands for: a bank balance already holds the rows of the bank.
+-- A personal account counts in full. numeric rounds half away from zero.
 SELECT a.id, a.name, a.kind, a.currency, a.iban, a.managed_by, u.name AS manager_name, u.email AS manager_email,
        s.id AS space_id, s.kind AS space_kind, s.name AS space_name,
-       COALESCE(b.amount::text, '')::text AS balance, COALESCE(b.as_of::text, '')::text AS balance_as_of,
+       COALESCE((b.amount + m.total)::text, '')::text AS balance, COALESCE(GREATEST(b.as_of, m.last)::text, '')::text AS balance_as_of,
        (CASE WHEN s.kind = 'personal' THEN 100 ELSE COALESCE(sh.percent, 0) END)::numeric(5, 2)::text AS my_share_percent,
-       COALESCE(round(b.amount * (CASE WHEN s.kind = 'personal' THEN 100 ELSE COALESCE(sh.percent, 0) END) / 100, 2)::text, '')::text AS my_balance
+       COALESCE(round((b.amount + m.total) * (CASE WHEN s.kind = 'personal' THEN 100 ELSE COALESCE(sh.percent, 0) END) / 100, 2)::text, '')::text AS my_balance
 FROM accounts a
 JOIN spaces s ON s.id = a.space_id
 JOIN users u ON u.id = a.managed_by
@@ -15,6 +17,11 @@ LEFT JOIN account_shares sh ON sh.account_id = a.id AND sh.user_id = sqlc.arg(us
 LEFT JOIN LATERAL (
     SELECT amount, as_of FROM balances WHERE balances.account_id = a.id ORDER BY as_of DESC LIMIT 1
 ) b ON true
+LEFT JOIN LATERAL (
+    SELECT COALESCE(sum(t.amount), 0) AS total, max(t.booking_date) AS last FROM transactions t
+    WHERE t.account_id = a.id AND t.booking_date > b.as_of AND t.currency = a.currency
+      AND t.source <> 'bank' AND t.matched_key IS NULL
+) m ON true
 WHERE a.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = sqlc.arg(user_id))
   AND (sqlc.narg('id')::uuid IS NULL OR a.id = sqlc.narg('id'))
 ORDER BY s.kind DESC, a.name, a.id
@@ -83,7 +90,7 @@ LIMIT 500;
 -- name: ListTransactions :many
 SELECT t.id, t.account_id, a.name AS account_name, t.space_id, t.booking_date::text AS booking_date,
        COALESCE(t.value_date::text, '')::text AS value_date, t.amount::text AS amount, t.currency,
-       t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code
+       t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code, t.source
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
 WHERE t.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = sqlc.arg(user_id))
@@ -113,3 +120,40 @@ WHERE p.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = sq
        OR p.counterparty_name ILIKE sqlc.narg('search') OR p.purpose ILIKE sqlc.narg('search'))
 ORDER BY p.entry_date DESC, p.id DESC
 LIMIT 500;
+
+-- name: SetManualBalance :exec
+-- The balance a person counted is stored for the day before theirs, or for the day of the latest
+-- stored balance when that is later, without the rows after that day, so they still change it.
+WITH day AS (
+    SELECT GREATEST(CAST(CAST(sqlc.arg(date) AS text) AS date) - 1,
+        (SELECT max(b.as_of) FROM balances b WHERE b.account_id = sqlc.arg(account_id))) AS as_of
+)
+INSERT INTO balances (id, space_id, account_id, as_of, amount, currency)
+SELECT sqlc.arg(id)::uuid, sqlc.arg(space_id)::uuid, sqlc.arg(account_id)::uuid, day.as_of,
+    CAST(CAST(sqlc.arg(amount) AS text) AS numeric) - COALESCE((
+        SELECT sum(t.amount) FROM transactions t
+        WHERE t.account_id = sqlc.arg(account_id) AND t.booking_date > day.as_of
+          AND t.currency = sqlc.arg(currency)::text AND t.source <> 'bank' AND t.matched_key IS NULL), 0),
+    sqlc.arg(currency)::text
+FROM day
+ON CONFLICT (account_id, as_of) DO UPDATE
+SET amount = excluded.amount, currency = excluded.currency, import_id = NULL, updated_at = now();
+
+-- name: InsertManualTransaction :exec
+INSERT INTO transactions (id, space_id, account_id, source, source_key, booking_date, amount, currency,
+    counterparty_name, purpose, raw_payload, key_id)
+VALUES (sqlc.arg(id), sqlc.arg(space_id), sqlc.arg(account_id), 'manual', sqlc.arg(source_key),
+    CAST(CAST(sqlc.arg(booking_date) AS text) AS date), CAST(CAST(sqlc.arg(amount) AS text) AS numeric), sqlc.arg(currency),
+    sqlc.arg(counterparty_name), sqlc.arg(purpose), sqlc.arg(raw_payload), sqlc.arg(key_id));
+
+-- name: GetTransactionOrigin :one
+SELECT source FROM transactions WHERE account_id = @account_id AND id = @id;
+
+-- name: UpdateManualTransaction :exec
+UPDATE transactions
+SET booking_date = CAST(CAST(sqlc.arg(booking_date) AS text) AS date), amount = CAST(CAST(sqlc.arg(amount) AS text) AS numeric),
+    counterparty_name = sqlc.arg(counterparty_name), purpose = sqlc.arg(purpose), updated_at = now()
+WHERE account_id = sqlc.arg(account_id) AND id = sqlc.arg(id) AND source = 'manual';
+
+-- name: DeleteManualTransaction :exec
+DELETE FROM transactions WHERE account_id = @account_id AND id = @id AND source = 'manual';

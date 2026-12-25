@@ -343,6 +343,11 @@ func (w *Worker) write(ctx context.Context, r run, accountID uuid.UUID, rows int
 
 func (w *Worker) insert(ctx context.Context, q *sqlcgen.Queries, spaceID, accountID uuid.UUID, from string, batch []bank.Transaction, seen map[string]int) (int, error) {
 	inserted := 0
+	// An imported row may stand for an entry of this batch.
+	imported, err := q.HasUnmatchedImports(ctx, accountID)
+	if err != nil {
+		return 0, fmt.Errorf("look for imported rows: %w", err)
+	}
 	for _, t := range batch {
 		// Only booked entries are kept, and none before the start that was asked.
 		if !t.Booked || (from != "" && t.BookingDate < from) {
@@ -350,22 +355,24 @@ func (w *Worker) insert(ctx context.Context, q *sqlcgen.Queries, spaceID, accoun
 		}
 		tuple := Tuple(t)
 		seen[tuple]++
+		key := SourceKey(tuple, seen[tuple])
+		if imported {
+			matched, err := w.match(ctx, q, accountID, key, t)
+			if err != nil {
+				return 0, err
+			}
+			if matched {
+				continue
+			}
+		}
 		id := uuid.Must(uuid.NewV7())
-		raw := t.Raw
-		if len(raw) == 0 {
-			raw = json.RawMessage("{}")
-		}
-		sealed, keyID, err := w.o.Cipher.Seal(secret.String(raw), "transaction:"+id.String())
+		sealed, keyID, err := w.seal(id, t)
 		if err != nil {
-			return 0, fmt.Errorf("seal an entry: %w", err)
-		}
-		var valueDate *string
-		if t.ValueDate != "" {
-			valueDate = &t.ValueDate
+			return 0, err
 		}
 		n, err := q.InsertTransaction(ctx, sqlcgen.InsertTransactionParams{
-			ID: id, SpaceID: spaceID, AccountID: accountID, SourceKey: SourceKey(tuple, seen[tuple]),
-			BookingDate: t.BookingDate, ValueDate: valueDate, Amount: t.Amount, Currency: t.Currency,
+			ID: id, SpaceID: spaceID, AccountID: accountID, SourceKey: key,
+			BookingDate: t.BookingDate, ValueDate: valueDate(t), Amount: t.Amount, Currency: t.Currency,
 			CounterpartyName: clean(t.CounterpartyName), CounterpartyIban: clean(t.CounterpartyIBAN), Purpose: clean(t.Purpose),
 			BankCode: clean(t.BankCode), MerchantCategoryCode: clean(t.MerchantCategoryCode),
 			RawPayload: sealed, KeyID: keyID,
@@ -376,6 +383,60 @@ func (w *Worker) insert(ctx context.Context, q *sqlcgen.Queries, spaceID, accoun
 		inserted += int(n)
 	}
 	return inserted, nil
+}
+
+// match lets the oldest imported row with the day, amount and currency of an entry stand for it, so
+// the booking is not stored twice. An entry that is already stored matches nothing.
+func (w *Worker) match(ctx context.Context, q *sqlcgen.Queries, accountID uuid.UUID, key string, t bank.Transaction) (bool, error) {
+	stored, err := q.IsKeyStored(ctx, sqlcgen.IsKeyStoredParams{AccountID: accountID, Key: key})
+	if err != nil {
+		return false, fmt.Errorf("look for an entry: %w", err)
+	}
+	if stored {
+		return false, nil
+	}
+	id, err := q.FindUnmatchedImport(ctx, sqlcgen.FindUnmatchedImportParams{
+		AccountID: accountID, BookingDate: t.BookingDate, Amount: t.Amount, Currency: t.Currency,
+	})
+	if db.IsNoRows(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("look for an imported row: %w", err)
+	}
+	sealed, keyID, err := w.seal(id, t)
+	if err != nil {
+		return false, err
+	}
+	if err := q.MatchImport(ctx, sqlcgen.MatchImportParams{
+		AccountID: accountID, ID: id, MatchedKey: key, ValueDate: valueDate(t),
+		CounterpartyName: clean(t.CounterpartyName), CounterpartyIban: clean(t.CounterpartyIBAN), Purpose: clean(t.Purpose),
+		BankCode: clean(t.BankCode), MerchantCategoryCode: clean(t.MerchantCategoryCode),
+		RawPayload: sealed, KeyID: keyID,
+	}); err != nil {
+		return false, fmt.Errorf("match an imported row: %w", err)
+	}
+	return true, nil
+}
+
+// seal seals what the bank sent for the row with this id.
+func (w *Worker) seal(id uuid.UUID, t bank.Transaction) ([]byte, string, error) {
+	raw := t.Raw
+	if len(raw) == 0 {
+		raw = json.RawMessage("{}")
+	}
+	sealed, keyID, err := w.o.Cipher.Seal(secret.String(raw), "transaction:"+id.String())
+	if err != nil {
+		return nil, "", fmt.Errorf("seal an entry: %w", err)
+	}
+	return sealed, keyID, nil
+}
+
+func valueDate(t bank.Transaction) *string {
+	if t.ValueDate == "" {
+		return nil
+	}
+	return &t.ValueDate
 }
 
 // clean removes the zero byte, which PostgreSQL does not store in text.

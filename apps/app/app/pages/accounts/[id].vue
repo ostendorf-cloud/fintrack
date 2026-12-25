@@ -1,14 +1,15 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { ArrowLeft } from '@lucide/vue'
+import type { Transaction } from '@fintrack/api-client'
 
 const { t } = useI18n()
 const route = useRoute()
 const localePath = useLocalePath()
 const session = useSessionStore()
 const notify = useNotify()
-const { money, day, dateTime } = useFormat()
-const { renameAccount, deleteAccount } = useMutations()
+const { money, signedMoney, day, dateTime } = useFormat()
+const { renameAccount, deleteAccount, removeTransaction } = useMutations()
 
 const id = computed(() => String(route.params.id))
 const query = useAccountQuery(id)
@@ -35,6 +36,32 @@ const name = ref('')
 const nameError = ref<string>()
 const renameFailure = ref<unknown>(null)
 const deleteOpen = ref(false)
+
+const balanceOpen = ref(false)
+const entryOpen = ref(false)
+const entry = ref<Transaction | null>(null)
+const removeOpen = ref(false)
+const removeTarget = ref<Transaction | null>(null)
+
+function startEntry(item: Transaction | null) {
+  entry.value = item
+  entryOpen.value = true
+}
+
+function askRemove(item: Transaction) {
+  removeTarget.value = item
+  removeOpen.value = true
+}
+
+async function removeEntry() {
+  if (!removeTarget.value) return
+  try {
+    await removeTransaction.mutateAsync(removeTarget.value.id)
+    notify.success(t('transactions.removed'))
+  } catch (error) {
+    notify.failure(error)
+  }
+}
 
 function startRename() {
   name.value = account.value?.name ?? ''
@@ -89,9 +116,20 @@ async function remove() {
       </p>
     </template>
     <template #actions>
-      <UiButton v-if="account && manager" variant="outline" class="max-md:h-11" @click="startRename">
-        {{ t('account.rename.action') }}
-      </UiButton>
+      <template v-if="account && manager">
+        <UiButton v-if="!account.connected" class="max-md:h-11" @click="startEntry(null)">
+          {{ t('transactions.add') }}
+        </UiButton>
+        <UiButton v-if="!account.connected" variant="outline" class="max-md:h-11" @click="balanceOpen = true">
+          {{ t('account.setBalance.action') }}
+        </UiButton>
+        <UiButton as-child variant="outline" class="max-md:h-11">
+          <NuxtLink :to="localePath(`/import/${account.id}`)">{{ t('account.import') }}</NuxtLink>
+        </UiButton>
+        <UiButton variant="outline" class="max-md:h-11" @click="startRename">
+          {{ t('account.rename.action') }}
+        </UiButton>
+      </template>
     </template>
 
     <div v-if="account" class="flex flex-col gap-6">
@@ -166,9 +204,14 @@ async function remove() {
           :label="t('transactions.booked')"
           :more="transactions.hasNextPage.value"
           :busy="transactions.asyncStatus.value === 'loading'"
+          :editable="manager"
           @more="transactions.loadNextPage()"
+          @edit="startEntry"
+          @remove="askRemove"
         />
       </section>
+
+      <ImportList v-if="manager" :account-id="account.id" />
 
       <section v-if="manager" aria-labelledby="account-delete" class="flex max-w-2xl flex-col gap-2">
         <h2 id="account-delete" class="font-semibold">{{ t('account.delete.title') }}</h2>
@@ -195,6 +238,24 @@ async function remove() {
     </div>
 
     <template #dialogs>
+      <template v-if="account && manager">
+        <BalanceDialog v-model:open="balanceOpen" :account="account" />
+        <TransactionDialog v-model:open="entryOpen" :account-id="account.id" :transaction="entry" />
+        <ConfirmDialog
+          v-model:open="removeOpen"
+          :title="
+            t('transactions.confirmTitle', { date: removeTarget ? day(removeTarget.booking_date) : '' })
+          "
+          :description="
+            t('transactions.confirmText', {
+              amount: removeTarget ? signedMoney(removeTarget.amount, removeTarget.currency) : '',
+              name: removeTarget?.counterparty_name || removeTarget?.purpose || '',
+            })
+          "
+          :confirm-label="t('transactions.remove')"
+          @confirm="removeEntry"
+        />
+      </template>
       <FormDialog
         v-model:open="renameOpen"
         :title="t('account.rename.action')"

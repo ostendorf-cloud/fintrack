@@ -261,6 +261,91 @@ test.describe('signed in', () => {
     )
   })
 
+  test('keeps a manual account with an entry', async ({ page, request }) => {
+    await mock(request, 'empty')
+    await page.goto('/en-US')
+    await page.getByRole('button', { name: 'Add account' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'Add account' }).click()
+    await expect(dialog.getByText('Fill in this field.')).toBeVisible()
+    await dialog.getByLabel('Name').fill('Cash box')
+    await dialog.getByLabel('Balance today').fill('50.25')
+    await expectAccessible(page)
+    await dialog.getByRole('button', { name: 'Add account' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Cash box' })).toBeVisible()
+    expect(await sent(request)).toMatchObject({ kind: 'cash', currency: 'EUR', balance: '50.25' })
+
+    await page.getByRole('button', { name: 'Set balance' }).click()
+    await dialog.getByLabel('Balance today').fill('1,200')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(dialog).toBeHidden()
+    expect((await sent(request)).amount).toBe('1200')
+
+    await page.getByRole('button', { name: 'Add transaction' }).click()
+    await dialog.getByLabel('Amount').fill('3.50')
+    await dialog.getByLabel('Name').fill('Ice cream')
+    await expectAccessible(page)
+    await dialog.getByRole('button', { name: 'Add transaction' }).click()
+    await expect(dialog).toBeHidden()
+    expect((await sent(request)).amount).toBe('-3.50')
+    const row = page.getByRole('listitem').filter({ hasText: 'Ice cream' })
+    await expect(row).toContainText('Entered by hand')
+
+    await row.getByRole('button', { name: /^Change Ice cream/ }).click()
+    await expect(dialog.getByLabel('Amount')).toHaveValue('3.50')
+    await dialog.getByRole('combobox', { name: 'Money' }).selectOption('received')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(row).toContainText('+€3.50')
+    await expectAccessible(page)
+    await row.getByRole('button', { name: /^Delete Ice cream/ }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click()
+    await expect(row).toHaveCount(0)
+  })
+
+  test('imports a CSV file with a mapping and a doubtful row, and undoes it', async ({ page, request }) => {
+    await page.goto(`/en-US/accounts/${savings}`)
+    await page.getByRole('link', { name: 'Import file' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Import into Holiday savings' })).toBeVisible()
+    await page.getByLabel('File from your bank').setInputFiles({
+      name: 'turnover.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from('Day;Payee;Amount\n'),
+    })
+    await expect(page.getByText('Choose the booking date, the date format')).toBeVisible()
+    await page.getByRole('combobox', { name: 'Date format' }).selectOption('DD.MM.YYYY')
+    await page.getByRole('button', { name: 'Update preview' }).click()
+    await expect(page.getByRole('button', { name: 'Import 2 transactions' })).toBeVisible()
+    await expect(page.getByText('Row 5: unreadable field Amount')).toBeVisible()
+    await expect(page.getByText('Corner Bakery')).toBeVisible()
+    await expectAccessible(page)
+    await page.getByRole('checkbox', { name: 'Import row 4' }).click()
+    await page.getByRole('button', { name: 'Import 3 transactions' }).click()
+    await expect(page).toHaveURL(`/en-US/accounts/${savings}`)
+    const fields = await sent(request)
+    expect(fields.include).toBe('[4]')
+    expect(fields.digest).toBe('digest-1')
+    expect(JSON.parse(fields.mapping).date_format).toBe('DD.MM.YYYY')
+
+    await expectAccessible(page)
+    await page.getByRole('button', { name: /^Undo import of/ }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Undo import' }).click()
+    await expect(page.getByText('No file is imported.')).toBeVisible()
+  })
+
+  test('downloads the three exports', async ({ page }) => {
+    await page.goto('/en-US/settings')
+    for (const [button, name] of [
+      ['Download accounts (CSV)', 'accounts.csv'],
+      ['Download transactions (CSV)', 'transactions.csv'],
+      ['Download all data (JSON)', 'data.json'],
+    ] as const) {
+      const download = page.waitForEvent('download')
+      await page.getByRole('button', { name: button }).click()
+      expect((await download).suggestedFilename()).toBe(name)
+    }
+    await expectAccessible(page)
+  })
+
   test('deletes the own account after a confirmation', async ({ page }) => {
     await page.goto('/de-DE/settings')
     await expectAccessible(page)
@@ -276,6 +361,8 @@ test.describe('signed in', () => {
         for (const path of [
           '',
           `/accounts/${joint}`,
+          `/accounts/${savings}`,
+          `/import/${savings}`,
           '/transactions',
           '/household',
           '/bank-access',

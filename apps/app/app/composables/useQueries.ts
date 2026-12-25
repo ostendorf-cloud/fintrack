@@ -34,6 +34,24 @@ export function useAccountQuery(id: MaybeRefOrGetter<string>) {
   })
 }
 
+/** The imports of an account. Only its manager may read them. */
+export function useImportsQuery(id: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['imports', toValue(id)],
+    enabled: () => toValue(enabled),
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(
+          await $api.GET('/v1/accounts/{id}/imports', {
+            params: { path: { id: toValue(id) }, query: { limit, cursor } },
+            signal,
+          }),
+        ),
+      ),
+  })
+}
+
 /** The transactions, newest first, one page at a time. */
 export function useTransactionsQuery(filters: MaybeRefOrGetter<TransactionFilters>) {
   const { $api } = useNuxtApp()

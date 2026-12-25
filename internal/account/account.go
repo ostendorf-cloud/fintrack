@@ -22,6 +22,7 @@ import (
 	"github.com/ostendorf-cloud/fintrack/internal/fault"
 	"github.com/ostendorf-cloud/fintrack/internal/household"
 	"github.com/ostendorf-cloud/fintrack/internal/page"
+	"github.com/ostendorf-cloud/fintrack/internal/seal"
 )
 
 // hundred is 100 percent in hundredths.
@@ -47,10 +48,20 @@ type Account struct {
 }
 
 // Service reads and changes accounts.
-type Service struct{ pool *pgxpool.Pool }
+type Service struct {
+	pool   *pgxpool.Pool
+	cipher *seal.Cipher
+	now    func() time.Time
+}
 
-// New builds a Service.
-func New(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
+// New builds a Service. The cipher seals the payload of a transaction entered by hand. now is the
+// clock, time.Now when nil.
+func New(pool *pgxpool.Pool, cipher *seal.Cipher, now func() time.Time) *Service {
+	if now == nil {
+		now = time.Now
+	}
+	return &Service{pool: pool, cipher: cipher, now: now}
+}
 
 var percentPattern = regexp.MustCompile(`^(100(\.0{1,2})?|[0-9]{1,2}(\.[0-9]{1,2})?)$`)
 
@@ -173,18 +184,33 @@ func lock(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) (sqlcge
 	return row, nil
 }
 
+// CheckManaged is LockManaged for a read, which takes no lock.
+func CheckManaged(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) error {
+	a, err := one(ctx, q, userID, id)
+	if err == nil && a.ManagedBy != userID {
+		err = fault.NotManager
+	}
+	return err
+}
+
+// LockManaged locks an account for a change that only its manager may make. An account that is not
+// visible is not found.
+func LockManaged(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) (sqlcgen.LockAccountRow, error) {
+	row, err := lock(ctx, q, userID, id)
+	if err == nil && row.ManagedBy != userID {
+		err = fault.NotManager
+	}
+	return row, err
+}
+
 // Rename changes the name. Only the manager may.
 func (s *Service) Rename(ctx context.Context, userID, id uuid.UUID, name string) (a Account, err error) {
 	if name, err = household.Name(name); err != nil {
 		return a, err
 	}
 	err = db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
-		row, err := lock(ctx, q, userID, id)
-		if err != nil {
+		if _, err := LockManaged(ctx, q, userID, id); err != nil {
 			return err
-		}
-		if row.ManagedBy != userID {
-			return fault.NotManager
 		}
 		if err := q.RenameAccount(ctx, sqlcgen.RenameAccountParams{ID: id, Name: name}); err != nil {
 			return fmt.Errorf("rename the account: %w", err)

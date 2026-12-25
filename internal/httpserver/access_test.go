@@ -51,7 +51,7 @@ func TestEveryProtectedRouteNeedsASessionAndTheOrigin(t *testing.T) {
 		if slices.Contains(public, r.path) {
 			continue
 		}
-		path := strings.NewReplacer("{id}", id, "{invitation_id}", id).Replace(r.path)
+		path := strings.NewReplacer("{id}", id, "{invitation_id}", id, "{import_id}", id).Replace(r.path)
 		if path == "/v1/banks" {
 			path += "?country=DE"
 		}
@@ -85,6 +85,11 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 	transaction := anna.transactions("&account_id=" + private.Id.String())[0].Id.String()
 	member.addApplication()
 	stranger.addApplication()
+	file := upload{file: "Date,Amount\n2026-01-15,-1.00\n"}
+	imported := anna.importFile(private.Id.String(), file)
+	var manual gen.Transaction
+	cash := anna.manualAccount("Cash", "cash", "1")
+	anna.do(http.MethodPost, "/v1/transactions", entry(cash.Id, "-1", "x"), http.StatusCreated, &manual)
 
 	ids := map[string]string{
 		"/v1/accounts/": private.Id.String(), "/v1/transactions/": transaction, "/v1/bank-connections/": c.Id.String(),
@@ -93,7 +98,12 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 	bodies := map[string]any{
 		"PATCH /v1/accounts/{id}": map[string]any{"name": "x"}, "PUT /v1/accounts/{id}/assignment": map[string]any{"household_id": nil},
 		"POST /v1/bank-connections/{id}/authorize": map[string]any{"locale": "en-US"}, "PATCH /v1/households/{id}": map[string]any{"name": "x"},
-		"POST /v1/households/{id}/invitations": map[string]any{"email": "y@example.org"},
+		"POST /v1/households/{id}/invitations":  map[string]any{"email": "y@example.org"},
+		"PUT /v1/accounts/{id}/balance":         map[string]any{"amount": "1", "date": today()},
+		"PUT /v1/transactions/{id}":             change("-2", "x"),
+		"DELETE /v1/transactions/{id}":          nil,
+		"POST /v1/accounts/{id}/import-preview": file,
+		"POST /v1/accounts/{id}/imports":        upload{file: file.file, fields: map[string]string{"digest": "x"}},
 	}
 	called := 0
 	for _, r := range routes(t) {
@@ -105,7 +115,7 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 		if !ok {
 			t.Fatalf("no object for %s", r.path)
 		}
-		path := strings.NewReplacer("{id}", id, "{invitation_id}", invitation.Id.String()).Replace(r.path)
+		path := strings.NewReplacer("{id}", id, "{invitation_id}", invitation.Id.String(), "{import_id}", imported.String()).Replace(r.path)
 		callers := []*person{stranger}
 		// The household is shared with the member.
 		if prefix != "/v1/households/" {
@@ -118,7 +128,12 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 			}
 		}
 	}
-	if called < 20 {
+	for _, p := range []*person{stranger, member} {
+		p.refused(http.MethodPut, "/v1/transactions/"+manual.Id.String(), change("-2", "x"), http.StatusNotFound, "not_found")
+		p.refused(http.MethodDelete, "/v1/transactions/"+manual.Id.String(), nil, http.StatusNotFound, "not_found")
+		p.refused(http.MethodPost, "/v1/transactions", entry(cash.Id, "-1", "x"), http.StatusNotFound, "not_found")
+	}
+	if called < 30 {
 		t.Errorf("only %d calls", called)
 	}
 	if len(member.transactions("&account_id="+private.Id.String())) != 0 {

@@ -70,6 +70,7 @@
     "savings": "Sparkonto",
     "card": "Karte",
     "loan": "Kredit",
+    "cash": "Bargeld",
     "other": "Sonstiges Konto"
   },
   "connectionState": {
@@ -94,7 +95,7 @@
   "accounts": {
     "title": "Konten",
     "personal": "Persönlich",
-    "personalEmpty": "Du hast kein persönliches Konto. Verbinde eine Bank auf der Seite Bankzugang.",
+    "personalEmpty": "Du hast kein persönliches Konto. Lege eins an oder verbinde eine Bank auf der Seite Bankzugang.",
     "householdEmpty": "Noch gehört kein Konto zum Haushalt. Öffne eines deiner Konten, um es hinzuzufügen.",
     "truncated": "Die Liste zeigt die ersten {count} Konten.",
     "managedBy": "verwaltet von {name}",
@@ -110,8 +111,23 @@
     },
     "empty": {
       "title": "Noch keine Konten",
-      "text": "Hier stehen deine Bankkonten mit ihren Kontoständen. Verbinde deine erste Bank.",
+      "text": "Hier stehen deine Konten mit ihren Kontoständen. Verbinde deine erste Bank oder lege ein Konto an, das du von Hand führst.",
       "action": "Bank verbinden"
+    },
+    "add": {
+      "action": "Konto anlegen",
+      "description": "Führe ein Konto von Hand, zum Beispiel Bargeld. Du trägst die Umsätze selbst ein oder importierst Dateien deiner Bank.",
+      "name": "Name",
+      "currency": "Währung",
+      "currencyHint": "Drei Buchstaben, zum Beispiel EUR.",
+      "currencyInvalid": "Gib drei Buchstaben ein, zum Beispiel EUR.",
+      "iban": "IBAN",
+      "ibanHint": "Freiwillig. Mit einer IBAN lehnt fintrack Dateien eines anderen Kontos ab.",
+      "ibanInvalid": "Das ist keine gültige IBAN. Prüfe sie oder lass das Feld leer.",
+      "balance": "Stand heute",
+      "balanceHint": "Was jetzt auf dem Konto ist. Setze ein Minus vor eine Schuld.",
+      "balanceInvalid": "Gib einen Betrag wie 120 oder -35,50 ein.",
+      "done": "Das Konto ist angelegt."
     }
   },
   "account": {
@@ -132,7 +148,7 @@
       "synced": "Letzter Abruf"
     },
     "filter": "Suchen und filtern",
-    "noTransactions": "Dieses Konto hat noch keine Umsätze. Sie erscheinen nach dem nächsten Abruf.",
+    "noTransactions": "Dieses Konto hat noch keine Umsätze. Sie erscheinen nach dem nächsten Abruf, einem Import oder einem Eintrag von Hand.",
     "rename": {
       "action": "Konto umbenennen",
       "description": "Wähle den Namen, unter dem alle das Konto finden, die es sehen.",
@@ -141,7 +157,7 @@
     },
     "delete": {
       "title": "Konto löschen",
-      "text": "Entfernt dieses Konto mit Kontoständen und Umsätzen aus fintrack. Das Konto bei der Bank bleibt.",
+      "text": "Entfernt dieses Konto mit Kontoständen und Umsätzen aus fintrack. Ein Konto bei einer Bank bleibt unberührt.",
       "connected": "Eine Bankverbindung ruft dieses Konto noch ab. Entferne zuerst die Verbindung, dann kannst du das Konto löschen.",
       "toBankAccess": "Zum Bankzugang",
       "action": "Konto löschen",
@@ -177,6 +193,24 @@
       "exceeds": "Zusammen {total}. Die Anteile dürfen höchstens 100 Prozent ergeben.",
       "save": "Anteile speichern",
       "saved": "Die Anteile sind gespeichert."
+    },
+    "import": "Datei importieren",
+    "setBalance": {
+      "action": "Kontostand setzen",
+      "description": "Gib ein, was jetzt auf dem Konto ist. Umsätze, die du danach mit dem heutigen oder einem späteren Datum einträgst, ändern den Stand. Frühere gelten als enthalten. Hat eine Bank oder eine Datei schon einen Stand für heute genannt, zählen erst Umsätze ab morgen.",
+      "done": "Der Kontostand ist gespeichert."
+    },
+    "imports": {
+      "title": "Importe",
+      "empty": "Noch ist keine Datei importiert. Importiere eine CAMT.053- oder CSV-Datei deiner Bank.",
+      "failed": "Die Importe wurden nicht geladen.",
+      "rows": "{count} Umsatz | {count} Umsätze",
+      "period": "{from} bis {to}",
+      "undo": "Import zurücknehmen",
+      "undoName": "Import zurücknehmen vom {date}",
+      "confirmTitle": "Import vom {date} zurücknehmen?",
+      "confirmText": "{count} Umsatz dieses Imports wird gelöscht, ebenso ein Kontostand aus der Datei. Ein Umsatz, den die Bank inzwischen bestätigt hat, bleibt. | {count} Umsätze dieses Imports werden gelöscht, ebenso ein Kontostand aus der Datei. Umsätze, die die Bank inzwischen bestätigt hat, bleiben.",
+      "done": "Der Import ist zurückgenommen."
     }
   },
   "transactions": {
@@ -202,7 +236,7 @@
       },
       "none": {
         "title": "Noch keine Umsätze",
-        "text": "Hier stehen Umsätze nach dem ersten Abruf einer Bank."
+        "text": "Hier stehen gebuchte Umsätze nach dem ersten Abruf einer Bank, einem Import oder einem Eintrag von Hand."
       }
     },
     "booked": "Gebucht",
@@ -210,6 +244,30 @@
       "title": "Vorgemerkt",
       "text": "Die Bank hat diese Umsätze noch nicht gebucht. Sie zählen in keiner Summe.",
       "failed": "Die vorgemerkten Umsätze wurden nicht geladen."
+    },
+    "add": "Umsatz eintragen",
+    "edit": "Ändern",
+    "editName": "Ändern: {name}, {date}",
+    "remove": "Löschen",
+    "removeName": "Löschen: {name}, {date}",
+    "confirmTitle": "Umsatz vom {date} löschen?",
+    "confirmText": "Der Umsatz {name} über {amount} wird aus dem Konto entfernt. Das lässt sich nicht rückgängig machen.",
+    "removed": "Der Umsatz ist gelöscht.",
+    "dialog": {
+      "editTitle": "Umsatz ändern",
+      "description": "Trage eine Buchung ein, die weder von einer Bank noch aus einer Datei kommt.",
+      "direction": "Richtung",
+      "spent": "Ausgegeben",
+      "received": "Erhalten",
+      "amount": "Betrag",
+      "amountInvalid": "Gib einen Betrag über null ohne Vorzeichen ein, etwa 12,50.",
+      "date": "Datum",
+      "dateInvalid": "Gib einen Tag bis morgen ein.",
+      "counterparty": "Name",
+      "counterpartyHint": "Wen du bezahlt hast oder wer dich bezahlt hat.",
+      "purpose": "Verwendungszweck",
+      "nameOrPurpose": "Fülle den Namen oder den Verwendungszweck aus.",
+      "saved": "Der Umsatz ist gespeichert."
     }
   },
   "household": {
@@ -383,6 +441,13 @@
       "action": "Konto löschen",
       "confirmTitle": "Dein Konto löschen?",
       "confirmText": "Das Konto {email} wird mit seinen Bankverbindungen, Konten und Umsätzen gelöscht. Die Zustimmungen bei den Banken enden, und du verlässt deinen Haushalt. Das lässt sich nicht rückgängig machen."
+    },
+    "export": {
+      "title": "Daten exportieren",
+      "text": "Lade die Konten herunter, die du verwaltest, mit ihren Umsätzen. Die Dateien enthalten IBANs und Umsätze, bewahre sie also sicher auf.",
+      "accounts": "Konten herunterladen (CSV)",
+      "transactions": "Umsätze herunterladen (CSV)",
+      "data": "Alle Daten herunterladen (JSON)"
     }
   },
   "errors": {
@@ -405,7 +470,7 @@
       "unauthenticated": "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
       "forbidden": "Das darfst du nicht.",
       "notFound": "Das gibt es nicht mehr. Lade die Seite neu.",
-      "tooLarge": "Die Eingabe ist zu lang. Kürze sie.",
+      "tooLarge": "Die Eingabe oder die Datei ist zu groß. Eine Datei darf höchstens 10 MiB haben.",
       "rateLimited": "Zu viele Anfragen. Warte kurz und versuche es erneut.",
       "unavailable": "fintrack ist gerade nicht verfügbar. Versuche es in ein paar Minuten erneut.",
       "server": "Auf dem Server ist etwas schiefgegangen. Versuche es später.",
@@ -421,7 +486,94 @@
       "connectionNotActive": "Die Verbindung hat keine gültige Zustimmung. Erneuere sie.",
       "syncLimitReached": "Die Abrufe sind aufgebraucht, oder die Bank lehnt vorerst weitere ab. Der nächste Abruf geht am {time}.",
       "bankUnavailable": "Die Bank antwortet nicht. Versuche es später.",
-      "bankRateLimited": "Die Bank lehnt vorerst weitere Abfragen ab. Versuche es später."
+      "bankRateLimited": "Die Bank lehnt vorerst weitere Abfragen ab. Versuche es später.",
+      "accountExists": "Du hast schon ein Konto mit dieser IBAN und Währung.",
+      "transactionNotManual": "Ändern und löschen lassen sich nur Umsätze, die von Hand eingetragen wurden.",
+      "previewChanged": "Das Konto hat sich seit der Vorschau geändert. Prüfe die Vorschau noch einmal.",
+      "importUnreadable": "Diese Datei lässt sich nicht lesen. Wähle eine CAMT.053- oder CSV-Datei.",
+      "importWrongAccount": "Diese Datei gehört zu einem anderen Konto oder einer anderen Währung. Wähle die Datei dieses Kontos.",
+      "importTooManyRows": "Die Datei hat mehr als 10.000 Zeilen. Exportiere bei deiner Bank einen kürzeren Zeitraum."
     }
+  },
+  "transactionSource": {
+    "bank": "Von der Bank",
+    "import": "Importiert",
+    "manual": "Von Hand eingetragen"
+  },
+  "importFormat": {
+    "csv": "CSV",
+    "camt053": "CAMT.053"
+  },
+  "import": {
+    "title": "Datei importieren",
+    "titleFor": "Import in {name}",
+    "back": "Zurück zu {name}",
+    "notAllowed": {
+      "title": "In dieses Konto kannst du nicht importieren",
+      "text": "Dateien importiert nur die Person, die das Konto verwaltet."
+    },
+    "file": {
+      "label": "Datei deiner Bank",
+      "hint": "CAMT.053 (.xml) oder CSV, höchstens 10 MiB. fintrack speichert die Datei nicht.",
+      "tooLarge": "Die Datei ist größer als 10 MiB. Exportiere bei deiner Bank einen kürzeren Zeitraum."
+    },
+    "reading": "Die Datei wird gelesen.",
+    "changed": "Das Konto hat sich seit der Vorschau geändert. Prüfe die Vorschau noch einmal und importiere dann.",
+    "mapping": {
+      "title": "Spalten der Datei",
+      "text": "Prüfe, in welcher Spalte was steht. fintrack trägt ein, was es erkennt.",
+      "headerLine": "Zeile mit den Spaltennamen",
+      "delimiter": "Trennzeichen zwischen Spalten",
+      "semicolon": "Semikolon",
+      "comma": "Komma",
+      "tab": "Tabulator",
+      "dateFormat": "Datumsformat",
+      "decimal": "Dezimaltrennzeichen",
+      "decimalComma": "Komma (12,50)",
+      "decimalDot": "Punkt (12.50)",
+      "choose": "Bitte wählen",
+      "none": "Nicht in der Datei",
+      "incomplete": "Wähle Buchungsdatum, Datumsformat, Dezimaltrennzeichen und die Betragsspalte oder beide Spalten für Ausgaben und Einnahmen.",
+      "edited": "Du hast die Spalten geändert. Aktualisiere vor dem Import die Vorschau.",
+      "update": "Vorschau aktualisieren",
+      "keep": "Diese Spalten für die nächste Datei dieses Kontos verwenden"
+    },
+    "field": {
+      "booking_date": "Buchungsdatum",
+      "value_date": "Wertstellung",
+      "amount": "Betrag",
+      "direction": "Soll/Haben-Kennzeichen",
+      "debit": "Ausgaben",
+      "credit": "Einnahmen",
+      "currency": "Währung",
+      "counterparty_name": "Name der Gegenseite",
+      "counterparty_iban": "IBAN der Gegenseite",
+      "purpose": "Verwendungszweck"
+    },
+    "preview": {
+      "title": "Vorschau",
+      "new": "Neu: {count}",
+      "known": "Schon gespeichert: {count}",
+      "doubtful": "Zweifelhaft: {count}",
+      "unreadable": "Nicht lesbar: {count}",
+      "sample": "Erste neue Zeilen",
+      "nothing": "Die Datei enthält keine neue Zeile."
+    },
+    "doubt": {
+      "title": "Zweifelhafte Zeilen",
+      "text": "Jede dieser Zeilen ähnelt einem gespeicherten Umsatz mit gleichem Betrag, wenige Tage auseinander. Wähle eine Zeile aus, um sie trotzdem zu importieren.",
+      "all": "Alle zweifelhaften Zeilen auswählen",
+      "select": "Zeile {row} importieren",
+      "file": "In der Datei",
+      "more": "Mehr Zeilen anzeigen"
+    },
+    "unreadable": {
+      "title": "Nicht lesbare Zeilen",
+      "text": "Diese Zeilen werden ausgelassen.",
+      "line": "Zeile {line}: Feld {field} nicht lesbar",
+      "quote": "Zeile {line}: Ein Anführungszeichen steht an der falschen Stelle"
+    },
+    "submit": "{count} Umsatz importieren | {count} Umsätze importieren",
+    "done": "{count} Umsatz ist importiert. | {count} Umsätze sind importiert."
   }
 }

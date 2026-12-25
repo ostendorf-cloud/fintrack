@@ -54,6 +54,7 @@ type Balance struct {
 	Currency  string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	ImportID  *uuid.UUID
 }
 
 type BankApplication struct {
@@ -85,6 +86,15 @@ type BankConnection struct {
 	UpdatedAt          time.Time
 }
 
+type CsvMapping struct {
+	ID        uuid.UUID
+	SpaceID   uuid.UUID
+	AccountID uuid.UUID
+	Mapping   []byte
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type HouseholdInvitation struct {
 	ID        uuid.UUID
 	SpaceID   uuid.UUID
@@ -92,6 +102,19 @@ type HouseholdInvitation struct {
 	InvitedBy uuid.UUID
 	ExpiresAt time.Time
 	State     string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type Import struct {
+	ID        uuid.UUID
+	SpaceID   uuid.UUID
+	AccountID uuid.UUID
+	Format    string
+	Inserted  int32
+	FirstDate pgtype.Date
+	LastDate  pgtype.Date
+	UndoneAt  *time.Time
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -170,6 +193,9 @@ type Transaction struct {
 	KeyID                string
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
+	Source               string
+	ImportID             *uuid.UUID
+	MatchedKey           *string
 }
 
 type User struct {

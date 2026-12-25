@@ -517,9 +517,14 @@ func (q *Queries) InsertSyncRun(ctx context.Context, arg InsertSyncRunParams) (i
 const insertTransaction = `-- name: InsertTransaction :execrows
 INSERT INTO transactions (id, space_id, account_id, source_key, booking_date, value_date, amount, currency,
     counterparty_name, counterparty_iban, purpose, bank_code, merchant_category_code, raw_payload, key_id)
-VALUES ($1, $2, $3, $4, CAST(CAST($5 AS text) AS date), CAST(CAST($6 AS text) AS date),
-    CAST(CAST($7 AS text) AS numeric), $8, $9, $10, $11, $12,
-    $13, $14, $15)
+SELECT $1::uuid, $2::uuid, $3::uuid, $4::text,
+    CAST(CAST($5 AS text) AS date), CAST(CAST($6 AS text) AS date),
+    CAST(CAST($7 AS text) AS numeric), $8::text, $9::text,
+    $10::text, $11::text, $12::text,
+    $13::text, $14::bytea, $15::text
+WHERE NOT EXISTS (
+    SELECT 1 FROM transactions t WHERE t.account_id = $3 AND t.matched_key = $4::text
+)
 ON CONFLICT (account_id, source_key) DO NOTHING
 `
 
@@ -541,7 +546,7 @@ type InsertTransactionParams struct {
 	KeyID                string
 }
 
-// A key that exists stays as it is.
+// A key that exists stays as it is, also as the key that an imported row stands for.
 func (q *Queries) InsertTransaction(ctx context.Context, arg InsertTransactionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertTransaction,
 		arg.ID,
@@ -1062,7 +1067,7 @@ const upsertBalance = `-- name: UpsertBalance :exec
 INSERT INTO balances (id, space_id, account_id, as_of, amount, currency)
 VALUES ($1, $2, $3, CAST(CAST($4 AS text) AS date), CAST(CAST($5 AS text) AS numeric), $6)
 ON CONFLICT (account_id, as_of) DO UPDATE
-SET amount = excluded.amount, currency = excluded.currency, updated_at = now()
+SET amount = excluded.amount, currency = excluded.currency, import_id = NULL, updated_at = now()
 `
 
 type UpsertBalanceParams struct {

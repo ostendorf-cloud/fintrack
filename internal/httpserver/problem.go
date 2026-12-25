@@ -95,7 +95,10 @@ func requestError(w http.ResponseWriter, r *http.Request, err error) {
 // responseError answers when an operation returns an error. The cause is logged, not sent.
 func responseError(w http.ResponseWriter, r *http.Request, err error) {
 	var refusal *fault.Error
+	var tooLarge *http.MaxBytesError
 	switch {
+	case errors.As(err, &tooLarge):
+		WriteProblem(w, http.StatusRequestEntityTooLarge, gen.TooLarge, "The request is too large", "")
 	case errors.As(err, &refusal):
 		writeFault(w, refusal)
 	case errors.Is(err, page.ErrInvalid):

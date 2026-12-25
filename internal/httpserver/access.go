@@ -83,6 +83,13 @@ func (s *server) guard(pattern string, next http.HandlerFunc) http.HandlerFunc {
 			writeForbidden(w, "The Origin header is missing.")
 			return
 		}
+		if slices.Contains(uploadRoutes, pattern) {
+			// A file takes longer than the timeouts of the server allow. Only a signed-in person
+			// gets the longer ones.
+			rc := http.NewResponseController(w)
+			_ = rc.SetReadDeadline(time.Now().Add(uploadReadTimeout))
+			_ = rc.SetWriteDeadline(time.Now().Add(uploadWriteTimeout))
+		}
 		next(w, r.WithContext(context.WithValue(r.Context(), userKey{}, user)))
 	}
 }
@@ -94,7 +101,7 @@ func writeRateLimited(w http.ResponseWriter, retry time.Duration) {
 
 // limits are the rate limits of the process.
 type limits struct {
-	signIn, consent, application *auth.Limiter
+	signIn, consent, application, upload, export *auth.Limiter
 }
 
 func newLimits(now func() time.Time) limits {
@@ -102,6 +109,8 @@ func newLimits(now func() time.Time) limits {
 		signIn:      auth.NewLimiter(20, time.Minute, now),
 		consent:     auth.NewLimiter(20, time.Minute, now),
 		application: auth.NewLimiter(10, time.Minute, now),
+		upload:      auth.NewLimiter(30, time.Minute, now),
+		export:      auth.NewLimiter(10, time.Minute, now),
 	}
 }
 

@@ -177,11 +177,15 @@ func recoverPanic(w http.ResponseWriter, r *http.Request) {
 	WriteProblem(w, http.StatusInternalServerError, gen.Internal, "Internal error", "")
 }
 
-// bodyLimitMiddleware limits the size of a request body.
-func bodyLimitMiddleware() Middleware {
+// bodyLimitMiddleware limits the size of a request body, by the route the router matches.
+func bodyLimitMiddleware(route func(*http.Request) string) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+			limit := int64(maxBodyBytes)
+			if slices.Contains(uploadRoutes, route(r)) {
+				limit = maxUploadBytes
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
 			next.ServeHTTP(w, r)
 		})
 	}

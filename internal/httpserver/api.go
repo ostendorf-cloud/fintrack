@@ -407,7 +407,7 @@ func toTransaction(t sqlcgen.ListTransactionsRow) gen.Transaction {
 		Id: t.ID, AccountId: t.AccountID, AccountName: t.AccountName, SpaceId: t.SpaceID,
 		BookingDate: t.BookingDate, ValueDate: optional(t.ValueDate), Amount: t.Amount, Currency: t.Currency,
 		CounterpartyName: t.CounterpartyName, CounterpartyIban: t.CounterpartyIban, Purpose: t.Purpose,
-		BankCode: t.BankCode, MerchantCategoryCode: t.MerchantCategoryCode,
+		BankCode: t.BankCode, MerchantCategoryCode: t.MerchantCategoryCode, Source: gen.TransactionSource(t.Source),
 	}
 }
 

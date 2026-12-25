@@ -12,6 +12,7 @@ import (
 	"encoding/pem"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -33,10 +34,12 @@ import (
 	"github.com/ostendorf-cloud/fintrack/internal/connection"
 	"github.com/ostendorf-cloud/fintrack/internal/db/dbtest"
 	"github.com/ostendorf-cloud/fintrack/internal/events"
+	"github.com/ostendorf-cloud/fintrack/internal/export"
 	"github.com/ostendorf-cloud/fintrack/internal/household"
 	"github.com/ostendorf-cloud/fintrack/internal/httpserver"
 	"github.com/ostendorf-cloud/fintrack/internal/oidcstub"
 	"github.com/ostendorf-cloud/fintrack/internal/seal"
+	"github.com/ostendorf-cloud/fintrack/internal/statement"
 	"github.com/ostendorf-cloud/fintrack/internal/worker"
 )
 
@@ -170,7 +173,8 @@ func (f *fixture) build(connections *connection.Service, allowed ...string) http
 			Pool: f.pool, Issuer: f.stubURL, ClientID: "client", ClientSecret: "client-secret", AllowedEmails: allowed,
 			PublicURL: apiURL, SessionTTL: 24 * time.Hour, Now: f.clock.Now,
 		}),
-		Households: household.New(f.pool, f.clock.Now), Accounts: account.New(f.pool), Connections: connections,
+		Households: household.New(f.pool, f.clock.Now), Accounts: account.New(f.pool, f.cipher, f.clock.Now), Connections: connections,
+		Statements: statement.New(f.pool, f.cipher), Exports: export.New(f.pool),
 		Events: f.bus, Now: f.clock.Now, AppURL: appURL, AllowedHosts: []string{"api.example.com"},
 	})
 }
@@ -185,8 +189,11 @@ type call struct {
 func (f *fixture) send(t *testing.T, c call) *httptest.ResponseRecorder {
 	t.Helper()
 	var body io.Reader
+	contentType := "application/json"
 	switch b := c.body.(type) {
 	case nil:
+	case upload:
+		body, contentType = b.encode(t)
 	case string:
 		body = strings.NewReader(b)
 	default:
@@ -198,7 +205,7 @@ func (f *fixture) send(t *testing.T, c call) *httptest.ResponseRecorder {
 	}
 	req := httptest.NewRequestWithContext(t.Context(), c.method, apiURL+c.path, body)
 	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Type", contentType)
 	}
 	for _, cookie := range c.cookie {
 		req.AddCookie(cookie)
@@ -209,6 +216,35 @@ func (f *fixture) send(t *testing.T, c call) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
 	f.handler.ServeHTTP(rec, req)
 	return rec
+}
+
+// upload is the multipart body of a file, with the fields beside it.
+type upload struct {
+	file   string
+	fields map[string]string
+}
+
+func (u upload) encode(t *testing.T) (io.Reader, string) {
+	t.Helper()
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	// The name of the file holds what no log line may.
+	part, err := w.CreateFormFile("file", "DE89370400440532013000.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(part, u.file); err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range u.fields {
+		if err := w.WriteField(name, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return &buf, w.FormDataContentType()
 }
 
 // redirect follows a redirect of a fake server and returns where it sends the browser.

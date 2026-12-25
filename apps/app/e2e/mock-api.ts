@@ -40,7 +40,68 @@ const problem = (response: ServerResponse, status: number, code: string, extra: 
 async function read(request: IncomingMessage): Promise<Record<string, unknown>> {
   let text = ''
   for await (const chunk of request) text += chunk
+  // An upload is a multipart body: each of its fields is kept as the text it was sent as.
+  if (request.headers['content-type']?.startsWith('multipart/form-data')) {
+    const fields = text.matchAll(
+      /name="(\w+)"(?:; filename="[^"]*")?\r\n(?:[^\r\n]+\r\n)*\r\n([\s\S]*?)\r\n--/g,
+    )
+    return Object.fromEntries([...fields].map((match) => [match[1], match[2]]))
+  }
   return text ? (JSON.parse(text) as Record<string, unknown>) : {}
+}
+
+const today = () => new Date().toISOString().slice(0, 10)
+
+/** The preview of a CSV file: the date format is left for the person to choose. */
+function previewOf(body: Record<string, unknown>) {
+  const chosen = JSON.parse(String(body.mapping ?? '{}')) as Record<string, string>
+  const complete = !!chosen.date_format
+  const row = (number: number, name: string, amount: string) => ({
+    row: number,
+    booking_date: today(),
+    value_date: null,
+    amount,
+    currency: 'EUR',
+    counterparty_name: name,
+    counterparty_iban: '',
+    purpose: '',
+  })
+  return {
+    format: 'csv',
+    columns: ['Day', 'Payee', 'Amount'],
+    mapping: {
+      header_line: 1,
+      delimiter: ';',
+      decimal_separator: ',',
+      booking_date: 'Day',
+      counterparty_name: 'Payee',
+      amount: 'Amount',
+      ...chosen,
+    },
+    mapping_complete: complete,
+    counts: complete
+      ? { new: 2, known: 0, doubtful: 1, unreadable: 1 }
+      : { new: 0, known: 0, doubtful: 0, unreadable: 0 },
+    sample: complete ? [row(2, 'Book Shop', '-12.50'), row(3, 'Tea House', '-4.00')] : [],
+    doubtful: complete
+      ? [
+          {
+            row: row(4, 'BAKERY CORNER', '-8.40'),
+            stored: {
+              id: id(1000),
+              booking_date: today(),
+              amount: '-8.40',
+              currency: 'EUR',
+              counterparty_name: 'Corner Bakery',
+              purpose: 'Bread and rolls',
+              source: 'bank',
+            },
+          },
+        ]
+      : [],
+    unreadable: complete ? [{ line: 5, field: 'amount' }] : [],
+    digest: 'digest-1',
+  }
 }
 
 const page = <T>(items: T[]) => ({ items, next_cursor: null })
@@ -202,11 +263,58 @@ createServer(async (request, response) => {
 
   if (resource === 'accounts') {
     if (!item) {
+      if (method === 'POST') {
+        const account = {
+          ...seed(Date.now()).accounts[0]!,
+          id: id(counter++),
+          name: String(body.name),
+          kind: body.kind as 'cash',
+          currency: String(body.currency),
+          iban: null,
+          space: personalSpace,
+          shares: [],
+          my_share_percent: '100',
+          balance: { amount: String(body.balance), as_of: String(body.date) },
+          my_balance: String(body.balance),
+          connected: false,
+          connection_state: null,
+          synced_at: null,
+        }
+        state.accounts.push(account)
+        return send(response, 201, account)
+      }
       if (failing) return problem(response, 500, 'internal')
       return send(response, 200, page(state.accounts))
     }
     const account = state.accounts.find((entry) => entry.id === item)
     if (!account) return problem(response, 404, 'not_found')
+    if (action === 'balance') {
+      account.balance = { amount: String(body.amount), as_of: String(body.date) }
+      account.my_balance = String(body.amount)
+      return send(response, 200, account)
+    }
+    if (action === 'import-preview') return send(response, 200, previewOf(body))
+    if (action === 'imports') {
+      if (method === 'GET') {
+        return send(response, 200, page(state.imports.filter((entry) => entry.account_id === account.id)))
+      }
+      if (method === 'DELETE') {
+        state.imports = state.imports.filter((entry) => entry.id !== sub)
+        return send(response, 204)
+      }
+      const inserted = 2 + (JSON.parse(String(body.include ?? '[]')) as number[]).length
+      const entry = {
+        id: id(counter++),
+        account_id: account.id,
+        created_at: new Date().toISOString(),
+        format: 'csv' as const,
+        inserted,
+        first_date: today(),
+        last_date: today(),
+      }
+      state.imports.unshift(entry)
+      return send(response, 201, { import_id: entry.id, inserted })
+    }
     if (action === 'assignment') {
       const shares = (body.shares ?? []) as { user_id: string; percent: string }[]
       if (body.household_id === null) Object.assign(account, { space: personalSpace, shares: [] })
@@ -250,6 +358,46 @@ createServer(async (request, response) => {
         `${entry.counterparty_name} ${entry.purpose}`.toLowerCase().includes(text),
     )
     return send(response, 200, page(items))
+  }
+
+  if (resource === 'transactions' && item) {
+    const index = state.transactions.findIndex((entry) => entry.id === item)
+    if (index < 0) return problem(response, 404, 'not_found')
+    if (method === 'DELETE') {
+      state.transactions.splice(index, 1)
+      return send(response, 204)
+    }
+    Object.assign(state.transactions[index]!, body)
+    return send(response, 200, state.transactions[index])
+  }
+
+  if (resource === 'transactions' && method === 'POST') {
+    const account = state.accounts.find((entry) => entry.id === body.account_id)
+    if (!account) return problem(response, 404, 'not_found')
+    const entry = {
+      id: id(counter++),
+      account_id: account.id,
+      account_name: account.name,
+      space_id: account.space.id,
+      booking_date: String(body.booking_date),
+      value_date: null,
+      amount: String(body.amount),
+      currency: account.currency,
+      counterparty_name: String(body.counterparty_name),
+      counterparty_iban: '',
+      purpose: String(body.purpose),
+      bank_code: '',
+      merchant_category_code: '',
+      source: 'manual' as const,
+    }
+    state.transactions.unshift(entry)
+    return send(response, 201, entry)
+  }
+
+  if (resource === 'exports') {
+    if (item === 'data') return send(response, 200, { accounts: state.accounts })
+    response.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8' })
+    return response.end('name\r\n')
   }
 
   if (resource === 'transactions') {
