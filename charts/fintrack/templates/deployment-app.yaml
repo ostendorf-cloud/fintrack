@@ -1,0 +1,102 @@
+{{- /* SPDX-License-Identifier: Elastic-2.0 */ -}}
+{{- $values := .Values.app }}
+{{- $ctx := dict "root" . "component" "app" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "fintrack.componentName" $ctx }}
+  labels:
+    {{- include "fintrack.labels" $ctx | nindent 4 }}
+  {{- with include "fintrack.annotations" (dict "root" .) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: {{ $values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "fintrack.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      {{- with include "fintrack.annotations" (dict "root" . "extra" $values.podAnnotations) }}
+      annotations:
+        {{- . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "fintrack.labels" (dict "root" . "component" "app" "extra" $values.podLabels) | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "fintrack.serviceAccountName" (dict "root" . "component" "app" "values" $values) }}
+      automountServiceAccountToken: false
+      {{- with include "fintrack.podSecurityContext" $values }}
+      securityContext:
+        {{- . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: app
+          image: {{ include "fintrack.image" (dict "root" . "values" $values) | quote }}
+          imagePullPolicy: {{ $values.imagePullPolicy }}
+          {{- with include "fintrack.securityContext" $values }}
+          securityContext:
+            {{- . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: STATIC_SERVER_LISTEN_ADDR
+              value: ":8080"
+            - name: STATIC_SERVER_PUBLIC_URL
+              value: {{ include "fintrack.appUrl" . | quote }}
+            - name: STATIC_SERVER_VAR_API_URL
+              value: {{ include "fintrack.publicUrl" . | quote }}
+            {{- with $values.imprintUrl }}
+            - name: STATIC_SERVER_VAR_IMPRINT_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $values.privacyUrl }}
+            - name: STATIC_SERVER_VAR_PRIVACY_URL
+              value: {{ . | quote }}
+            {{- end }}
+            - name: STATIC_SERVER_BEHIND_TLS_PROXY
+              value: {{ $values.behindTlsProxy | quote }}
+            {{- with $values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          {{- with $values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $values.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with $values.extraVolumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with include "fintrack.scheduling" $values }}
+      {{- . | nindent 6 }}
+      {{- end }}

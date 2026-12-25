@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: Elastic-2.0
+suite: Services, Ingresses, routes, policies and the test
+values:
+  - ../ci/minimal-values.yaml
+release:
+  name: wk
+chart:
+  version: 9.9.9
+  appVersion: 9.9.9
+tests:
+  - it: creates an Ingress for api
+    template: templates/ingress-api.yaml
+    set:
+      api.ingressEnabled: true
+      api.ingressHost: api.example.com
+      api.ingressTlsSecret: api-tls
+      api.ingressClassName: nginx
+    asserts:
+      - equal: { path: spec.ingressClassName, value: nginx }
+      - equal: { path: 'spec.rules[0].host', value: api.example.com }
+      - equal: { path: 'spec.rules[0].http.paths[0].path', value: / }
+      - equal: { path: 'spec.rules[0].http.paths[0].backend.service.name', value: wk-fintrack-api }
+      - equal: { path: spec.tls, value: [{ hosts: [api.example.com], secretName: api-tls }] }
+
+  - it: fails an Ingress of api without a host
+    template: templates/ingress-api.yaml
+    set: { api.ingressEnabled: true }
+    asserts:
+      - failedTemplate: { errorMessage: "set api.ingressHost" }
+
+  - it: creates an HTTPRoute for api
+    template: templates/httproute-api.yaml
+    set:
+      api.httpRouteEnabled: true
+      api.ingressHost: api.example.com
+      api.httpRouteParentRefs: [{ name: gateway, namespace: infra }]
+    asserts:
+      - equal: { path: spec.hostnames, value: [api.example.com] }
+      - equal: { path: spec.parentRefs, value: [{ name: gateway, namespace: infra }] }
+      - equal: { path: 'spec.rules[0].matches[0].path.value', value: / }
+      - equal: { path: 'spec.rules[0].backendRefs[0]', value: { name: wk-fintrack-api, port: 8080 } }
+
+  - it: exposes the HTTP port of api only
+    template: templates/service-api.yaml
+    asserts:
+      - equal: { path: spec.ports, value: [{ name: http, port: 8080, targetPort: http, protocol: TCP }] }
+      - equal: { path: spec.selector, value: { app.kubernetes.io/name: fintrack, app.kubernetes.io/instance: wk, app.kubernetes.io/component: api } }
+
+  - it: creates an Ingress for app
+    template: templates/ingress-app.yaml
+    set:
+      app.ingressEnabled: true
+      app.ingressHost: app.example.com
+      app.ingressTlsSecret: app-tls
+      app.ingressClassName: nginx
+    asserts:
+      - equal: { path: spec.ingressClassName, value: nginx }
+      - equal: { path: 'spec.rules[0].host', value: app.example.com }
+      - equal: { path: 'spec.rules[0].http.paths[0].path', value: / }
+      - equal: { path: 'spec.rules[0].http.paths[0].backend.service.name', value: wk-fintrack-app }
+      - equal: { path: spec.tls, value: [{ hosts: [app.example.com], secretName: app-tls }] }
+
+  - it: fails an Ingress of app without a host
+    template: templates/ingress-app.yaml
+    set: { app.ingressEnabled: true }
+    asserts:
+      - failedTemplate: { errorMessage: "set app.ingressHost" }
+
+  - it: creates an HTTPRoute for app
+    template: templates/httproute-app.yaml
+    set:
+      app.httpRouteEnabled: true
+      app.ingressHost: app.example.com
+      app.httpRouteParentRefs: [{ name: gateway, namespace: infra }]
+    asserts:
+      - equal: { path: spec.hostnames, value: [app.example.com] }
+      - equal: { path: spec.parentRefs, value: [{ name: gateway, namespace: infra }] }
+      - equal: { path: 'spec.rules[0].matches[0].path.value', value: / }
+      - equal: { path: 'spec.rules[0].backendRefs[0]', value: { name: wk-fintrack-app, port: 8080 } }
+
+  - it: exposes the HTTP port of app only
+    template: templates/service-app.yaml
+    asserts:
+      - equal: { path: spec.ports, value: [{ name: http, port: 8080, targetPort: http, protocol: TCP }] }
+      - equal: { path: spec.selector, value: { app.kubernetes.io/name: fintrack, app.kubernetes.io/instance: wk, app.kubernetes.io/component: app } }
+
+  - it: shares one host, with the ingress of api on /v1
+    template: templates/ingress-api.yaml
+    set:
+      api.ingressEnabled: true
+      api.ingressHost: fintrack.example.com
+      app.ingressHost: fintrack.example.com
+      api.ingressPath: /v1
+    asserts:
+      - equal: { path: 'spec.rules[0].host', value: fintrack.example.com }
+      - equal: { path: 'spec.rules[0].http.paths[0].path', value: /v1 }
+
+  - it: shares one host, with the ingress of app on /
+    template: templates/ingress-app.yaml
+    set:
+      app.ingressEnabled: true
+      api.ingressHost: fintrack.example.com
+      app.ingressHost: fintrack.example.com
+      api.ingressPath: /v1
+    asserts:
+      - equal: { path: 'spec.rules[0].host', value: fintrack.example.com }
+      - equal: { path: 'spec.rules[0].http.paths[0].path', value: / }
+
+  - it: shares one host, with the httproute of api on /v1
+    template: templates/httproute-api.yaml
+    set:
+      api.httpRouteEnabled: true
+      api.ingressHost: fintrack.example.com
+      app.ingressHost: fintrack.example.com
+      api.ingressPath: /v1
+    asserts:
+      - equal: { path: 'spec.hostnames[0]', value: fintrack.example.com }
+      - equal: { path: 'spec.rules[0].matches[0].path.value', value: /v1 }
+
+  - it: shares one host, with the httproute of app on /
+    template: templates/httproute-app.yaml
+    set:
+      app.httpRouteEnabled: true
+      api.ingressHost: fintrack.example.com
+      app.ingressHost: fintrack.example.com
+      api.ingressPath: /v1
+    asserts:
+      - equal: { path: 'spec.hostnames[0]', value: fintrack.example.com }
+      - equal: { path: 'spec.rules[0].matches[0].path.value', value: / }
+
+  - it: limits the API to the test pod and any source of the HTTP port
+    template: templates/networkpolicy-api.yaml
+    set: { networkPolicyEnabled: true }
+    asserts:
+      - equal: { path: spec.policyTypes, value: [Ingress] }
+      - lengthEqual: { path: spec.ingress, count: 2 }
+      - equal: { path: 'spec.ingress[0].from[0].podSelector.matchLabels', value: { app.kubernetes.io/name: fintrack, app.kubernetes.io/instance: wk, app.kubernetes.io/component: test } }
+      - notExists: { path: 'spec.ingress[1].from' }
+
+  - it: opens the metrics port only to the named peers
+    template: templates/networkpolicy-api.yaml
+    set:
+      networkPolicyEnabled: true
+      networkPolicyMetricsFrom: [{ podSelector: {} }]
+    asserts:
+      - lengthEqual: { path: spec.ingress, count: 3 }
+      - equal: { path: 'spec.ingress[2]', value: { ports: [{ port: metrics, protocol: TCP }], from: [{ podSelector: {} }] } }
+
+  - it: opens the web app to the named peers
+    template: templates/networkpolicy-app.yaml
+    set:
+      networkPolicyEnabled: true
+      networkPolicyIngressFrom: [{ podSelector: {} }]
+    asserts:
+      - equal: { path: spec.ingress, value: [{ ports: [{ port: http, protocol: TCP }], from: [{ podSelector: {} }] }] }
+      - equal: { path: spec.podSelector.matchLabels, value: { app.kubernetes.io/name: fintrack, app.kubernetes.io/instance: wk, app.kubernetes.io/component: app } }
+
+  - it: runs the health check of the API image against its Service as a helm test
+    template: templates/tests/test-health.yaml
+    set: { fullnameOverride: svc }
+    asserts:
+      - equal: { path: 'metadata.annotations["helm.sh/hook"]', value: test }
+      - equal: { path: 'spec.containers[0].args', value: [healthcheck] }
+      - equal: { path: 'spec.containers[0].env', value: [{ name: FINTRACK_LISTEN_ADDR, value: "svc-api:8080" }] }
+      - equal: { path: 'spec.containers[0].image', value: "ghcr.io/ostendorf-cloud/fintrack-api:9.9.9" }

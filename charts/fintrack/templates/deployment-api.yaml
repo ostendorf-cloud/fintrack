@@ -1,0 +1,136 @@
+{{- /* SPDX-License-Identifier: Elastic-2.0 */ -}}
+{{- $values := .Values.api }}
+{{- $ctx := dict "root" . "component" "api" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "fintrack.componentName" $ctx }}
+  labels:
+    {{- include "fintrack.labels" $ctx | nindent 4 }}
+  {{- with include "fintrack.annotations" (dict "root" .) }}
+  annotations:
+    {{- . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: {{ $values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "fintrack.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      {{- with include "fintrack.annotations" (dict "root" . "extra" $values.podAnnotations) }}
+      annotations:
+        {{- . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "fintrack.labels" (dict "root" . "component" "api" "extra" $values.podLabels) | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "fintrack.serviceAccountName" (dict "root" . "component" "api" "values" $values) }}
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ include "fintrack.terminationGracePeriod" . }}
+      {{- with include "fintrack.podSecurityContext" $values }}
+      securityContext:
+        {{- . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: api
+          image: {{ include "fintrack.image" (dict "root" . "values" $values) | quote }}
+          imagePullPolicy: {{ $values.imagePullPolicy }}
+          args: ["serve"]
+          {{- with include "fintrack.securityContext" $values }}
+          securityContext:
+            {{- . | nindent 12 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          env:
+            - name: FINTRACK_LISTEN_ADDR
+              value: ":8080"
+            - name: FINTRACK_METRICS_ADDR
+              value: ":9090"
+            - name: FINTRACK_LOG_LEVEL
+              value: {{ $values.logLevel | quote }}
+            - name: FINTRACK_SHUTDOWN_DRAIN_DELAY
+              value: {{ printf "%ds" (int $values.shutdownDrainSeconds) | quote }}
+            - name: FINTRACK_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "set api.databaseUrlSecretName" $values.databaseUrlSecretName | quote }}
+                  key: {{ $values.databaseUrlSecretKey | quote }}
+            - name: FINTRACK_PUBLIC_URL
+              value: {{ include "fintrack.publicUrl" . | quote }}
+            - name: FINTRACK_APP_URL
+              value: {{ include "fintrack.appUrl" . | quote }}
+            {{- with $values.allowedHosts }}
+            - name: FINTRACK_ALLOWED_HOSTS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            - name: FINTRACK_OIDC_ISSUER
+              value: {{ required "set api.oidcIssuer" $values.oidcIssuer | quote }}
+            - name: FINTRACK_OIDC_CLIENT_ID
+              value: {{ required "set api.oidcClientId" $values.oidcClientId | quote }}
+            - name: FINTRACK_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "set api.oidcClientSecretName" $values.oidcClientSecretName | quote }}
+                  key: {{ $values.oidcClientSecretKey | quote }}
+            - name: FINTRACK_ALLOWED_EMAILS
+              value: {{ required "set api.allowedEmails" (join "," $values.allowedEmails) | quote }}
+            - name: FINTRACK_SECRETS_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "set api.encryptionKeySecretName" $values.encryptionKeySecretName | quote }}
+                  key: {{ $values.encryptionKeySecretKey | quote }}
+            {{- with $values.sessionTtl }}
+            - name: FINTRACK_SESSION_TTL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $values.trustedProxyHeader }}
+            - name: FINTRACK_TRUSTED_PROXY_HEADER
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          {{- with $values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with $values.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with $values.extraVolumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with include "fintrack.scheduling" $values }}
+      {{- . | nindent 6 }}
+      {{- end }}

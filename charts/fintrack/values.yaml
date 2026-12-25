@@ -1,0 +1,213 @@
+# SPDX-License-Identifier: Elastic-2.0
+
+# -- Replaces the chart name in resource names.
+nameOverride: ""
+# -- Replaces the base name of every resource.
+fullnameOverride: ""
+# -- Names of existing image pull Secrets, for example `[{name: registry-pull}]`.
+imagePullSecrets: []
+# -- Labels added to the metadata of every resource and of the pods. A label of the pod or of the chart wins on the same key.
+additionalLabels: {}
+# -- Annotations added to the metadata of every resource and of the pods. An annotation of the pod or resource wins on the same key.
+additionalAnnotations: {}
+
+# -- Create a NetworkPolicy for the API and one for the web app. They limit ingress only.
+networkPolicyEnabled: false
+# -- Peers that may reach the HTTP port, in the form of `NetworkPolicy` `from` entries. Empty allows every source.
+networkPolicyIngressFrom: []
+# -- Peers that may reach the metrics port of the API, in the form of `NetworkPolicy` `from` entries. Empty creates no rule for the port, so no source may reach it.
+networkPolicyMetricsFrom: []
+
+# -- Address of the API as browsers reach it (`FINTRACK_PUBLIC_URL`), with `https` and without a path. Empty means `https://` plus `api.ingressHost`. It must be on the same site as `appUrl`, because the session cookie is a `__Host-` cookie with `SameSite=Lax`.
+publicUrl: ""
+# -- Address of the web app (`FINTRACK_APP_URL`), with `https` and without a path. Empty means `https://` plus `app.ingressHost`. It must be on the same site as `publicUrl`, because the session cookie is a `__Host-` cookie with `SameSite=Lax`.
+appUrl: ""
+
+# The API server.
+api:
+  # -- Repository of the API image.
+  imageRepository: "ghcr.io/ostendorf-cloud/fintrack-api"
+  # -- Tag of the API image. Empty means the `appVersion` of the chart.
+  imageTag: ""
+  # -- Digest of the API image, for example `sha256:...`. It replaces the tag.
+  imageDigest: ""
+  # -- Pull policy of the API image.
+  imagePullPolicy: "IfNotPresent"
+  # -- Number of API pods. The state is in the database, so more than one works. The rate limits count per pod.
+  replicaCount: 1
+  # -- Log level: `debug`, `info`, `warn` or `error` (`FINTRACK_LOG_LEVEL`). The migration uses it too.
+  logLevel: "info"
+  # -- Seconds the server waits between failing `/readyz` and closing the listener (`FINTRACK_SHUTDOWN_DRAIN_DELAY`), 0 to 60. The pod gets this plus 30 seconds to stop.
+  shutdownDrainSeconds: 5
+  # -- Host names the API answers to besides the one of `publicUrl` (`FINTRACK_ALLOWED_HOSTS`).
+  allowedHosts: []
+  # -- E-mail addresses that may sign in (`FINTRACK_ALLOWED_EMAILS`). Required.
+  allowedEmails: []
+  # -- Lifetime of a session, for example `24h` (`FINTRACK_SESSION_TTL`). Empty uses the default of the server, 7 days.
+  sessionTtl: ""
+  # -- Header in which a trusted proxy sends the address of the client, for example `X-Forwarded-For` (`FINTRACK_TRUSTED_PROXY_HEADER`). Empty uses the address of the connection.
+  trustedProxyHeader: ""
+  # -- Issuer of the OpenID Connect provider, with `https` (`FINTRACK_OIDC_ISSUER`). Required.
+  oidcIssuer: ""
+  # -- Client ID at the provider (`FINTRACK_OIDC_CLIENT_ID`). Required. Its redirect URI is `publicUrl` plus `/v1/auth/callback`.
+  oidcClientId: ""
+  # -- Name of the existing Secret that holds the connection string of the role `fintrack_app` (`FINTRACK_DATABASE_URL`). Required.
+  databaseUrlSecretName: ""
+  # -- Key in that Secret.
+  databaseUrlSecretKey: "url"
+  # -- Name of the existing Secret that holds the client secret of the provider (`FINTRACK_OIDC_CLIENT_SECRET`). Required.
+  oidcClientSecretName: ""
+  # -- Key in that Secret.
+  oidcClientSecretKey: "clientSecret"
+  # -- Name of the existing Secret that holds the encryption key (`FINTRACK_SECRETS_ENCRYPTION_KEY`), 32 random bytes in base64. Required.
+  encryptionKeySecretName: ""
+  # -- Key in that Secret.
+  encryptionKeySecretKey: "key"
+  # -- More environment variables of the server, in the form of a container `env` list. An entry may use `valueFrom`. Settings without a value of their own go here, such as `FINTRACK_ENABLEBANKING_URL`, `FINTRACK_DB_WAIT` and the `OTEL_*` variables of OpenTelemetry.
+  extraEnv: []
+  # -- Type of the Service.
+  serviceType: "ClusterIP"
+  # -- Port of the Service of the API.
+  servicePort: 8080
+  # -- Annotations of the Service.
+  serviceAnnotations: {}
+  # -- Hardening of the pod and the container: non-root user 65532, read-only root file system, no capabilities, no privilege escalation and the seccomp profile `RuntimeDefault`. With `false` the chart uses `podSecurityContext` and `securityContext` as they are.
+  hardeningEnabled: true
+  # -- Pod security context. Used only with `hardeningEnabled: false`.
+  podSecurityContext: {}
+  # -- Container security context. Used only with `hardeningEnabled: false`.
+  securityContext: {}
+  # -- Resource requests and limits of the container. Empty by default, for example `{requests: {cpu: 50m, memory: 32Mi}, limits: {memory: 128Mi}}`.
+  resources: {}
+  # -- Annotations of the pod.
+  podAnnotations: {}
+  # -- Labels of the pod, added to the labels of the chart.
+  podLabels: {}
+  # -- Node selector of the pod.
+  nodeSelector: {}
+  # -- Affinity of the pod.
+  affinity: {}
+  # -- Tolerations of the pod.
+  tolerations: []
+  # -- Topology spread constraints of the pod.
+  topologySpreadConstraints: []
+  # -- Name of the PriorityClass of the pod. Empty sets none.
+  priorityClassName: ""
+  # -- More volumes of the pod, in the form of a pod `volumes` list.
+  extraVolumes: []
+  # -- More volume mounts of the container, in the form of a container `volumeMounts` list.
+  extraVolumeMounts: []
+  # -- Create a ServiceAccount. The pod mounts no token.
+  serviceAccountCreate: true
+  # -- Name of the ServiceAccount. Empty means the name of the resources of this component.
+  serviceAccountName: ""
+  # -- Annotations of the ServiceAccount.
+  serviceAccountAnnotations: {}
+  # -- Create an Ingress. It needs `api.ingressHost`.
+  ingressEnabled: false
+  # -- Class of the Ingress. Empty uses the default class of the cluster.
+  ingressClassName: ""
+  # -- Host name of the Ingress and the HTTPRoute.
+  ingressHost: ""
+  # -- Path of the Ingress and the HTTPRoute. Everything a browser calls on the server is below `/v1`, so with `/v1` the API and the web app can share one host.
+  ingressPath: "/"
+  # -- Annotations of the Ingress, for example the ones of the certificate issuer. The Ingress has to let request bodies of 11 MiB through, so raise a lower limit of your controller here.
+  ingressAnnotations: {}
+  # -- Name of the Secret with the TLS certificate. Empty creates no TLS section.
+  ingressTlsSecret: ""
+  # -- Create a Gateway API HTTPRoute. The chart does not create the Gateway. It needs `api.ingressHost`.
+  httpRouteEnabled: false
+  # -- Parent references of the HTTPRoute, for example `[{name: gateway, namespace: infra}]`.
+  httpRouteParentRefs: []
+  # -- Annotations of the HTTPRoute.
+  httpRouteAnnotations: {}
+
+# The web app, a static site that calls the API from the browser.
+app:
+  # -- Repository of the web app image.
+  imageRepository: "ghcr.io/ostendorf-cloud/fintrack-app"
+  # -- Tag of the web app image. Empty means the `appVersion` of the chart.
+  imageTag: ""
+  # -- Digest of the web app image, for example `sha256:...`. It replaces the tag.
+  imageDigest: ""
+  # -- Pull policy of the web app image.
+  imagePullPolicy: "IfNotPresent"
+  # -- Number of web app pods.
+  replicaCount: 1
+  # -- A proxy in front of the web app ends TLS (`STATIC_SERVER_BEHIND_TLS_PROXY`).
+  behindTlsProxy: true
+  # -- Address of the imprint, which the web app links. Empty means no link.
+  imprintUrl: ""
+  # -- Address of the privacy notice, which the web app links. Empty means no link.
+  privacyUrl: ""
+  # -- More environment variables of the web app container, in the form of a container `env` list.
+  extraEnv: []
+  # -- Type of the Service.
+  serviceType: "ClusterIP"
+  # -- Port of the Service of the web app.
+  servicePort: 8080
+  # -- Annotations of the Service.
+  serviceAnnotations: {}
+  # -- Hardening of the pod and the container: non-root user 65532, read-only root file system, no capabilities, no privilege escalation and the seccomp profile `RuntimeDefault`. With `false` the chart uses `podSecurityContext` and `securityContext` as they are.
+  hardeningEnabled: true
+  # -- Pod security context. Used only with `hardeningEnabled: false`.
+  podSecurityContext: {}
+  # -- Container security context. Used only with `hardeningEnabled: false`.
+  securityContext: {}
+  # -- Resource requests and limits of the container. Empty by default, for example `{requests: {cpu: 50m, memory: 32Mi}, limits: {memory: 128Mi}}`.
+  resources: {}
+  # -- Annotations of the pod.
+  podAnnotations: {}
+  # -- Labels of the pod, added to the labels of the chart.
+  podLabels: {}
+  # -- Node selector of the pod.
+  nodeSelector: {}
+  # -- Affinity of the pod.
+  affinity: {}
+  # -- Tolerations of the pod.
+  tolerations: []
+  # -- Topology spread constraints of the pod.
+  topologySpreadConstraints: []
+  # -- Name of the PriorityClass of the pod. Empty sets none.
+  priorityClassName: ""
+  # -- More volumes of the pod, in the form of a pod `volumes` list.
+  extraVolumes: []
+  # -- More volume mounts of the container, in the form of a container `volumeMounts` list.
+  extraVolumeMounts: []
+  # -- Create a ServiceAccount. The pod mounts no token.
+  serviceAccountCreate: true
+  # -- Name of the ServiceAccount. Empty means the name of the resources of this component.
+  serviceAccountName: ""
+  # -- Annotations of the ServiceAccount.
+  serviceAccountAnnotations: {}
+  # -- Create an Ingress. It needs `app.ingressHost`.
+  ingressEnabled: false
+  # -- Class of the Ingress. Empty uses the default class of the cluster.
+  ingressClassName: ""
+  # -- Host name of the Ingress and the HTTPRoute.
+  ingressHost: ""
+  # -- Path of the Ingress and the HTTPRoute. The address of the web app (`appUrl`) has no path, so keep `/`.
+  ingressPath: "/"
+  # -- Annotations of the Ingress, for example the ones of the certificate issuer.
+  ingressAnnotations: {}
+  # -- Name of the Secret with the TLS certificate. Empty creates no TLS section.
+  ingressTlsSecret: ""
+  # -- Create a Gateway API HTTPRoute. The chart does not create the Gateway. It needs `app.ingressHost`.
+  httpRouteEnabled: false
+  # -- Parent references of the HTTPRoute, for example `[{name: gateway, namespace: infra}]`.
+  httpRouteParentRefs: []
+  # -- Annotations of the HTTPRoute.
+  httpRouteAnnotations: {}
+
+# The migration of the database, a Job that runs before an install and before an upgrade. It uses the image, the hardening and the scheduling of `api`.
+migrate:
+  # -- Name of the existing Secret that holds the connection string of the owner of the database (`FINTRACK_MIGRATE_DATABASE_URL`). Required.
+  databaseUrlSecretName: ""
+  # -- Key in that Secret.
+  databaseUrlSecretKey: "url"
+  # -- Seconds the Job may run. Keep it below the timeout of Helm, which is 5 minutes by default.
+  deadlineSeconds: 240
+  # -- Resource requests and limits of the container of the Job.
+  resources: {}
+  # -- More environment variables of the migration, in the form of a container `env` list, for example `FINTRACK_DB_WAIT`.
+  extraEnv: []

@@ -22,7 +22,8 @@ A feature changes every component it touches.
 - Server: `cmd/` only wires, the code is in `internal/`.
 - Migrations and queries: `internal/db/migrations/`, `internal/db/queries/`.
 - Web app: `apps/app`, texts in both `i18n/locales` files.
-- Docs: `docs/` in English and `docs/de/` in German.
+- Chart: `charts/fintrack`. A new setting also goes into the chart.
+- Docs: `docs/` in English and `docs/de/` in German, the site that shows them in `apps/docs`.
 - Compose: `compose.yaml`, images in `build/`.
 - Tests: Go tests beside the code, web tests in `apps/app/tests` and `apps/app/e2e`, script tests in `tests/`.
 
@@ -33,7 +34,7 @@ A feature changes every component it touches.
 - Amounts are decimals in SQL, Go and TypeScript, never floats.
 - A type of `enablebanking-go` stays inside `internal/bank/enablebanking`.
 - Go tests start a private PostgreSQL from the `PATH` and need no container. Use a short `TMPDIR`: the socket path has a length limit. `go test -race` needs `gcc`.
-- `image-build` and `image-run` need a container engine.
+- `image-build`, `image-run` and `chart-install` need a container engine.
 - Every script is Python, standard library only, with a test in `tests/`.
 - A new check is a task, a CI job and an entry in `.github/affected-checks.json`.
 - The repository was made from the template `scaffold`. No `CHANGELOG.md`: release-me writes it.

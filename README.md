@@ -31,6 +31,10 @@ task up
 
 It starts PostgreSQL, the API, the web app and stubs for sign-in and bank. Open <http://localhost:3000>. [Getting started](docs/01.getting-started/1.run-fintrack.md) has the steps.
 
+## ☸️ Install with Helm
+
+A release has signed images for amd64 and arm64 and a Helm chart as OCI. The guide [Install with Helm](docs/01.getting-started/2.install-with-helm.md) has the steps.
+
 ## 📚 Documentation
 
 The documentation is in [docs/](docs/index.md) and in German in [docs/de/](docs/de/index.md).

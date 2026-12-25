@@ -1,0 +1,65 @@
+{{- /* SPDX-License-Identifier: Elastic-2.0 */ -}}
+{{- /*
+The migration runs once per install and upgrade, before the new server pods start. It connects as the
+owner of the database and gets no other Secret.
+*/}}
+{{- $values := .Values.api }}
+{{- $ctx := dict "root" . "component" "migrate" }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "fintrack.componentName" $ctx }}
+  labels:
+    {{- include "fintrack.labels" $ctx | nindent 4 }}
+  annotations:
+    {{- include "fintrack.annotations" (dict "root" . "extra" (dict "helm.sh/hook" "pre-install,pre-upgrade" "helm.sh/hook-delete-policy" "before-hook-creation,hook-succeeded")) | nindent 4 }}
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: {{ .Values.migrate.deadlineSeconds }}
+  template:
+    metadata:
+      {{- with include "fintrack.annotations" (dict "root" .) }}
+      annotations:
+        {{- . | nindent 8 }}
+      {{- end }}
+      labels:
+        {{- include "fintrack.labels" $ctx | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # The Job runs before the install creates the ServiceAccounts of the chart.
+      automountServiceAccountToken: false
+      {{- with include "fintrack.podSecurityContext" $values }}
+      securityContext:
+        {{- . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: migrate
+          image: {{ include "fintrack.image" (dict "root" . "values" $values) | quote }}
+          imagePullPolicy: {{ $values.imagePullPolicy }}
+          args: ["migrate"]
+          {{- with include "fintrack.securityContext" $values }}
+          securityContext:
+            {{- . | nindent 12 }}
+          {{- end }}
+          env:
+            - name: FINTRACK_MIGRATE_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "set migrate.databaseUrlSecretName" .Values.migrate.databaseUrlSecretName | quote }}
+                  key: {{ .Values.migrate.databaseUrlSecretKey | quote }}
+            - name: FINTRACK_LOG_LEVEL
+              value: {{ $values.logLevel | quote }}
+            {{- with .Values.migrate.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.migrate.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with include "fintrack.scheduling" $values }}
+      {{- . | nindent 6 }}
+      {{- end }}
