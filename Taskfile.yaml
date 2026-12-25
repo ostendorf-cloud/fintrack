@@ -24,6 +24,8 @@ tasks:
       - check:go-lint
       - check:go-test
       - check:go-vuln
+      - check:image-build
+      - check:image-run
       - check:license-headers
       - check:license-spdx
       - check:renovate-config
@@ -107,6 +109,18 @@ tasks:
     cmds:
       - python scripts/check_spelling.py
 
+  check:image-build:
+    desc: Builds the container images of the server, the web app and the two stubs. Needs a container engine
+    cmds:
+      - task: image
+
+  check:image-run:
+    desc: Builds the API image, starts it read-only and without capabilities against a PostgreSQL of its own, calls the probes, the API and the metrics, and sends SIGTERM. Needs a container engine
+    vars:
+      COMPOSE: '{{.COMPOSE | default "podman compose"}}'
+    cmds:
+      - python scripts/image_run.py "{{.COMPOSE}}"
+
   check:wording:
     desc: Markdown and locale files have none of the patterns of generated prose that a script finds. A line with wording-ok and a reason is exempt, the paths in scripts/check_wording.py are not read
     cmds:
@@ -188,6 +202,89 @@ tasks:
     desc: Generate the typed queries from internal/db into internal/db/sqlcgen
     cmds:
       - sqlc generate
+
+  build:
+    desc: Build every component
+    deps:
+      - build:api
+      - build:web
+
+  build:api:
+    desc: Build the server into .tmp/bin/
+    vars:
+      VERSION: '{{.VERSION | default "dev"}}'
+      REVISION:
+        sh: git rev-parse --short=12 HEAD 2>/dev/null || echo unknown
+    cmds:
+      - go build -trimpath -ldflags "-X main.version={{.VERSION}} -X main.revision={{.REVISION}}" -o .tmp/bin/fintrack ./cmd/fintrack
+
+  image:
+    desc: Build every container image through Compose
+    vars:
+      COMPOSE: '{{.COMPOSE | default "podman compose"}}'
+      VERSION: '{{.VERSION | default "dev"}}'
+      REVISION:
+        sh: git rev-parse --short=12 HEAD 2>/dev/null || echo unknown
+    env:
+      VERSION: "{{.VERSION}}"
+      REVISION: "{{.REVISION}}"
+    cmds:
+      - "{{.COMPOSE}} --profile app build api oidc-stub bank-stub app"
+
+  dev:
+    desc: Run the server on the host with reload on 127.0.0.1:8080, with PostgreSQL and both stubs from Compose. The web app has its own task, dev:web
+    vars:
+      COMPOSE: '{{.COMPOSE | default "podman compose"}}'
+    env:
+      FINTRACK_LISTEN_ADDR: 127.0.0.1:8080
+      FINTRACK_METRICS_ADDR: 127.0.0.1:9090
+      FINTRACK_LOG_LEVEL: debug
+      FINTRACK_DATABASE_URL: postgres://fintrack_app:fintrack_app@127.0.0.1:5432/fintrack?sslmode=disable
+      FINTRACK_MIGRATE_DATABASE_URL: postgres://fintrack:fintrack@127.0.0.1:5432/fintrack?sslmode=disable
+      FINTRACK_PUBLIC_URL: http://localhost:8080
+      FINTRACK_APP_URL: http://localhost:3000
+      FINTRACK_ALLOWED_HOSTS: 127.0.0.1
+      FINTRACK_OIDC_ISSUER: http://localhost:8090
+      FINTRACK_OIDC_CLIENT_ID: fintrack-local
+      FINTRACK_OIDC_CLIENT_SECRET: fintrack-local-secret
+      FINTRACK_ALLOWED_EMAILS: user@example.com,second@example.com
+      # 32 zero bytes, for this machine only.
+      FINTRACK_SECRETS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      FINTRACK_ENABLEBANKING_URL: http://localhost:8091
+      # The stub names itself as the server on the host reaches it.
+      STUB_ISSUER: http://localhost:8090
+    cmds:
+      - "{{.COMPOSE}} up --detach --wait postgres oidc-stub bank-stub"
+      - go run ./cmd/fintrack migrate
+      - air
+
+  up:
+    desc: Build the images and run the whole application through Compose, the web app on http://localhost:3000
+    vars:
+      COMPOSE: '{{.COMPOSE | default "podman compose"}}'
+    env:
+      VERSION: '{{.VERSION | default "dev"}}'
+    cmds:
+      - "{{.COMPOSE}} --profile app up --build --detach"
+
+  down:
+    desc: Stop the Compose services
+    vars:
+      COMPOSE: '{{.COMPOSE | default "podman compose"}}'
+    cmds:
+      - "{{.COMPOSE}} --profile app down"
+
+  reset:
+    desc: Stop the Compose services and remove their volumes
+    vars:
+      COMPOSE: '{{.COMPOSE | default "podman compose"}}'
+    cmds:
+      - "{{.COMPOSE}} --profile app down --volumes"
+
+  clean:
+    desc: Remove build output
+    cmds:
+      - rm -rf .tmp apps/app/.output apps/app/.nuxt apps/app/dist
 
   install:web:
     desc: Install the packages of the web workspace from the lockfile

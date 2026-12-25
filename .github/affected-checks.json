@@ -82,6 +82,30 @@
     "**/*.yaml",
     "**/*.json"
   ],
+  "image-build": [
+    "**/*.go",
+    "go.mod",
+    "go.sum",
+    "build/**",
+    "compose.yaml",
+    ".dockerignore",
+    "apps/**",
+    "packages/**",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".npmrc",
+    "api/openapi.yaml"
+  ],
+  "image-run": [
+    "**/*.go",
+    "go.mod",
+    "go.sum",
+    "build/api/**",
+    "build/postgres/**",
+    "scripts/image_run.py",
+    ".dockerignore"
+  ],
   "web-build": [
     "apps/app/**",
     "packages/api-client/**",
