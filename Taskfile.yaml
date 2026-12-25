@@ -18,7 +18,11 @@ tasks:
       - check:commit-signatures
       - check:commit-signoff
       - check:commit-subjects
+      - check:generate
       - check:gitignore
+      - check:go-lint
+      - check:go-test
+      - check:go-vuln
       - check:license-headers
       - check:license-spdx
       - check:renovate-config
@@ -119,3 +123,41 @@ tasks:
     desc: Render the managed region of the .gitignore again
     cmds:
       - gitignore-sync sync
+
+  check:generate:
+    desc: Fails when the generated code of the queries is stale
+    cmds:
+      - sqlc diff
+
+  check:go-lint:
+    desc: Lint and format check of the Go code
+    cmds:
+      - golangci-lint run --allow-parallel-runners ./...
+      - golangci-lint fmt --diff ./...
+
+  check:go-test:
+    desc: Go tests with the race detector, against a real PostgreSQL from Compose or, without a container engine, a private one
+    env:
+      COMPOSE: '{{.COMPOSE | default "podman compose"}}'
+    cmds:
+      - go test -race -count=1 ./...
+
+  check:go-vuln:
+    desc: Known vulnerabilities in the Go dependencies
+    cmds:
+      - govulncheck ./...
+
+  fmt:go:
+    desc: Format the Go code with gofumpt and goimports
+    cmds:
+      - golangci-lint fmt ./...
+
+  generate:
+    desc: Run every generator
+    cmds:
+      - task: generate:sqlc
+
+  generate:sqlc:
+    desc: Generate the typed queries from internal/db into internal/db/sqlcgen
+    cmds:
+      - sqlc generate

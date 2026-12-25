@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+package db_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"slices"
+	"strconv"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/ostendorf-cloud/fintrack/internal/db"
+	"github.com/ostendorf-cloud/fintrack/internal/db/dbtest"
+)
+
+func TestMain(m *testing.M) { os.Exit(dbtest.Run(m)) }
+
+// globalTables have no policy: they hold what is read before the person is known.
+var globalTables = []string{"goose_db_version", "login_attempts", "users", "web_sessions"}
+
+func connect(t *testing.T, url string) *pgxpool.Pool {
+	t.Helper()
+	pool, err := db.Connect(t.Context(), url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	return pool
+}
+
+func policyTables(t *testing.T, pool *pgxpool.Pool) []string {
+	t.Helper()
+	rows, err := pool.Query(t.Context(), `
+		SELECT c.relname, c.relrowsecurity AND c.relforcerowsecurity
+		       AND EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid)
+		FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	var name string
+	var protected bool
+	_, err = pgx.ForEachRow(rows, []any{&name, &protected}, func() error {
+		switch {
+		case slices.Contains(globalTables, name):
+		case !protected:
+			t.Errorf("table %s is not on the list of global tables and has no forced row-level security with a policy", name)
+		default:
+			out = append(out, name)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func TestEveryTableHasRowLevelSecurity(t *testing.T) {
+	t.Parallel()
+	if len(policyTables(t, connect(t, dbtest.NewMigrated(t)))) == 0 {
+		t.Fatal("no table with a policy")
+	}
+}
+
+type person struct {
+	id, personal, application, connection, account, shared, invitation uuid.UUID
+}
+
+func newPerson() person {
+	return person{
+		id: uuid.New(), personal: uuid.New(), application: uuid.New(), connection: uuid.New(),
+		account: uuid.New(), shared: uuid.New(), invitation: uuid.New(),
+	}
+}
+
+func exec(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), sql, args...); err != nil {
+		t.Fatalf("%s: %v", sql, err)
+	}
+}
+
+// seed writes one row into every policy table for a person, as the owner: a private account, and
+// with a household also one in the household.
+func seed(t *testing.T, owner *pgxpool.Pool, p person, household uuid.UUID) {
+	t.Helper()
+	exec(t, owner, `INSERT INTO users (id, issuer, subject, email) VALUES ($1, 'i', $2, $2 || '@example.com')`, p.id, p.id.String())
+	exec(t, owner, `INSERT INTO spaces (id, kind, name) VALUES ($1, 'personal', 'p')`, p.personal)
+	exec(t, owner, `INSERT INTO space_members (id, space_id, kind, user_id) VALUES (gen_random_uuid(), $1, 'personal', $2)`, p.personal, p.id)
+	exec(t, owner, `INSERT INTO bank_applications (id, user_id, provider, application_id, private_key, key_id)
+		VALUES ($1, $2, 'enablebanking', 'app', 'k', 'k')`, p.application, p.id)
+	exec(t, owner, `INSERT INTO bank_connections (id, user_id, bank_application_id, bank_name, bank_country)
+		VALUES ($1, $2, $3, 'Bank', 'DE')`, p.connection, p.id, p.application)
+	exec(t, owner, `INSERT INTO sync_runs (id, user_id, bank_connection_id) VALUES (gen_random_uuid(), $1, $2)`, p.id, p.connection)
+	spaces := map[uuid.UUID]uuid.UUID{p.account: p.personal}
+	if household != uuid.Nil {
+		exec(t, owner, `INSERT INTO space_members (id, space_id, kind, user_id) VALUES (gen_random_uuid(), $1, 'household', $2)`, household, p.id)
+		spaces[p.shared] = household
+		exec(t, owner, `INSERT INTO household_invitations (id, space_id, email, invited_by, expires_at)
+			VALUES ($1, $2, $3, $4, now() + interval '1 day')`, p.invitation, household, p.id.String()+"@invited.example.com", p.id)
+	}
+	for account, space := range spaces {
+		exec(t, owner, `INSERT INTO accounts (id, space_id, managed_by, name, kind, currency) VALUES ($1, $2, $3, 'a', 'current', 'EUR')`, account, space, p.id)
+		exec(t, owner, `INSERT INTO account_shares (id, space_id, account_id, user_id, percent) VALUES (gen_random_uuid(), $1, $2, $3, 50)`, space, account, p.id)
+		exec(t, owner, `INSERT INTO balances (id, space_id, account_id, as_of, amount, currency) VALUES (gen_random_uuid(), $1, $2, current_date, 1, 'EUR')`, space, account)
+		exec(t, owner, `INSERT INTO transactions (id, space_id, account_id, source_key, booking_date, amount, currency, raw_payload, key_id)
+			VALUES (gen_random_uuid(), $1, $2, 'k', current_date, 1, 'EUR', 'r', 'k')`, space, account)
+	}
+	exec(t, owner, `INSERT INTO account_links (id, user_id, bank_connection_id, account_id, provider_uid)
+		VALUES (gen_random_uuid(), $1, $2, $3, 'uid')`, p.id, p.connection, p.account)
+}
+
+// as runs one statement as the person, or without one for uuid.Nil, and rolls it back.
+func as(t *testing.T, app *pgxpool.Pool, user uuid.UUID, sql string, args ...any) (affected int64, err error) {
+	t.Helper()
+	ctx := context.WithoutCancel(t.Context())
+	tx, err := app.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if user != uuid.Nil {
+		if _, err := tx.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", user.String()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tag, err := tx.Exec(ctx, sql, args...)
+	return tag.RowsAffected(), err
+}
+
+func denied(err error) bool {
+	var pgErr *pgconn.PgError
+	// insufficient_privilege covers a missing grant and a row that breaks a policy.
+	return errors.As(err, &pgErr) && pgErr.Code == "42501"
+}
+
+// TestPolicies fills two people with one shared household and a stranger, and asks every policy
+// table with queries that have no filter.
+func TestPolicies(t *testing.T) {
+	t.Parallel()
+	url := dbtest.NewMigrated(t)
+	owner, app := connect(t, url), connect(t, dbtest.AppURL(t, url))
+	if err := db.CheckRole(t.Context(), app); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.CheckRole(t.Context(), owner); err == nil {
+		t.Fatal("the owner passes the check of the role")
+	}
+
+	household := uuid.New()
+	exec(t, owner, `INSERT INTO spaces (id, kind, name) VALUES ($1, 'household', 'h')`, household)
+	anna, ben, stranger := newPerson(), newPerson(), newPerson()
+	seed(t, owner, anna, household)
+	seed(t, owner, ben, household)
+	seed(t, owner, stranger, uuid.Nil)
+
+	// The rows each person may see, per table.
+	want := map[string]map[uuid.UUID]int64{
+		"spaces":                {anna.id: 2, ben.id: 2, stranger.id: 1},
+		"space_members":         {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"household_invitations": {anna.id: 2, ben.id: 2},
+		"bank_applications":     {anna.id: 1, ben.id: 1, stranger.id: 1},
+		"bank_connections":      {anna.id: 1, ben.id: 1, stranger.id: 1},
+		"sync_runs":             {anna.id: 1, ben.id: 1, stranger.id: 1},
+		"account_links":         {anna.id: 1, ben.id: 1, stranger.id: 1},
+		// The own private account and the two of the household.
+		"accounts":       {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"account_shares": {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"balances":       {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"transactions":   {anna.id: 3, ben.id: 3, stranger.id: 1},
+	}
+	for _, table := range policyTables(t, owner) {
+		if want[table] == nil {
+			t.Errorf("no expectation for the table %s", table)
+			continue
+		}
+		var total int64
+		if err := owner.QueryRow(t.Context(), "SELECT count(*) FROM "+table).Scan(&total); err != nil {
+			t.Fatal(err)
+		}
+		for _, user := range []uuid.UUID{anna.id, ben.id, stranger.id, uuid.Nil} {
+			visible := want[table][user]
+			noFilter := map[string]string{
+				"read":   "SELECT 1 FROM " + table,
+				"update": "UPDATE " + table + " SET updated_at = now()",
+				"delete": "DELETE FROM " + table,
+			}
+			for what, sql := range noFilter {
+				n, err := as(t, app, user, sql)
+				// A table without the grant refuses the statement, and a delete of rows that others
+				// refer to fails on the foreign key after the policy chose them.
+				var pgErr *pgconn.PgError
+				switch {
+				case denied(err):
+				case what == "delete" && errors.As(err, &pgErr) && pgErr.Code == "23503":
+					if visible == 0 {
+						t.Errorf("%s: a person without rows reached some: %v", table, err)
+					}
+				case err != nil:
+					t.Errorf("%s %s: %v", what, table, err)
+				case what != "delete" && n != visible:
+					t.Errorf("%s %s: %d rows of %d, want %d", what, table, n, total, visible)
+				case what == "delete" && n > visible:
+					t.Errorf("%s %s: %d rows, at most %d", what, table, n, visible)
+				}
+			}
+		}
+	}
+
+	t.Run("insert for another person", func(t *testing.T) {
+		statements := map[string][]any{
+			`INSERT INTO spaces (id, kind, name) VALUES (gen_random_uuid(), 'personal', 'x')`:                                                                                                                nil,
+			`INSERT INTO space_members (id, space_id, kind, user_id) VALUES (gen_random_uuid(), $1, 'household', $2)`:                                                                                        {household, stranger.id},
+			`INSERT INTO household_invitations (id, space_id, email, invited_by, expires_at) VALUES (gen_random_uuid(), $1, 'x@example.com', $2, now())`:                                                     {household, stranger.id},
+			`INSERT INTO bank_applications (id, user_id, provider, application_id, private_key, key_id) VALUES (gen_random_uuid(), $1, 'enablebanking', 'x', 'k', 'k')`:                                      {anna.id},
+			`INSERT INTO bank_connections (id, user_id, bank_name, bank_country) VALUES (gen_random_uuid(), $1, 'x', 'DE')`:                                                                                  {anna.id},
+			`INSERT INTO sync_runs (id, user_id, bank_connection_id, state) VALUES (gen_random_uuid(), $1, $2, 'failed')`:                                                                                    {anna.id, anna.connection},
+			`INSERT INTO account_links (id, user_id, bank_connection_id, account_id, provider_uid) VALUES (gen_random_uuid(), $1, $2, $3, 'x')`:                                                              {anna.id, anna.connection, anna.shared},
+			`INSERT INTO accounts (id, space_id, managed_by, name, kind, currency) VALUES (gen_random_uuid(), $1, $2, 'x', 'current', 'EUR')`:                                                                {anna.personal, anna.id},
+			`INSERT INTO account_shares (id, space_id, account_id, user_id, percent) VALUES (gen_random_uuid(), $1, $2, $3, 1)`:                                                                              {anna.personal, anna.account, stranger.id},
+			`INSERT INTO balances (id, space_id, account_id, as_of, amount, currency) VALUES (gen_random_uuid(), $1, $2, '2000-01-01', 1, 'EUR')`:                                                            {anna.personal, anna.account},
+			`INSERT INTO transactions (id, space_id, account_id, source_key, booking_date, amount, currency, raw_payload, key_id) VALUES (gen_random_uuid(), $1, $2, 'x', current_date, 1, 'EUR', 'r', 'k')`: {anna.personal, anna.account},
+		}
+		for sql, args := range statements {
+			if _, err := as(t, app, stranger.id, sql, args...); !denied(err) {
+				t.Errorf("%s: got %v, want a refusal", sql, err)
+			}
+		}
+		if len(statements) != len(want) {
+			t.Errorf("%d inserts for %d tables", len(statements), len(want))
+		}
+	})
+
+	t.Run("a household member reaches no private row", func(t *testing.T) {
+		for _, sql := range []string{
+			`SELECT 1 FROM accounts WHERE id = $1`, `SELECT 1 FROM transactions WHERE account_id = $1`,
+			`UPDATE transactions SET purpose = 'x' WHERE account_id = $1`, `DELETE FROM balances WHERE account_id = $1`,
+		} {
+			if n, err := as(t, app, ben.id, sql, anna.account); err != nil || n != 0 {
+				t.Errorf("%s: %d rows, %v", sql, n, err)
+			}
+		}
+		// Taking over an account of the household fails on the key of its manager.
+		if _, err := as(t, app, ben.id, `UPDATE accounts SET space_id = $1 WHERE id = $2`, ben.personal, anna.shared); err == nil {
+			t.Error("a member moved the account of another into the own space")
+		}
+	})
+
+	t.Run("nobody joins or leaves a space by hand", func(t *testing.T) {
+		for _, sql := range []string{
+			`INSERT INTO space_members (id, space_id, kind, user_id) VALUES (gen_random_uuid(), '` + household.String() + `', 'household', '` + stranger.id.String() + `')`,
+			`DELETE FROM space_members`, `UPDATE space_members SET kind = kind`, `DELETE FROM spaces`,
+			`UPDATE spaces SET kind = 'personal'`,
+		} {
+			if _, err := as(t, app, stranger.id, sql); !denied(err) {
+				t.Errorf("%s: got %v, want a refusal", sql, err)
+			}
+		}
+	})
+
+	t.Run("the setting does not stay on the connection", func(t *testing.T) {
+		if _, err := as(t, app, anna.id, "SELECT 1"); err != nil {
+			t.Fatal(err)
+		}
+		for i := range 5 {
+			var n int
+			if err := app.QueryRow(t.Context(), "SELECT count(*) FROM accounts").Scan(&n); err != nil || n != 0 {
+				t.Fatal("rows without a person: " + strconv.Itoa(i) + " " + strconv.Itoa(n))
+			}
+		}
+	})
+}

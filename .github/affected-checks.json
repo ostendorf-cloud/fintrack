@@ -23,8 +23,34 @@
   "commit-subjects": [
     "**"
   ],
+  "generate": [
+    "api/openapi.yaml",
+    "api/oapi-codegen.yaml",
+    "internal/api/gen/**",
+    "sqlc.yaml",
+    "internal/db/**"
+  ],
   "gitignore": [
     ".gitignore"
+  ],
+  "go-lint": [
+    "**/*.go",
+    "go.mod",
+    "go.sum",
+    ".golangci.yaml"
+  ],
+  "go-test": [
+    "**/*.go",
+    "go.mod",
+    "go.sum",
+    "internal/db/**",
+    "build/postgres/**",
+    "compose.yaml"
+  ],
+  "go-vuln": [
+    "**/*.go",
+    "go.mod",
+    "go.sum"
   ],
   "license-headers": [
     "**"
