@@ -197,7 +197,7 @@
     "import": "Datei importieren",
     "setBalance": {
       "action": "Kontostand setzen",
-      "description": "Gib ein, was jetzt auf dem Konto ist. Umsätze, die du danach mit dem heutigen oder einem späteren Datum einträgst, ändern den Stand. Frühere gelten als enthalten.",
+      "description": "Gib ein, was jetzt auf dem Konto ist. Umsätze, die du danach mit dem heutigen oder einem späteren Datum einträgst, ändern den Stand. Frühere gelten als enthalten. Hat eine Bank oder eine Datei schon einen Stand für heute genannt, zählen erst Umsätze ab morgen.",
       "done": "Der Kontostand ist gespeichert."
     },
     "imports": {

@@ -197,7 +197,7 @@
     "import": "Import file",
     "setBalance": {
       "action": "Set balance",
-      "description": "Enter what the account holds now. Entries you add afterwards with today's date or a later one change it. Earlier ones count as included.",
+      "description": "Enter what the account holds now. Entries you add afterwards with today's date or a later one change it. Earlier ones count as included. If a bank or a file already gave a balance for today, only entries from tomorrow on change it.",
       "done": "The balance is saved."
     },
     "imports": {
