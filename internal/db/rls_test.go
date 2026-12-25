@@ -100,6 +100,8 @@ func seed(t *testing.T, owner *pgxpool.Pool, p person, household uuid.UUID) {
 	exec(t, owner, `INSERT INTO bank_connections (id, user_id, bank_application_id, bank_name, bank_country)
 		VALUES ($1, $2, $3, 'Bank', 'DE')`, p.connection, p.id, p.application)
 	exec(t, owner, `INSERT INTO sync_runs (id, user_id, bank_connection_id) VALUES (gen_random_uuid(), $1, $2)`, p.id, p.connection)
+	exec(t, owner, `INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, locale)
+		VALUES (gen_random_uuid(), $1, 'https://push.example.com/a', 'k', 'a', 'en-US')`, p.id)
 	spaces := map[uuid.UUID]uuid.UUID{p.account: p.personal}
 	if household != uuid.Nil {
 		exec(t, owner, `INSERT INTO space_members (id, space_id, kind, user_id) VALUES (gen_random_uuid(), $1, 'household', $2)`, household, p.id)
@@ -175,6 +177,7 @@ func TestPolicies(t *testing.T) {
 		"bank_connections":      {anna.id: 1, ben.id: 1, stranger.id: 1},
 		"sync_runs":             {anna.id: 1, ben.id: 1, stranger.id: 1},
 		"account_links":         {anna.id: 1, ben.id: 1, stranger.id: 1},
+		"push_subscriptions":    {anna.id: 1, ben.id: 1, stranger.id: 1},
 		// The own private account and the two of the household.
 		"accounts":             {anna.id: 3, ben.id: 3, stranger.id: 1},
 		"account_shares":       {anna.id: 3, ben.id: 3, stranger.id: 1},
@@ -238,6 +241,7 @@ func TestPolicies(t *testing.T) {
 			`INSERT INTO transactions (id, space_id, account_id, source_key, booking_date, amount, currency, raw_payload, key_id) VALUES (gen_random_uuid(), $1, $2, 'x', current_date, 1, 'EUR', 'r', 'k')`: {anna.personal, anna.account},
 			`INSERT INTO imports (id, space_id, account_id, format, inserted) VALUES (gen_random_uuid(), $1, $2, 'csv', 0)`:                                                                                  {anna.personal, anna.account},
 			`INSERT INTO csv_mappings (id, space_id, account_id, mapping) VALUES (gen_random_uuid(), $1, $2, '{}')`:                                                                                          {anna.personal, anna.account},
+			`INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, locale) VALUES (gen_random_uuid(), $1, 'https://push.example.com/x', 'k', 'a', 'en-US')`:                                   {anna.id},
 		}
 		for sql, args := range statements {
 			if _, err := as(t, app, stranger.id, sql, args...); !denied(err) {

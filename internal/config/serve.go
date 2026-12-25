@@ -51,6 +51,8 @@ type Service struct {
 	TrustedProxyHeader string
 	// EnableBankingURL is the address of the API of Enable Banking.
 	EnableBankingURL string
+	// VAPID is empty while the server sends no notifications.
+	VAPID VAPID
 }
 
 type reader struct {
@@ -159,6 +161,7 @@ func LoadService(getenv Getenv) (Service, error) {
 		TrustedProxyHeader: r.value("TRUSTED_PROXY_HEADER"),
 		EnableBankingURL:   r.value("ENABLEBANKING_URL"),
 	}
+	s.VAPID = r.vapid()
 	public, app := r.web("PUBLIC_URL"), r.web("APP_URL")
 	s.PublicURL, s.AppURL = public.String(), app.String()
 	// Plain HTTP sends the session in the clear, so it is for this machine only.

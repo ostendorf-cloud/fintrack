@@ -28,6 +28,7 @@ import (
 	"github.com/ostendorf-cloud/fintrack/internal/household"
 	"github.com/ostendorf-cloud/fintrack/internal/httpserver"
 	"github.com/ostendorf-cloud/fintrack/internal/metrics"
+	"github.com/ostendorf-cloud/fintrack/internal/push"
 	"github.com/ostendorf-cloud/fintrack/internal/seal"
 	"github.com/ostendorf-cloud/fintrack/internal/statement"
 	"github.com/ostendorf-cloud/fintrack/internal/telemetry"
@@ -183,11 +184,16 @@ func serve(ctx context.Context, logger *slog.Logger, getenv config.Getenv, cfg c
 	})
 	syncs := worker.New(worker.Options{Pool: pool, Cipher: cipher, Connections: connections, Metrics: counters, Logger: logger})
 
+	notifications := push.New(push.Options{
+		Pool: pool, PublicKey: service.VAPID.PublicKey, PrivateKey: service.VAPID.PrivateKey, Subject: service.VAPID.Subject,
+		Allowed: signIn.Allowed, Logger: logger,
+	})
+
 	lifecycle := httpserver.NewLifecycle()
 	handler := httpserver.New(httpserver.Options{
 		Logger: logger, MeterProvider: tel.MeterProvider, Lifecycle: lifecycle, Pool: pool, Auth: signIn,
 		Households: household.New(pool, nil), Accounts: account.New(pool, cipher, nil), Connections: connections, Events: bus,
-		Statements: statement.New(pool, cipher), Exports: export.New(pool),
+		Statements: statement.New(pool, cipher), Exports: export.New(pool), Push: notifications,
 		AppURL: service.AppURL, AllowedHosts: service.AllowedHosts, TrustedProxyHeader: service.TrustedProxyHeader,
 	})
 
@@ -205,6 +211,7 @@ func serve(ctx context.Context, logger *slog.Logger, getenv config.Getenv, cfg c
 	var jobs sync.WaitGroup
 	jobs.Go(func() { bus.Run(background) })
 	jobs.Go(func() { syncs.Run(background) })
+	jobs.Go(func() { notifications.Run(background) })
 	// The jobs end before the pool closes.
 	defer jobs.Wait()
 	defer stop()
