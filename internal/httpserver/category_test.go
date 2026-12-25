@@ -3,6 +3,7 @@
 package httpserver_test
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strconv"
@@ -560,5 +561,50 @@ func TestAFailedSyncSortsWhatItStored(t *testing.T) {
 	all := p.transactions("")
 	if len(all) == 0 || len(p.transactions("&category_id="+gifts.String())) != len(all) {
 		t.Errorf("%d stored, not all sorted", len(all))
+	}
+}
+
+// The last member may leave while the sort after a sync waits for the household. The sync worked,
+// and the sort goes on with the personal space.
+func TestAHouseholdThatEndsDuringASortLeavesTheSyncSucceeded(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	p := f.signIn(t, ada)
+	id := p.connect().Id.String()
+	var h gen.Household
+	p.do(http.MethodPost, "/v1/households", map[string]any{"name": "Home"}, http.StatusCreated, &h)
+	p.do(http.MethodPost, "/v1/bank-connections/"+id+"/sync", nil, http.StatusAccepted, nil)
+
+	// Both wait for the household, the leave first.
+	ctx := context.WithoutCancel(t.Context())
+	gate, err := f.owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = gate.Rollback(ctx) })
+	if _, err := gate.Exec(ctx, "SELECT id FROM spaces WHERE id = $1 FOR UPDATE", h.Id); err != nil {
+		t.Fatal(err)
+	}
+	left := make(chan int, 1)
+	go func() { left <- p.send(http.MethodPost, "/v1/households/"+h.Id.String()+"/leave", nil).Code }()
+	until(t, f.waitingForLocks(t, 1))
+	synced := make(chan error, 1)
+	go func() {
+		_, err := f.worker.Once(ctx)
+		synced <- err
+	}()
+	until(t, f.waitingForLocks(t, 2))
+	if err := gate.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := <-left; got != http.StatusNoContent {
+		t.Fatalf("status %d, log: %s", got, f.log)
+	}
+	if err := <-synced; err != nil {
+		t.Fatal(err)
+	}
+	if run := p.connection().LastRun; run.State != "succeeded" {
+		t.Errorf("run %+v, log: %s", run, f.log)
 	}
 }

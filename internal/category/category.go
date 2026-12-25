@@ -9,6 +9,7 @@ package category
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -118,8 +119,8 @@ func sortSpace(ctx context.Context, q *sqlcgen.Queries, spaceID uuid.UUID) (int6
 	return n, nil
 }
 
-// SortPerson locks and sorts the household of a person and then their personal space. q must be a
-// transaction of that person.
+// SortPerson locks and sorts the household of a person and then their personal space. A space that
+// ends while the lock waits for it is left out. q must be a transaction of that person.
 func SortPerson(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) error {
 	for _, kind := range []string{"household", "personal"} {
 		space, err := q.GetSpaceOfUser(ctx, sqlcgen.GetSpaceOfUserParams{UserID: userID, Kind: kind})
@@ -129,7 +130,11 @@ func SortPerson(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) error
 		if err != nil {
 			return fmt.Errorf("find a space: %w", err)
 		}
-		if err := lockSpace(ctx, q, space.ID); err != nil {
+		err = lockSpace(ctx, q, space.ID)
+		if errors.Is(err, fault.NotFound) {
+			continue
+		}
+		if err != nil {
 			return err
 		}
 		if _, err := sortSpace(ctx, q, space.ID); err != nil {
