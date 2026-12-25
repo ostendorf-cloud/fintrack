@@ -38,3 +38,20 @@ SELECT m.account_id, m.mapping
 FROM csv_mappings m
 JOIN accounts a ON a.id = m.account_id
 WHERE a.managed_by = @managed_by;
+
+-- name: ExportContracts :many
+SELECT c.id, c.account_id, c.name, c.amount::text AS amount, c.currency, c.billing_interval, c.due_on::text AS due_on,
+       c.notice_count, c.notice_unit, COALESCE(c.ends_on::text, '')::text AS ends_on, c.renewal_months, c.price_note,
+       c.is_saving, c.counterparty_name, c.counterparty_iban
+FROM contracts c
+JOIN accounts a ON a.id = c.account_id
+WHERE a.managed_by = @managed_by
+ORDER BY c.account_id, c.id;
+
+-- name: ExportContractRejections :many
+SELECT r.id, r.account_id, r.counterparty_name, r.counterparty_iban, r.amount::text AS amount, r.currency,
+       r.billing_interval, r.last_charge_on::text AS last_charge_on
+FROM contract_rejections r
+JOIN accounts a ON a.id = r.account_id
+WHERE a.managed_by = @managed_by
+ORDER BY r.account_id, r.id;

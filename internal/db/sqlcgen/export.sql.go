@@ -46,6 +46,119 @@ func (q *Queries) ExportBalances(ctx context.Context, managedBy uuid.UUID) ([]Ex
 	return items, nil
 }
 
+const exportContractRejections = `-- name: ExportContractRejections :many
+SELECT r.id, r.account_id, r.counterparty_name, r.counterparty_iban, r.amount::text AS amount, r.currency,
+       r.billing_interval, r.last_charge_on::text AS last_charge_on
+FROM contract_rejections r
+JOIN accounts a ON a.id = r.account_id
+WHERE a.managed_by = $1
+ORDER BY r.account_id, r.id
+`
+
+type ExportContractRejectionsRow struct {
+	ID               uuid.UUID
+	AccountID        uuid.UUID
+	CounterpartyName string
+	CounterpartyIban string
+	Amount           string
+	Currency         string
+	BillingInterval  string
+	LastChargeOn     string
+}
+
+func (q *Queries) ExportContractRejections(ctx context.Context, managedBy uuid.UUID) ([]ExportContractRejectionsRow, error) {
+	rows, err := q.db.Query(ctx, exportContractRejections, managedBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportContractRejectionsRow{}
+	for rows.Next() {
+		var i ExportContractRejectionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.CounterpartyName,
+			&i.CounterpartyIban,
+			&i.Amount,
+			&i.Currency,
+			&i.BillingInterval,
+			&i.LastChargeOn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const exportContracts = `-- name: ExportContracts :many
+SELECT c.id, c.account_id, c.name, c.amount::text AS amount, c.currency, c.billing_interval, c.due_on::text AS due_on,
+       c.notice_count, c.notice_unit, COALESCE(c.ends_on::text, '')::text AS ends_on, c.renewal_months, c.price_note,
+       c.is_saving, c.counterparty_name, c.counterparty_iban
+FROM contracts c
+JOIN accounts a ON a.id = c.account_id
+WHERE a.managed_by = $1
+ORDER BY c.account_id, c.id
+`
+
+type ExportContractsRow struct {
+	ID               uuid.UUID
+	AccountID        uuid.UUID
+	Name             string
+	Amount           string
+	Currency         string
+	BillingInterval  string
+	DueOn            string
+	NoticeCount      *int32
+	NoticeUnit       *string
+	EndsOn           string
+	RenewalMonths    *int32
+	PriceNote        string
+	IsSaving         bool
+	CounterpartyName string
+	CounterpartyIban string
+}
+
+func (q *Queries) ExportContracts(ctx context.Context, managedBy uuid.UUID) ([]ExportContractsRow, error) {
+	rows, err := q.db.Query(ctx, exportContracts, managedBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportContractsRow{}
+	for rows.Next() {
+		var i ExportContractsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.Name,
+			&i.Amount,
+			&i.Currency,
+			&i.BillingInterval,
+			&i.DueOn,
+			&i.NoticeCount,
+			&i.NoticeUnit,
+			&i.EndsOn,
+			&i.RenewalMonths,
+			&i.PriceNote,
+			&i.IsSaving,
+			&i.CounterpartyName,
+			&i.CounterpartyIban,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportCsvMappings = `-- name: ExportCsvMappings :many
 SELECT m.account_id, m.mapping
 FROM csv_mappings m

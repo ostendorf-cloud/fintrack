@@ -38,6 +38,8 @@ tags:
     description: "The rules that sort transactions."
   - name: "statistics"
     description: "Figures of the transactions."
+  - name: "contracts"
+    description: "Recurring payments and contracts."
   - name: "auth"
     description: "Sign-in with OpenID Connect."
   - name: "bank-callback"
@@ -1546,6 +1548,254 @@ paths:
         "401":
           $ref: "#/components/responses/Problem"
         "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+  "/v1/contracts":
+    get:
+      operationId: "listContracts"
+      tags: ["contracts"]
+      summary: "The contracts"
+      description: "The contracts of the own spaces, ended ones included, oldest first. The amount and the next due date are followed from the transactions on each read."
+      parameters:
+        - name: "space_id"
+          in: "query"
+          required: false
+          description: "Only this space."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ContractList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: "createContract"
+      tags: ["contracts"]
+      summary: "Add a contract"
+      description: "By hand, or to confirm a suggestion with its values. A space holds at most 200."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ContractInput"
+      responses:
+        "201":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Contract"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  "/v1/contracts/{id}":
+    put:
+      operationId: "updateContract"
+      tags: ["contracts"]
+      summary: "Change a contract"
+      description: "Replaces the values. The payments are followed from the new due date."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ContractInput"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Contract"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: "deleteContract"
+      tags: ["contracts"]
+      summary: "Delete a contract"
+      description: "For a contract that was added by mistake. Its payments can be suggested again."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      responses:
+        "204":
+          description: "Done."
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+  "/v1/contract-suggestions":
+    get:
+      operationId: "listContractSuggestions"
+      tags: ["contracts"]
+      summary: "Suggested contracts"
+      description: "Recurring payments of the last three years that are no contract and were not rejected."
+      parameters:
+        - name: "space_id"
+          in: "query"
+          required: false
+          description: "Only this space."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ContractSuggestionList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+  "/v1/contract-suggestions/{id}/reject":
+    post:
+      operationId: "rejectContractSuggestion"
+      tags: ["contracts"]
+      summary: "Reject a suggestion"
+      description: "The payments are not suggested again until the rejection is removed. 404 when the suggestion is no longer offered."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      responses:
+        "204":
+          description: "Done."
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+  "/v1/contract-rejections":
+    get:
+      operationId: "listContractRejections"
+      tags: ["contracts"]
+      summary: "Rejected suggestions"
+      description: "The rejected suggestions of the own spaces, oldest first."
+      parameters:
+        - name: "space_id"
+          in: "query"
+          required: false
+          description: "Only this space."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ContractRejectionList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+  "/v1/contract-rejections/{id}":
+    delete:
+      operationId: "deleteContractRejection"
+      tags: ["contracts"]
+      summary: "Bring a suggestion back"
+      description: "Removes the rejection, so the payments can be suggested again."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      responses:
+        "204":
+          description: "Done."
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+  "/v1/contract-summary":
+    get:
+      operationId: "getContractSummary"
+      tags: ["contracts"]
+      summary: "Fixed costs and expected payments"
+      description: "The fixed costs per month and year and the payments expected until the end of the month, per currency. Ended contracts and suggestions do not count. 404 for household without one."
+      parameters:
+        - name: "scope"
+          in: "query"
+          required: true
+          description: "person: the own contracts and the own part of the household ones. household: the household contracts in full."
+          schema:
+            $ref: "#/components/schemas/ContractScope"
+          example: "person"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ContractSummary"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
           $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
@@ -3233,10 +3483,555 @@ components:
           description: "When it was undone."
           format: "date-time"
           examples: ["2026-01-15T08:00:00Z"]
+    ContractInterval:
+      type: "string"
+      description: "How often a contract is paid."
+      enum: ["monthly", "quarterly", "yearly"]
+    NoticeUnit:
+      type: "string"
+      description: "The unit of a notice period."
+      enum: ["day", "week", "month"]
+    ContractScope:
+      type: "string"
+      description: "Whose contracts are summed up."
+      enum: ["person", "household"]
+    ContractInput:
+      type: "object"
+      description: "A contract. The counterparty may be empty: then no payment is recognized and the due date moves by the calendar."
+      required: ["account_id", "name", "amount", "currency", "interval", "next_due_on", "price_note", "saving", "counterparty_name", "counterparty_iban"]
+      properties:
+        account_id:
+          type: "string"
+          description: "The account that pays."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        name:
+          type: "string"
+          description: "A name of 1 to 100 characters."
+          minLength: 1
+          maxLength: 100
+          examples: ["Streaming"]
+        amount:
+          type: "string"
+          description: "The amount of one payment, above zero."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["12.99"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          pattern: "^[A-Z]{3}$"
+          examples: ["EUR"]
+        interval:
+          $ref: "#/components/schemas/ContractInterval"
+        next_due_on:
+          type: "string"
+          description: "The next due date. The payments are followed from it."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        notice_count:
+          type: ["integer", "null"]
+          description: "The notice period, together with notice_unit, or null."
+          minimum: 1
+          maximum: 365
+          examples: [1]
+        notice_unit:
+          oneOf:
+            - $ref: "#/components/schemas/NoticeUnit"
+            - type: "null"
+          description: "The unit of the notice period, or null."
+        ends_on:
+          type: ["string", "null"]
+          description: "The end of the contract, or of its current term when it renews by itself, or null."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        renewal_months:
+          type: ["integer", "null"]
+          description: "The months the contract renews by itself after ends_on, or null when the end date is final. It needs ends_on."
+          minimum: 1
+          maximum: 120
+          examples: [12]
+        price_note:
+          type: "string"
+          description: "A free note about price changes."
+          maxLength: 1000
+          examples: ["12.99 since January"]
+        saving:
+          type: "boolean"
+          description: "Money saved and not spent: it has its own sums."
+          examples: [false]
+        counterparty_name:
+          type: "string"
+          description: "The name the payments carry, or empty."
+          maxLength: 200
+          examples: ["Streaming Ltd"]
+        counterparty_iban:
+          type: "string"
+          description: "The IBAN the payments carry, or empty."
+          maxLength: 34
+          examples: ["DE02120300000000202051"]
+    Contract:
+      type: "object"
+      description: "A contract with its current amount and due date."
+      required: ["id", "space_id", "account_id", "name", "amount", "currency", "interval", "next_due_on", "notice_count", "notice_unit", "ends_on", "renewal_months", "price_note", "saving", "counterparty_name", "counterparty_iban", "my_amount", "last_charge_on", "cancel_by", "ended"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        space_id:
+          type: "string"
+          description: "The space of the account."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        account_id:
+          type: "string"
+          description: "The account that pays."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        name:
+          type: "string"
+          description: "A name of 1 to 100 characters."
+          minLength: 1
+          maxLength: 100
+          examples: ["Streaming"]
+        amount:
+          type: "string"
+          description: "The current amount of one payment."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["12.99"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          pattern: "^[A-Z]{3}$"
+          examples: ["EUR"]
+        interval:
+          $ref: "#/components/schemas/ContractInterval"
+        next_due_on:
+          type: "string"
+          description: "The next due date."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        notice_count:
+          type: ["integer", "null"]
+          description: "The notice period, together with notice_unit, or null."
+          minimum: 1
+          maximum: 365
+          examples: [1]
+        notice_unit:
+          oneOf:
+            - $ref: "#/components/schemas/NoticeUnit"
+            - type: "null"
+          description: "The unit of the notice period, or null."
+        ends_on:
+          type: ["string", "null"]
+          description: "The end of the contract, or of its current term when it renews by itself, or null."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        renewal_months:
+          type: ["integer", "null"]
+          description: "The months the contract renews by itself after ends_on, or null when the end date is final. It needs ends_on."
+          minimum: 1
+          maximum: 120
+          examples: [12]
+        price_note:
+          type: "string"
+          description: "A free note about price changes."
+          maxLength: 1000
+          examples: ["12.99 since January"]
+        saving:
+          type: "boolean"
+          description: "Money saved and not spent: it has its own sums."
+          examples: [false]
+        counterparty_name:
+          type: "string"
+          description: "The name the payments carry, or empty."
+          maxLength: 200
+          examples: ["Streaming Ltd"]
+        counterparty_iban:
+          type: "string"
+          description: "The IBAN the payments carry, or empty."
+          maxLength: 34
+          examples: ["DE02120300000000202051"]
+        my_amount:
+          type: "string"
+          description: "The own part of one payment."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["6.50"]
+        last_charge_on:
+          type: ["string", "null"]
+          description: "The day of the last payment that was recognized, or null."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        cancel_by:
+          type: ["string", "null"]
+          description: "The latest day to give notice, or null without end date or notice period."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        ended:
+          type: "boolean"
+          description: "The end date is over and the contract does not renew itself."
+          examples: [false]
+    ContractList:
+      type: "object"
+      description: "A page of Contract entries."
+      required: ["items", "next_cursor"]
+      properties:
+        items:
+          type: "array"
+          description: "The entries of this page."
+          items:
+            $ref: "#/components/schemas/Contract"
+        next_cursor:
+          type: ["string", "null"]
+          description: "The cursor of the next page, or null on the last one."
+          examples: ["01970000-0000-7000-8000-000000000001"]
+    ContractSuggestion:
+      type: "object"
+      description: "A recurring payment that is no contract yet."
+      required: ["id", "space_id", "account_id", "name", "counterparty_name", "counterparty_iban", "amount", "currency", "interval", "charges", "last_charge_on", "next_due_on", "unconfirmed", "saving"]
+      properties:
+        id:
+          type: "string"
+          description: "The id of its latest transaction."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        space_id:
+          type: "string"
+          description: "The space of the account."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        account_id:
+          type: "string"
+          description: "The account that pays."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        name:
+          type: "string"
+          description: "The name of the counterparty, else its IBAN."
+          examples: ["Streaming Ltd"]
+        counterparty_name:
+          type: "string"
+          description: "The name the payments carry, or empty."
+          maxLength: 200
+          examples: ["Streaming Ltd"]
+        counterparty_iban:
+          type: "string"
+          description: "The IBAN the payments carry, or empty."
+          maxLength: 34
+          examples: ["DE02120300000000202051"]
+        amount:
+          type: "string"
+          description: "The amount of the latest payment."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["12.99"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          pattern: "^[A-Z]{3}$"
+          examples: ["EUR"]
+        interval:
+          $ref: "#/components/schemas/ContractInterval"
+        charges:
+          type: "integer"
+          description: "The number of payments."
+          examples: [3]
+        last_charge_on:
+          type: "string"
+          description: "The day of the latest payment."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        next_due_on:
+          type: "string"
+          description: "The expected day of the next one."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        unconfirmed:
+          type: "boolean"
+          description: "A yearly series that rests on two payments only."
+          examples: [false]
+        saving:
+          type: "boolean"
+          description: "The category of the latest payment is one of saving."
+          examples: [false]
+    ContractSuggestionList:
+      type: "object"
+      description: "A page of ContractSuggestion entries."
+      required: ["items", "next_cursor"]
+      properties:
+        items:
+          type: "array"
+          description: "The entries of this page."
+          items:
+            $ref: "#/components/schemas/ContractSuggestion"
+        next_cursor:
+          type: ["string", "null"]
+          description: "The cursor of the next page, or null on the last one."
+          examples: ["01970000-0000-7000-8000-000000000001"]
+    ContractRejection:
+      type: "object"
+      description: "A rejected suggestion."
+      required: ["id", "space_id", "account_id", "counterparty_name", "counterparty_iban", "amount", "currency", "interval", "last_charge_on"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        space_id:
+          type: "string"
+          description: "The space of the account."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        account_id:
+          type: "string"
+          description: "The account that paid."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        counterparty_name:
+          type: "string"
+          description: "The name the payments carry, or empty."
+          maxLength: 200
+          examples: ["Streaming Ltd"]
+        counterparty_iban:
+          type: "string"
+          description: "The IBAN the payments carry, or empty."
+          maxLength: 34
+          examples: ["DE02120300000000202051"]
+        amount:
+          type: "string"
+          description: "The amount when it was rejected."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["12.99"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          pattern: "^[A-Z]{3}$"
+          examples: ["EUR"]
+        interval:
+          $ref: "#/components/schemas/ContractInterval"
+        last_charge_on:
+          type: "string"
+          description: "The day of the latest payment when it was rejected."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+    ContractRejectionList:
+      type: "object"
+      description: "A page of ContractRejection entries."
+      required: ["items", "next_cursor"]
+      properties:
+        items:
+          type: "array"
+          description: "The entries of this page."
+          items:
+            $ref: "#/components/schemas/ContractRejection"
+        next_cursor:
+          type: ["string", "null"]
+          description: "The cursor of the next page, or null on the last one."
+          examples: ["01970000-0000-7000-8000-000000000001"]
+    ContractTotal:
+      type: "object"
+      description: "The sums of one currency."
+      required: ["currency", "fixed_per_month", "fixed_per_year", "saving_per_month", "saving_per_year", "expected"]
+      properties:
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          pattern: "^[A-Z]{3}$"
+          examples: ["EUR"]
+        fixed_per_month:
+          type: "string"
+          description: "The fixed costs per month."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["12.99"]
+        fixed_per_year:
+          type: "string"
+          description: "The fixed costs per year."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["155.88"]
+        saving_per_month:
+          type: "string"
+          description: "The contracts marked as saving, per month."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["50.00"]
+        saving_per_year:
+          type: "string"
+          description: "The same per year."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["600.00"]
+        expected:
+          type: "string"
+          description: "The payments expected until the end of the month, savings included."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["62.99"]
+    ContractExpected:
+      type: "object"
+      description: "A payment expected until the end of the month."
+      required: ["contract_id", "name", "due_on", "amount", "currency", "saving"]
+      properties:
+        contract_id:
+          type: "string"
+          description: "The contract."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        name:
+          type: "string"
+          description: "Its name."
+          examples: ["Streaming"]
+        due_on:
+          type: "string"
+          description: "The due date."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        amount:
+          type: "string"
+          description: "The amount that counts."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["12.99"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          pattern: "^[A-Z]{3}$"
+          examples: ["EUR"]
+        saving:
+          type: "boolean"
+          description: "Saved and not spent."
+          examples: [false]
+    ContractSummary:
+      type: "object"
+      description: "Fixed costs and expected payments."
+      required: ["until", "totals", "expected"]
+      properties:
+        until:
+          type: "string"
+          description: "The last day of the month."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        totals:
+          type: "array"
+          description: "The sums per currency."
+          items:
+            $ref: "#/components/schemas/ContractTotal"
+        expected:
+          type: "array"
+          description: "The expected payments, by date."
+          items:
+            $ref: "#/components/schemas/ContractExpected"
+    ExportContract:
+      type: "object"
+      description: "A stored contract. The amount and the due date are the ones that were entered."
+      required: ["id", "name", "amount", "currency", "interval", "due_on", "notice_count", "notice_unit", "ends_on", "renewal_months", "price_note", "saving", "counterparty_name", "counterparty_iban"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        name:
+          type: "string"
+          description: "A name of 1 to 100 characters."
+          minLength: 1
+          maxLength: 100
+          examples: ["Streaming"]
+        amount:
+          type: "string"
+          description: "The stored amount."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["12.99"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          pattern: "^[A-Z]{3}$"
+          examples: ["EUR"]
+        interval:
+          $ref: "#/components/schemas/ContractInterval"
+        due_on:
+          type: "string"
+          description: "The stored due date."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        notice_count:
+          type: ["integer", "null"]
+          description: "The notice period, together with notice_unit, or null."
+          minimum: 1
+          maximum: 365
+          examples: [1]
+        notice_unit:
+          oneOf:
+            - $ref: "#/components/schemas/NoticeUnit"
+            - type: "null"
+          description: "The unit of the notice period, or null."
+        ends_on:
+          type: ["string", "null"]
+          description: "The end of the contract, or of its current term when it renews by itself, or null."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        renewal_months:
+          type: ["integer", "null"]
+          description: "The months the contract renews by itself after ends_on, or null when the end date is final. It needs ends_on."
+          minimum: 1
+          maximum: 120
+          examples: [12]
+        price_note:
+          type: "string"
+          description: "A free note about price changes."
+          maxLength: 1000
+          examples: ["12.99 since January"]
+        saving:
+          type: "boolean"
+          description: "Money saved and not spent: it has its own sums."
+          examples: [false]
+        counterparty_name:
+          type: "string"
+          description: "The name the payments carry, or empty."
+          maxLength: 200
+          examples: ["Streaming Ltd"]
+        counterparty_iban:
+          type: "string"
+          description: "The IBAN the payments carry, or empty."
+          maxLength: 34
+          examples: ["DE02120300000000202051"]
+    ExportContractRejection:
+      type: "object"
+      description: "A rejected suggestion."
+      required: ["id", "counterparty_name", "counterparty_iban", "amount", "currency", "interval", "last_charge_on"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        counterparty_name:
+          type: "string"
+          description: "The name the payments carry, or empty."
+          maxLength: 200
+          examples: ["Streaming Ltd"]
+        counterparty_iban:
+          type: "string"
+          description: "The IBAN the payments carry, or empty."
+          maxLength: 34
+          examples: ["DE02120300000000202051"]
+        amount:
+          type: "string"
+          description: "The amount when it was rejected."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["12.99"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          pattern: "^[A-Z]{3}$"
+          examples: ["EUR"]
+        interval:
+          $ref: "#/components/schemas/ContractInterval"
+        last_charge_on:
+          type: "string"
+          description: "The day of the latest payment when it was rejected."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
     ExportAccount:
       type: "object"
       description: "A managed account with its rows."
-      required: ["id", "name", "kind", "currency", "iban", "space", "balances", "transactions", "imports", "csv_mapping"]
+      required: ["id", "name", "kind", "currency", "iban", "space", "balances", "transactions", "imports", "csv_mapping", "contracts", "contract_rejections"]
       properties:
         id:
           type: "string"
@@ -3279,6 +4074,16 @@ components:
             - $ref: "#/components/schemas/CsvMapping"
             - type: "null"
           description: "The kept CSV mapping, or null."
+        contracts:
+          type: "array"
+          description: "The stored contracts."
+          items:
+            $ref: "#/components/schemas/ExportContract"
+        contract_rejections:
+          type: "array"
+          description: "The rejected suggestions."
+          items:
+            $ref: "#/components/schemas/ExportContractRejection"
     ExportShare:
       type: "object"
       description: "The own share of a household account."

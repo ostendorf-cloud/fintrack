@@ -101,8 +101,21 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 	var device gen.PushSubscription
 	anna.do(http.MethodPost, "/v1/push/subscriptions", subscription(push, "/a"), http.StatusCreated, &device)
 
+	terms := contractBody(private.Id, "Private", "1", "monthly", today())
+	var owned gen.Contract
+	anna.do(http.MethodPost, "/v1/contracts", terms, http.StatusCreated, &owned)
+	// A suggestion and a rejection of the private account.
+	for _, days := range []int{62, 31, 0} {
+		anna.pay(cash.Id, "-7", "Club", ago(days))
+		anna.pay(cash.Id, "-9", "Paper", ago(days))
+	}
+	suggested := anna.suggestions()
+	anna.do(http.MethodPost, "/v1/contract-suggestions/"+suggested[0].Id.String()+"/reject", nil, http.StatusNoContent, nil)
+
 	ids := map[string]string{
-		"/v1/accounts/": private.Id.String(), "/v1/transactions/": transaction, "/v1/bank-connections/": c.Id.String(),
+		"/v1/contracts/": owned.Id.String(), "/v1/contract-suggestions/": suggested[1].Id.String(),
+		"/v1/contract-rejections/": anna.rejections()[0].Id.String(),
+		"/v1/accounts/":            private.Id.String(), "/v1/transactions/": transaction, "/v1/bank-connections/": c.Id.String(),
 		"/v1/bank-applications/": applications.Items[0].Id.String(), "/v1/households/": h.Id.String(), "/v1/invitations/": invitation.Id.String(),
 		"/v1/push/subscriptions/": device.Id.String(),
 		"/v1/categories/":         category.String(), "/v1/category-rules/": rule.String(),
@@ -119,6 +132,7 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 		"PATCH /v1/categories/{id}":             map[string]any{"name": "x"},
 		"PUT /v1/category-rules/{id}":           ruleBody(category, 1, map[string]any{"purpose": "y"}),
 		"PUT /v1/transactions/{id}/category":    map[string]any{"category_id": nil},
+		"PUT /v1/contracts/{id}":                terms,
 	}
 	called := 0
 	for _, r := range routes(t) {

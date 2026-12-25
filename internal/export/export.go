@@ -47,6 +47,8 @@ type Account struct {
 	Transactions []sqlcgen.ExportTransactionsRow
 	Imports      []sqlcgen.ExportImportsRow
 	Mapping      *importer.Mapping
+	Contracts    []sqlcgen.ExportContractsRow
+	Rejections   []sqlcgen.ExportContractRejectionsRow
 }
 
 func managed(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) ([]sqlcgen.ListAccountsRow, error) {
@@ -228,6 +230,24 @@ func accounts(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) ([]Acco
 			if err := json.Unmarshal(m.Mapping, a.Mapping); err != nil {
 				return nil, fmt.Errorf("read a mapping: %w", err)
 			}
+		}
+	}
+	contracts, err := q.ExportContracts(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list the contracts: %w", err)
+	}
+	for _, c := range contracts {
+		if a := byID[c.AccountID]; a != nil {
+			a.Contracts = append(a.Contracts, c)
+		}
+	}
+	rejections, err := q.ExportContractRejections(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list the rejections: %w", err)
+	}
+	for _, r := range rejections {
+		if a := byID[r.AccountID]; a != nil {
+			a.Rejections = append(a.Rejections, r)
 		}
 	}
 	err = transactions(ctx, q, userID, func(t sqlcgen.ExportTransactionsRow) error {

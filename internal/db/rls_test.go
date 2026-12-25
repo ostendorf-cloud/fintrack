@@ -126,6 +126,10 @@ func seed(t *testing.T, owner *pgxpool.Pool, p person, household uuid.UUID) {
 		exec(t, owner, `INSERT INTO categories (id, space_id, name, kind) VALUES ($1, $2, 'c', 'spending')`, category, space)
 		exec(t, owner, `INSERT INTO category_rules (id, space_id, category_id, priority, purpose)
 			VALUES (gen_random_uuid(), $1, $2, 1, 'x')`, space, category)
+		exec(t, owner, `INSERT INTO contracts (id, space_id, account_id, name, amount, currency, billing_interval, due_on)
+			VALUES (gen_random_uuid(), $1, $2, 'c', 1, 'EUR', 'monthly', current_date)`, space, account)
+		exec(t, owner, `INSERT INTO contract_rejections (id, space_id, account_id, counterparty_name, amount, currency, billing_interval, last_charge_on)
+			VALUES (gen_random_uuid(), $1, $2, 'x', 1, 'EUR', 'monthly', current_date)`, space, account)
 	}
 	exec(t, owner, `INSERT INTO account_links (id, user_id, bank_connection_id, account_id, provider_uid)
 		VALUES (gen_random_uuid(), $1, $2, $3, 'uid')`, p.id, p.connection, p.account)
@@ -196,6 +200,9 @@ func TestPolicies(t *testing.T) {
 		// One per account of the seed.
 		"categories":     {anna.id: 3, ben.id: 3, stranger.id: 1},
 		"category_rules": {anna.id: 3, ben.id: 3, stranger.id: 1},
+
+		"contracts":           {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"contract_rejections": {anna.id: 3, ben.id: 3, stranger.id: 1},
 	}
 	for _, table := range policyTables(t, owner) {
 		if want[table] == nil {
@@ -237,23 +244,25 @@ func TestPolicies(t *testing.T) {
 
 	t.Run("insert for another person", func(t *testing.T) {
 		statements := map[string][]any{
-			`INSERT INTO spaces (id, kind, name) VALUES (gen_random_uuid(), 'personal', 'x')`:                                                                                                                nil,
-			`INSERT INTO space_members (id, space_id, kind, user_id) VALUES (gen_random_uuid(), $1, 'household', $2)`:                                                                                        {household, stranger.id},
-			`INSERT INTO household_invitations (id, space_id, email, invited_by, expires_at) VALUES (gen_random_uuid(), $1, 'x@example.com', $2, now())`:                                                     {household, stranger.id},
-			`INSERT INTO bank_applications (id, user_id, provider, application_id, private_key, key_id) VALUES (gen_random_uuid(), $1, 'enablebanking', 'x', 'k', 'k')`:                                      {anna.id},
-			`INSERT INTO bank_connections (id, user_id, bank_name, bank_country) VALUES (gen_random_uuid(), $1, 'x', 'DE')`:                                                                                  {anna.id},
-			`INSERT INTO sync_runs (id, user_id, bank_connection_id, state) VALUES (gen_random_uuid(), $1, $2, 'failed')`:                                                                                    {anna.id, anna.connection},
-			`INSERT INTO account_links (id, user_id, bank_connection_id, account_id, provider_uid) VALUES (gen_random_uuid(), $1, $2, $3, 'x')`:                                                              {anna.id, anna.connection, anna.shared},
-			`INSERT INTO accounts (id, space_id, managed_by, name, kind, currency) VALUES (gen_random_uuid(), $1, $2, 'x', 'current', 'EUR')`:                                                                {anna.personal, anna.id},
-			`INSERT INTO account_shares (id, space_id, account_id, user_id, percent) VALUES (gen_random_uuid(), $1, $2, $3, 1)`:                                                                              {anna.personal, anna.account, stranger.id},
-			`INSERT INTO balances (id, space_id, account_id, as_of, amount, currency) VALUES (gen_random_uuid(), $1, $2, '2000-01-01', 1, 'EUR')`:                                                            {anna.personal, anna.account},
-			`INSERT INTO pending_transactions (id, space_id, account_id, entry_date, amount, currency) VALUES (gen_random_uuid(), $1, $2, current_date, 1, 'EUR')`:                                           {anna.personal, anna.account},
-			`INSERT INTO transactions (id, space_id, account_id, source_key, booking_date, amount, currency, raw_payload, key_id) VALUES (gen_random_uuid(), $1, $2, 'x', current_date, 1, 'EUR', 'r', 'k')`: {anna.personal, anna.account},
-			`INSERT INTO imports (id, space_id, account_id, format, inserted) VALUES (gen_random_uuid(), $1, $2, 'csv', 0)`:                                                                                  {anna.personal, anna.account},
-			`INSERT INTO csv_mappings (id, space_id, account_id, mapping) VALUES (gen_random_uuid(), $1, $2, '{}')`:                                                                                          {anna.personal, anna.account},
-			`INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, locale) VALUES (gen_random_uuid(), $1, 'https://push.example.com/x', 'k', 'a', 'en-US')`:                                   {anna.id},
-			`INSERT INTO categories (id, space_id, name, kind) VALUES (gen_random_uuid(), $1, 'x', 'spending')`:                                                                                              {anna.personal},
-			`INSERT INTO category_rules (id, space_id, category_id, priority, purpose) VALUES (gen_random_uuid(), $1, $2, 1, 'x')`:                                                                           {anna.personal, anna.category},
+			`INSERT INTO spaces (id, kind, name) VALUES (gen_random_uuid(), 'personal', 'x')`:                                                                                                                              nil,
+			`INSERT INTO space_members (id, space_id, kind, user_id) VALUES (gen_random_uuid(), $1, 'household', $2)`:                                                                                                      {household, stranger.id},
+			`INSERT INTO household_invitations (id, space_id, email, invited_by, expires_at) VALUES (gen_random_uuid(), $1, 'x@example.com', $2, now())`:                                                                   {household, stranger.id},
+			`INSERT INTO bank_applications (id, user_id, provider, application_id, private_key, key_id) VALUES (gen_random_uuid(), $1, 'enablebanking', 'x', 'k', 'k')`:                                                    {anna.id},
+			`INSERT INTO bank_connections (id, user_id, bank_name, bank_country) VALUES (gen_random_uuid(), $1, 'x', 'DE')`:                                                                                                {anna.id},
+			`INSERT INTO sync_runs (id, user_id, bank_connection_id, state) VALUES (gen_random_uuid(), $1, $2, 'failed')`:                                                                                                  {anna.id, anna.connection},
+			`INSERT INTO account_links (id, user_id, bank_connection_id, account_id, provider_uid) VALUES (gen_random_uuid(), $1, $2, $3, 'x')`:                                                                            {anna.id, anna.connection, anna.shared},
+			`INSERT INTO accounts (id, space_id, managed_by, name, kind, currency) VALUES (gen_random_uuid(), $1, $2, 'x', 'current', 'EUR')`:                                                                              {anna.personal, anna.id},
+			`INSERT INTO account_shares (id, space_id, account_id, user_id, percent) VALUES (gen_random_uuid(), $1, $2, $3, 1)`:                                                                                            {anna.personal, anna.account, stranger.id},
+			`INSERT INTO balances (id, space_id, account_id, as_of, amount, currency) VALUES (gen_random_uuid(), $1, $2, '2000-01-01', 1, 'EUR')`:                                                                          {anna.personal, anna.account},
+			`INSERT INTO pending_transactions (id, space_id, account_id, entry_date, amount, currency) VALUES (gen_random_uuid(), $1, $2, current_date, 1, 'EUR')`:                                                         {anna.personal, anna.account},
+			`INSERT INTO transactions (id, space_id, account_id, source_key, booking_date, amount, currency, raw_payload, key_id) VALUES (gen_random_uuid(), $1, $2, 'x', current_date, 1, 'EUR', 'r', 'k')`:               {anna.personal, anna.account},
+			`INSERT INTO imports (id, space_id, account_id, format, inserted) VALUES (gen_random_uuid(), $1, $2, 'csv', 0)`:                                                                                                {anna.personal, anna.account},
+			`INSERT INTO csv_mappings (id, space_id, account_id, mapping) VALUES (gen_random_uuid(), $1, $2, '{}')`:                                                                                                        {anna.personal, anna.account},
+			`INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, locale) VALUES (gen_random_uuid(), $1, 'https://push.example.com/x', 'k', 'a', 'en-US')`:                                                 {anna.id},
+			`INSERT INTO categories (id, space_id, name, kind) VALUES (gen_random_uuid(), $1, 'x', 'spending')`:                                                                                                            {anna.personal},
+			`INSERT INTO category_rules (id, space_id, category_id, priority, purpose) VALUES (gen_random_uuid(), $1, $2, 1, 'x')`:                                                                                         {anna.personal, anna.category},
+			`INSERT INTO contracts (id, space_id, account_id, name, amount, currency, billing_interval, due_on) VALUES (gen_random_uuid(), $1, $2, 'x', 1, 'EUR', 'monthly', current_date)`:                                {anna.personal, anna.account},
+			`INSERT INTO contract_rejections (id, space_id, account_id, counterparty_name, amount, currency, billing_interval, last_charge_on) VALUES (gen_random_uuid(), $1, $2, 'x', 1, 'EUR', 'monthly', current_date)`: {anna.personal, anna.account},
 		}
 		for sql, args := range statements {
 			if _, err := as(t, app, stranger.id, sql, args...); !denied(err) {

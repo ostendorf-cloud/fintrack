@@ -117,6 +117,41 @@ type CategoryRule struct {
 	UpdatedAt            time.Time
 }
 
+type Contract struct {
+	ID               uuid.UUID
+	SpaceID          uuid.UUID
+	AccountID        uuid.UUID
+	Name             string
+	Amount           pgtype.Numeric
+	Currency         string
+	BillingInterval  string
+	DueOn            string
+	NoticeCount      *int32
+	NoticeUnit       *string
+	EndsOn           pgtype.Date
+	RenewalMonths    *int32
+	PriceNote        string
+	IsSaving         bool
+	CounterpartyName string
+	CounterpartyIban string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type ContractRejection struct {
+	ID               uuid.UUID
+	SpaceID          uuid.UUID
+	AccountID        uuid.UUID
+	CounterpartyName string
+	CounterpartyIban string
+	Amount           pgtype.Numeric
+	Currency         string
+	BillingInterval  string
+	LastChargeOn     string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
 type CountedTransaction struct {
 	UserID           uuid.UUID
 	View             string
