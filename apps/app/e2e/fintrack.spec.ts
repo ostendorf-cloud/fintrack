@@ -534,10 +534,25 @@ test.describe('signed in', () => {
     await expect(income).not.toHaveText(own!)
     await expect(page.getByRole('img', { name: /Bar chart of income and spending/ })).toBeVisible()
     await expect(page.getByRole('img', { name: /Line chart of the balances/ })).toBeVisible()
-    // A bar shows the amounts of its month, so the tooltip works under the policy of the app.
-    const chart = page.getByRole('img', { name: /Bar chart/ })
-    await chart.hover({ position: { x: 200, y: 120 } })
-    await expect(chart.locator('[data-vis-xy-container]')).toBeVisible()
+    // The right end of a chart is the running month. Its tooltip works under the policy of the app.
+    const running = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(new Date())
+    for (const [name, amounts] of [
+      [/Bar chart/, ['Income', '€1,710.00', 'Spending', '€1,140.00']],
+      [/Line chart/, ['Balance', '€5,352.00']],
+    ] as const) {
+      const chart = page.getByRole('img', { name })
+      await chart.scrollIntoViewIfNeeded()
+      await expect(chart).not.toContainText(running)
+      const box = (await chart.boundingBox())!
+      // The chart answers a moving pointer, and only once it has wired its events: move until it does.
+      let x = box.width - 20
+      await expect(async () => {
+        x = x === box.width - 20 ? box.width - 24 : box.width - 20
+        await chart.hover({ position: { x, y: box.height / 2 } })
+        await expect(chart).toContainText(running, { timeout: 500 })
+      }).toPass()
+      for (const text of amounts) await expect(chart).toContainText(text)
+    }
     await expectAccessible(page)
   })
 
