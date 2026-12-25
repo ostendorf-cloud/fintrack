@@ -1,0 +1,22 @@
+---
+title: fintrack
+description: A self-hosted finance overview for you and your household, fed by your own Enable Banking application.
+icon: lucide:house
+---
+
+
+fintrack shows bank accounts, balances and booked transactions of the people you admit. Each person connects their banks with an own application at Enable Banking. In a household, members share chosen accounts and divide the balance in percent. fintrack is source available under the Elastic License 2.0.
+
+- [Run fintrack](/getting-started/run-fintrack) on your machine with Compose.
+- [Connect a bank](/guides/connect-a-bank) and [share an account](/guides/share-an-account).
+- Read about [households and shares](/concepts/households-and-shares) and about [stored data](/concepts/data-at-rest).
+- Look up the [settings](/reference/settings) and [commands](/reference/commands).
+
+## Limits
+
+- fintrack only reads. It makes no payments.
+- There is no open registration. The operator lists the email addresses that can sign in.
+- fintrack sends no email. An invitation shows up after sign-in.
+- The fields that fintrack reads from a bank have not run against the live API of Enable Banking yet. The tests use a stub.
+- It is not confirmed that Enable Banking accepts a redirect address on `localhost` or without HTTPS.
+- There is no published image or Helm chart yet. You build the images from a checkout.
