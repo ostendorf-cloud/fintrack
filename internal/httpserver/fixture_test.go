@@ -31,6 +31,7 @@ import (
 	"github.com/ostendorf-cloud/fintrack/internal/auth"
 	"github.com/ostendorf-cloud/fintrack/internal/bank/enablebanking"
 	"github.com/ostendorf-cloud/fintrack/internal/bankstub"
+	"github.com/ostendorf-cloud/fintrack/internal/category"
 	"github.com/ostendorf-cloud/fintrack/internal/connection"
 	"github.com/ostendorf-cloud/fintrack/internal/db/dbtest"
 	"github.com/ostendorf-cloud/fintrack/internal/events"
@@ -177,7 +178,7 @@ func (f *fixture) build(connections *connection.Service, allowed ...string) http
 			Pool: f.pool, Issuer: f.stubURL, ClientID: "client", ClientSecret: "client-secret", AllowedEmails: allowed,
 			PublicURL: apiURL, SessionTTL: 24 * time.Hour, Now: f.clock.Now,
 		}),
-		Households: household.New(f.pool, f.clock.Now), Accounts: account.New(f.pool, f.cipher, f.clock.Now), Connections: connections,
+		Households: household.New(f.pool, f.clock.Now), Accounts: account.New(f.pool, f.cipher, f.clock.Now), Connections: connections, Categories: category.New(f.pool),
 		Statements: statement.New(f.pool, f.cipher), Exports: export.New(f.pool), Push: f.push,
 		Events: f.bus, Now: f.clock.Now, AppURL: appURL, AllowedHosts: []string{"api.example.com"},
 	})

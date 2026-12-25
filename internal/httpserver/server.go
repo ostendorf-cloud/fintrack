@@ -19,6 +19,7 @@ import (
 	"github.com/ostendorf-cloud/fintrack/internal/account"
 	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
 	"github.com/ostendorf-cloud/fintrack/internal/auth"
+	"github.com/ostendorf-cloud/fintrack/internal/category"
 	"github.com/ostendorf-cloud/fintrack/internal/connection"
 	"github.com/ostendorf-cloud/fintrack/internal/events"
 	"github.com/ostendorf-cloud/fintrack/internal/export"
@@ -64,6 +65,7 @@ type Options struct {
 	Statements  *statement.Service
 	Exports     *export.Service
 	Push        *push.Service
+	Categories  *category.Service
 	// Events feeds the event stream.
 	Events *events.Bus
 	// Now is the clock, time.Now when nil.

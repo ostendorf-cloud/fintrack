@@ -569,6 +569,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The categories
+         * @description The categories of the own spaces, by space, position, name and ID.
+         */
+        get: operations["listCategories"];
+        put?: never;
+        /**
+         * Add a category
+         * @description A main category needs a kind, a subcategory a parent. A space holds at most 200.
+         */
+        post: operations["createCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a category
+         * @description Deletes its subcategories too. A category in use needs a replacement of the same space, which the transactions and rules get.
+         */
+        delete: operations["deleteCategory"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a category
+         * @description A null name gives a category of the starting set its translated name back.
+         */
+        patch: operations["updateCategory"];
+        trace?: never;
+    };
+    "/v1/category-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rules
+         * @description In the order they apply: by space, priority, then the newest first.
+         */
+        get: operations["listCategoryRules"];
+        put?: never;
+        /**
+         * Add a rule
+         * @description Belongs to the space of its category and sorts that space again. A space holds at most 200.
+         */
+        post: operations["createCategoryRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/category-rules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a rule
+         * @description What the conditions hit and what saving would change. Nothing is stored.
+         */
+        post: operations["previewCategoryRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/category-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a rule
+         * @description The category must be in the space of the rule.
+         */
+        put: operations["updateCategoryRule"];
+        post?: never;
+        /**
+         * Delete a rule
+         * @description Sorts the space again.
+         */
+        delete: operations["deleteCategoryRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/transactions/{id}/category": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the category by hand
+         * @description Null chooses Unsorted. No rule overwrites the value.
+         */
+        put: operations["setTransactionCategory"];
+        post?: never;
+        /**
+         * Sort automatically again
+         * @description Removes the value set by hand and sorts the space.
+         */
+        delete: operations["resetTransactionCategory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exports/accounts": {
         parameters: {
             query?: never;
@@ -778,7 +918,7 @@ export interface paths {
         };
         /**
          * Changes as server-sent events
-         * @description Sends the event `accounts` when accounts, transactions, connections or the household of the person changed.
+         * @description Sends the event `accounts` when accounts, transactions, categories, rules, connections or the household of the person changed.
          */
         get: operations["streamEvents"];
         put?: never;
@@ -797,7 +937,7 @@ export interface components {
          * @description The stable name of an error.
          * @enum {string}
          */
-        ProblemCode: "invalid_request" | "unauthenticated" | "forbidden" | "not_found" | "method_not_allowed" | "too_large" | "rate_limited" | "internal" | "unavailable" | "household_exists" | "account_already_in_household" | "account_connected" | "not_manager" | "shares_exceed" | "application_exists" | "application_in_use" | "application_missing" | "application_rejected" | "connection_not_active" | "sync_limit_reached" | "bank_unavailable" | "bank_rate_limited" | "account_exists" | "transaction_not_manual" | "preview_changed" | "import_unreadable" | "import_wrong_account" | "import_too_many_rows";
+        ProblemCode: "invalid_request" | "unauthenticated" | "forbidden" | "not_found" | "method_not_allowed" | "too_large" | "rate_limited" | "internal" | "unavailable" | "household_exists" | "account_already_in_household" | "account_connected" | "not_manager" | "shares_exceed" | "application_exists" | "application_in_use" | "application_missing" | "application_rejected" | "connection_not_active" | "sync_limit_reached" | "bank_unavailable" | "bank_rate_limited" | "account_exists" | "transaction_not_manual" | "preview_changed" | "import_unreadable" | "import_wrong_account" | "import_too_many_rows" | "category_in_use" | "category_fixed" | "limit_reached";
         /** @description An error, as application/problem+json. */
         Problem: {
             /**
@@ -1430,6 +1570,14 @@ export interface components {
              */
             merchant_category_code: string;
             source: components["schemas"]["TransactionSource"];
+            /**
+             * Format: uuid
+             * @description The category, or null for Unsorted.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            category_id: string | null;
+            /** @description How the category came about, or null when nothing sorted it. */
+            category_source: components["schemas"]["CategorySource"] | null;
         };
         /** @description A page of Transaction entries. */
         TransactionList: {
@@ -2171,6 +2319,244 @@ export interface components {
              * @example 01970000-0000-7000-8000-000000000001
              */
             id: string;
+        };
+        /**
+         * @description How a category counts.
+         * @enum {string}
+         */
+        CategoryKind: "income" | "spending" | "saving" | "transfer" | "contribution";
+        /**
+         * @description manual: set by a person. rule: set by a rule. transfer: recognized as a transfer.
+         * @enum {string}
+         */
+        CategorySource: "manual" | "rule" | "transfer";
+        /** @description A category of a space. Without a parent it is a main category. */
+        Category: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Its space.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            space_id: string;
+            /**
+             * Format: uuid
+             * @description The main category, or null.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            parent_id: string | null;
+            /**
+             * @description The stable name of a category of the starting set, or null.
+             * @example living.groceries
+             */
+            key: string | null;
+            /**
+             * @description The name a person gave it, or null for the translated name of the key.
+             * @example Garden
+             */
+            name: string | null;
+            kind: components["schemas"]["CategoryKind"];
+        };
+        /** @description A page of Category entries. */
+        CategoryList: {
+            /** @description The entries of this page. */
+            items: components["schemas"]["Category"][];
+            /**
+             * @description The cursor of the next page, or null on the last one.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            next_cursor: string | null;
+        };
+        /** @description A category to add, with a parent or a kind. */
+        CategoryInput: {
+            /**
+             * Format: uuid
+             * @description The space.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            space_id: string;
+            /**
+             * Format: uuid
+             * @description The main category of a subcategory.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            parent_id?: string | null;
+            /**
+             * @description The kind of a main category.
+             * @example spending
+             * @enum {string|null}
+             */
+            kind?: "income" | "spending" | "saving" | null;
+            /**
+             * @description A name of 1 to 100 characters.
+             * @example Garden
+             */
+            name: string;
+        };
+        /** @description The new name. */
+        CategoryUpdate: {
+            /**
+             * @description A name of 1 to 100 characters, or null for the translated name.
+             * @example Garden
+             */
+            name: string | null;
+        };
+        /** @description A rule with at least one condition. All conditions must hold. */
+        CategoryRuleInput: {
+            /**
+             * Format: uuid
+             * @description The category the rule sets.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            category_id: string;
+            /**
+             * @description The lowest number wins, at equal numbers the newest rule.
+             * @example 100
+             */
+            priority: number;
+            /**
+             * @description Text in the name of the other side, without regard to case.
+             * @example Bakery
+             */
+            counterparty?: string | null;
+            /**
+             * @description The IBAN of the other side. Spaces and case do not count.
+             * @example DE02120300000000202051
+             */
+            counterparty_iban?: string | null;
+            /**
+             * @description Text in the purpose, without regard to case.
+             * @example Invoice
+             */
+            purpose?: string | null;
+            /**
+             * @description The least amount, without its sign.
+             * @example 10.00
+             */
+            amount_min?: string | null;
+            /**
+             * @description The most amount, without its sign.
+             * @example 10.00
+             */
+            amount_max?: string | null;
+            /**
+             * @description The merchant category code.
+             * @example 5411
+             */
+            merchant_category_code?: string | null;
+        };
+        /** @description A rule to try. */
+        CategoryRulePreviewInput: components["schemas"]["CategoryRuleInput"] & {
+            /**
+             * Format: uuid
+             * @description The rule being changed, or null for a new one.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            rule_id?: string | null;
+        };
+        /** @description A rule of a space. */
+        CategoryRule: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Its space.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            space_id: string;
+            /**
+             * Format: uuid
+             * @description The category the rule sets.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            category_id: string;
+            /**
+             * @description The lowest number wins, at equal numbers the newest rule.
+             * @example 100
+             */
+            priority: number;
+            /**
+             * @description Text in the name of the other side, without regard to case.
+             * @example Bakery
+             */
+            counterparty: string | null;
+            /**
+             * @description The IBAN of the other side. Spaces and case do not count.
+             * @example DE02120300000000202051
+             */
+            counterparty_iban: string | null;
+            /**
+             * @description Text in the purpose, without regard to case.
+             * @example Invoice
+             */
+            purpose: string | null;
+            /**
+             * @description The least amount, without its sign.
+             * @example 10.00
+             */
+            amount_min: string | null;
+            /**
+             * @description The most amount, without its sign.
+             * @example 10.00
+             */
+            amount_max: string | null;
+            /**
+             * @description The merchant category code.
+             * @example 5411
+             */
+            merchant_category_code: string | null;
+        };
+        /** @description A page of CategoryRule entries. */
+        CategoryRuleList: {
+            /** @description The entries of this page. */
+            items: components["schemas"]["CategoryRule"][];
+            /**
+             * @description The cursor of the next page, or null on the last one.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            next_cursor: string | null;
+        };
+        /** @description A transaction the conditions hit. */
+        CategoryRuleMatch: {
+            transaction: components["schemas"]["Transaction"];
+            /**
+             * @description Whether saving gives it another category or source.
+             * @example true
+             */
+            changed: boolean;
+        };
+        /** @description What a rule would do. */
+        CategoryRulePreview: {
+            /**
+             * @description Transactions the conditions hit.
+             * @example 12
+             */
+            matched: number;
+            /**
+             * @description Transactions that get another category or source by saving.
+             * @example 3
+             */
+            changed: number;
+            /** @description The newest 50 transactions the conditions hit, as before saving. */
+            items: components["schemas"]["CategoryRuleMatch"][];
+        };
+        /** @description The category to set. */
+        TransactionCategoryInput: {
+            /**
+             * Format: uuid
+             * @description The category, or null for Unsorted.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            category_id: string | null;
         };
     };
     responses: {
@@ -3241,6 +3627,16 @@ export interface operations {
                  */
                 q?: string;
                 /**
+                 * @description Only this category. A main category includes its subcategories.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                category_id?: string;
+                /**
+                 * @description Only transactions without a category. Not together with category_id.
+                 * @example true
+                 */
+                unsorted?: boolean;
+                /**
                  * @description The most entries of a page.
                  * @example 50
                  */
@@ -3446,6 +3842,362 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    listCategories: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this space.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                space_id?: string;
+                /**
+                 * @description The most entries of a page.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description The next_cursor of the page before.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+        };
+    };
+    createCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Category"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteCategory: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The category that takes over.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                replacement_id?: string;
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    updateCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Category"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listCategoryRules: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this space.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                space_id?: string;
+                /**
+                 * @description The most entries of a page.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description The next_cursor of the page before.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryRuleList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+        };
+    };
+    createCategoryRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryRule"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    previewCategoryRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryRulePreviewInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryRulePreview"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    updateCategoryRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryRuleInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryRule"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteCategoryRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    setTransactionCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionCategoryInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transaction"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    resetTransactionCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transaction"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
     exportAccounts: {

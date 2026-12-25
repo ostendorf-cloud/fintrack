@@ -49,6 +49,78 @@ func (e AccountKind) Valid() bool {
 	}
 }
 
+// Defines values for CategoryInputKind.
+const (
+	CategoryInputKindIncome      CategoryInputKind = "income"
+	CategoryInputKindLessThannil CategoryInputKind = "<nil>"
+	CategoryInputKindSaving      CategoryInputKind = "saving"
+	CategoryInputKindSpending    CategoryInputKind = "spending"
+)
+
+// Valid indicates whether the value is a known member of the CategoryInputKind enum.
+func (e CategoryInputKind) Valid() bool {
+	switch e {
+	case CategoryInputKindIncome:
+		return true
+	case CategoryInputKindLessThannil:
+		return true
+	case CategoryInputKindSaving:
+		return true
+	case CategoryInputKindSpending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CategoryKind.
+const (
+	CategoryKindContribution CategoryKind = "contribution"
+	CategoryKindIncome       CategoryKind = "income"
+	CategoryKindSaving       CategoryKind = "saving"
+	CategoryKindSpending     CategoryKind = "spending"
+	CategoryKindTransfer     CategoryKind = "transfer"
+)
+
+// Valid indicates whether the value is a known member of the CategoryKind enum.
+func (e CategoryKind) Valid() bool {
+	switch e {
+	case CategoryKindContribution:
+		return true
+	case CategoryKindIncome:
+		return true
+	case CategoryKindSaving:
+		return true
+	case CategoryKindSpending:
+		return true
+	case CategoryKindTransfer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CategorySource.
+const (
+	CategorySourceManual   CategorySource = "manual"
+	CategorySourceRule     CategorySource = "rule"
+	CategorySourceTransfer CategorySource = "transfer"
+)
+
+// Valid indicates whether the value is a known member of the CategorySource enum.
+func (e CategorySource) Valid() bool {
+	switch e {
+	case CategorySourceManual:
+		return true
+	case CategorySourceRule:
+		return true
+	case CategorySourceTransfer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConnectionState.
 const (
 	ConnectionStateActive  ConnectionState = "active"
@@ -147,6 +219,8 @@ const (
 	ApplicationRejected       ProblemCode = "application_rejected"
 	BankRateLimited           ProblemCode = "bank_rate_limited"
 	BankUnavailable           ProblemCode = "bank_unavailable"
+	CategoryFixed             ProblemCode = "category_fixed"
+	CategoryInUse             ProblemCode = "category_in_use"
 	ConnectionNotActive       ProblemCode = "connection_not_active"
 	Forbidden                 ProblemCode = "forbidden"
 	HouseholdExists           ProblemCode = "household_exists"
@@ -155,6 +229,7 @@ const (
 	ImportWrongAccount        ProblemCode = "import_wrong_account"
 	Internal                  ProblemCode = "internal"
 	InvalidRequest            ProblemCode = "invalid_request"
+	LimitReached              ProblemCode = "limit_reached"
 	MethodNotAllowed          ProblemCode = "method_not_allowed"
 	NotFound                  ProblemCode = "not_found"
 	NotManager                ProblemCode = "not_manager"
@@ -189,6 +264,10 @@ func (e ProblemCode) Valid() bool {
 		return true
 	case BankUnavailable:
 		return true
+	case CategoryFixed:
+		return true
+	case CategoryInUse:
+		return true
 	case ConnectionNotActive:
 		return true
 	case Forbidden:
@@ -204,6 +283,8 @@ func (e ProblemCode) Valid() bool {
 	case Internal:
 		return true
 	case InvalidRequest:
+		return true
+	case LimitReached:
 		return true
 	case MethodNotAllowed:
 		return true
@@ -607,6 +688,272 @@ type BankList struct {
 	//
 	// Examples: 01970000-0000-7000-8000-000000000001
 	NextCursor *string `json:"next_cursor"`
+}
+
+// Category A category of a space. Without a parent it is a main category.
+type Category struct {
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Key The stable name of a category of the starting set, or null.
+	//
+	// Examples: living.groceries
+	Key *string `json:"key"`
+
+	// Kind How a category counts.
+	Kind CategoryKind `json:"kind"`
+
+	// Name The name a person gave it, or null for the translated name of the key.
+	//
+	// Examples: Garden
+	Name *string `json:"name"`
+
+	// ParentId The main category, or null.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	ParentId *openapi_types.UUID `json:"parent_id"`
+
+	// SpaceId Its space.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	SpaceId openapi_types.UUID `json:"space_id"`
+}
+
+// CategoryInput A category to add, with a parent or a kind.
+type CategoryInput struct {
+	// Kind The kind of a main category.
+	//
+	// Examples: spending
+	Kind *CategoryInputKind `json:"kind"`
+
+	// Name A name of 1 to 100 characters.
+	//
+	// Examples: Garden
+	Name string `json:"name"`
+
+	// ParentId The main category of a subcategory.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	ParentId *openapi_types.UUID `json:"parent_id"`
+
+	// SpaceId The space.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	SpaceId openapi_types.UUID `json:"space_id"`
+}
+
+// CategoryInputKind The kind of a main category.
+//
+// Examples: spending
+type CategoryInputKind string
+
+// CategoryKind How a category counts.
+type CategoryKind string
+
+// CategoryList A page of Category entries.
+type CategoryList struct {
+	// Items The entries of this page.
+	Items []Category `json:"items"`
+
+	// NextCursor The cursor of the next page, or null on the last one.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	NextCursor *string `json:"next_cursor"`
+}
+
+// CategoryRule A rule of a space.
+type CategoryRule struct {
+	// AmountMax The most amount, without its sign.
+	//
+	// Examples: 10.00
+	AmountMax *string `json:"amount_max"`
+
+	// AmountMin The least amount, without its sign.
+	//
+	// Examples: 10.00
+	AmountMin *string `json:"amount_min"`
+
+	// CategoryId The category the rule sets.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	CategoryId openapi_types.UUID `json:"category_id"`
+
+	// Counterparty Text in the name of the other side, without regard to case.
+	//
+	// Examples: Bakery
+	Counterparty *string `json:"counterparty"`
+
+	// CounterpartyIban The IBAN of the other side. Spaces and case do not count.
+	//
+	// Examples: DE02120300000000202051
+	CounterpartyIban *string `json:"counterparty_iban"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// MerchantCategoryCode The merchant category code.
+	//
+	// Examples: 5411
+	MerchantCategoryCode *string `json:"merchant_category_code"`
+
+	// Priority The lowest number wins, at equal numbers the newest rule.
+	//
+	// Examples: 100
+	Priority int `json:"priority"`
+
+	// Purpose Text in the purpose, without regard to case.
+	//
+	// Examples: Invoice
+	Purpose *string `json:"purpose"`
+
+	// SpaceId Its space.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	SpaceId openapi_types.UUID `json:"space_id"`
+}
+
+// CategoryRuleInput A rule with at least one condition. All conditions must hold.
+type CategoryRuleInput struct {
+	// AmountMax The most amount, without its sign.
+	//
+	// Examples: 10.00
+	AmountMax *string `json:"amount_max"`
+
+	// AmountMin The least amount, without its sign.
+	//
+	// Examples: 10.00
+	AmountMin *string `json:"amount_min"`
+
+	// CategoryId The category the rule sets.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	CategoryId openapi_types.UUID `json:"category_id"`
+
+	// Counterparty Text in the name of the other side, without regard to case.
+	//
+	// Examples: Bakery
+	Counterparty *string `json:"counterparty"`
+
+	// CounterpartyIban The IBAN of the other side. Spaces and case do not count.
+	//
+	// Examples: DE02120300000000202051
+	CounterpartyIban *string `json:"counterparty_iban"`
+
+	// MerchantCategoryCode The merchant category code.
+	//
+	// Examples: 5411
+	MerchantCategoryCode *string `json:"merchant_category_code"`
+
+	// Priority The lowest number wins, at equal numbers the newest rule.
+	//
+	// Examples: 100
+	Priority int `json:"priority"`
+
+	// Purpose Text in the purpose, without regard to case.
+	//
+	// Examples: Invoice
+	Purpose *string `json:"purpose"`
+}
+
+// CategoryRuleList A page of CategoryRule entries.
+type CategoryRuleList struct {
+	// Items The entries of this page.
+	Items []CategoryRule `json:"items"`
+
+	// NextCursor The cursor of the next page, or null on the last one.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	NextCursor *string `json:"next_cursor"`
+}
+
+// CategoryRuleMatch A transaction the conditions hit.
+type CategoryRuleMatch struct {
+	// Changed Whether saving gives it another category or source.
+	//
+	// Examples: true
+	Changed bool `json:"changed"`
+
+	// Transaction A booked transaction.
+	Transaction Transaction `json:"transaction"`
+}
+
+// CategoryRulePreview What a rule would do.
+type CategoryRulePreview struct {
+	// Changed Transactions that get another category or source by saving.
+	//
+	// Examples: 3
+	Changed int `json:"changed"`
+
+	// Items The newest 50 transactions the conditions hit, as before saving.
+	Items []CategoryRuleMatch `json:"items"`
+
+	// Matched Transactions the conditions hit.
+	//
+	// Examples: 12
+	Matched int `json:"matched"`
+}
+
+// CategoryRulePreviewInput A rule to try.
+type CategoryRulePreviewInput struct {
+	// AmountMax The most amount, without its sign.
+	//
+	// Examples: 10.00
+	AmountMax *string `json:"amount_max"`
+
+	// AmountMin The least amount, without its sign.
+	//
+	// Examples: 10.00
+	AmountMin *string `json:"amount_min"`
+
+	// CategoryId The category the rule sets.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	CategoryId openapi_types.UUID `json:"category_id"`
+
+	// Counterparty Text in the name of the other side, without regard to case.
+	//
+	// Examples: Bakery
+	Counterparty *string `json:"counterparty"`
+
+	// CounterpartyIban The IBAN of the other side. Spaces and case do not count.
+	//
+	// Examples: DE02120300000000202051
+	CounterpartyIban *string `json:"counterparty_iban"`
+
+	// MerchantCategoryCode The merchant category code.
+	//
+	// Examples: 5411
+	MerchantCategoryCode *string `json:"merchant_category_code"`
+
+	// Priority The lowest number wins, at equal numbers the newest rule.
+	//
+	// Examples: 100
+	Priority int `json:"priority"`
+
+	// Purpose Text in the purpose, without regard to case.
+	//
+	// Examples: Invoice
+	Purpose *string `json:"purpose"`
+
+	// RuleId The rule being changed, or null for a new one.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	RuleId *openapi_types.UUID `json:"rule_id"`
+}
+
+// CategorySource manual: set by a person. rule: set by a rule. transfer: recognized as a transfer.
+type CategorySource string
+
+// CategoryUpdate The new name.
+type CategoryUpdate struct {
+	// Name A name of 1 to 100 characters, or null for the translated name.
+	//
+	// Examples: Garden
+	Name *string `json:"name"`
 }
 
 // ConnectionState pending: no consent yet. active: fintrack can read. expired: the consent ended. revoked: the bank closed it.
@@ -1575,6 +1922,14 @@ type Transaction struct {
 	// Examples: 2026-01-15
 	BookingDate string `json:"booking_date"`
 
+	// CategoryId The category, or null for Unsorted.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	CategoryId *openapi_types.UUID `json:"category_id"`
+
+	// CategorySource How the category came about, or null when nothing sorted it.
+	CategorySource *CategorySource `json:"category_source"`
+
 	// CounterpartyIban Its IBAN.
 	//
 	// Examples: DE02120300000000202051
@@ -1617,6 +1972,14 @@ type Transaction struct {
 	//
 	// Examples: 2026-01-15
 	ValueDate *string `json:"value_date"`
+}
+
+// TransactionCategoryInput The category to set.
+type TransactionCategoryInput struct {
+	// CategoryId The category, or null for Unsorted.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	CategoryId *openapi_types.UUID `json:"category_id"`
 }
 
 // TransactionCreateInput A transaction to enter by hand. The currency is the one of the account.
@@ -1738,6 +2101,36 @@ type ListBanksParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListCategoriesParams defines parameters for ListCategories.
+type ListCategoriesParams struct {
+	// SpaceId Only this space.
+	SpaceId *openapi_types.UUID `form:"space_id,omitempty" json:"space_id,omitempty"`
+
+	// Limit The most entries of a page.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The next_cursor of the page before.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// DeleteCategoryParams defines parameters for DeleteCategory.
+type DeleteCategoryParams struct {
+	// ReplacementId The category that takes over.
+	ReplacementId *openapi_types.UUID `form:"replacement_id,omitempty" json:"replacement_id,omitempty"`
+}
+
+// ListCategoryRulesParams defines parameters for ListCategoryRules.
+type ListCategoryRulesParams struct {
+	// SpaceId Only this space.
+	SpaceId *openapi_types.UUID `form:"space_id,omitempty" json:"space_id,omitempty"`
+
+	// Limit The most entries of a page.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The next_cursor of the page before.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListInvitationsParams defines parameters for ListInvitations.
 type ListInvitationsParams struct {
 	// Limit The most entries of a page.
@@ -1797,6 +2190,12 @@ type ListTransactionsParams struct {
 	// Q Text in the counterparty or the purpose.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
+	// CategoryId Only this category. A main category includes its subcategories.
+	CategoryId *openapi_types.UUID `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// Unsorted Only transactions without a category. Not together with category_id.
+	Unsorted *bool `form:"unsorted,omitempty" json:"unsorted,omitempty"`
+
 	// Limit The most entries of a page.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
@@ -1831,6 +2230,21 @@ type CreateBankConnectionJSONRequestBody = BankConnectionInput
 // AuthorizeBankConnectionJSONRequestBody defines body for AuthorizeBankConnection for application/json ContentType.
 type AuthorizeBankConnectionJSONRequestBody = AuthorizeInput
 
+// CreateCategoryJSONRequestBody defines body for CreateCategory for application/json ContentType.
+type CreateCategoryJSONRequestBody = CategoryInput
+
+// UpdateCategoryJSONRequestBody defines body for UpdateCategory for application/json ContentType.
+type UpdateCategoryJSONRequestBody = CategoryUpdate
+
+// CreateCategoryRuleJSONRequestBody defines body for CreateCategoryRule for application/json ContentType.
+type CreateCategoryRuleJSONRequestBody = CategoryRuleInput
+
+// PreviewCategoryRuleJSONRequestBody defines body for PreviewCategoryRule for application/json ContentType.
+type PreviewCategoryRuleJSONRequestBody = CategoryRulePreviewInput
+
+// UpdateCategoryRuleJSONRequestBody defines body for UpdateCategoryRule for application/json ContentType.
+type UpdateCategoryRuleJSONRequestBody = CategoryRuleInput
+
 // CreateHouseholdJSONRequestBody defines body for CreateHousehold for application/json ContentType.
 type CreateHouseholdJSONRequestBody = HouseholdInput
 
@@ -1848,6 +2262,9 @@ type CreateTransactionJSONRequestBody = TransactionCreateInput
 
 // UpdateTransactionJSONRequestBody defines body for UpdateTransaction for application/json ContentType.
 type UpdateTransactionJSONRequestBody = TransactionInput
+
+// SetTransactionCategoryJSONRequestBody defines body for SetTransactionCategory for application/json ContentType.
+type SetTransactionCategoryJSONRequestBody = TransactionCategoryInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -1911,6 +2328,33 @@ type ServerInterface interface {
 	// ListBanks The banks of a country
 	// (GET /v1/banks)
 	ListBanks(w http.ResponseWriter, r *http.Request, params ListBanksParams)
+	// ListCategories The categories
+	// (GET /v1/categories)
+	ListCategories(w http.ResponseWriter, r *http.Request, params ListCategoriesParams)
+	// CreateCategory Add a category
+	// (POST /v1/categories)
+	CreateCategory(w http.ResponseWriter, r *http.Request)
+	// DeleteCategory Delete a category
+	// (DELETE /v1/categories/{id})
+	DeleteCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params DeleteCategoryParams)
+	// UpdateCategory Rename a category
+	// (PATCH /v1/categories/{id})
+	UpdateCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListCategoryRules The rules
+	// (GET /v1/category-rules)
+	ListCategoryRules(w http.ResponseWriter, r *http.Request, params ListCategoryRulesParams)
+	// CreateCategoryRule Add a rule
+	// (POST /v1/category-rules)
+	CreateCategoryRule(w http.ResponseWriter, r *http.Request)
+	// PreviewCategoryRule Preview a rule
+	// (POST /v1/category-rules/preview)
+	PreviewCategoryRule(w http.ResponseWriter, r *http.Request)
+	// DeleteCategoryRule Delete a rule
+	// (DELETE /v1/category-rules/{id})
+	DeleteCategoryRule(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateCategoryRule Change a rule
+	// (PUT /v1/category-rules/{id})
+	UpdateCategoryRule(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ExportAccounts The accounts as CSV
 	// (GET /v1/exports/accounts)
 	ExportAccounts(w http.ResponseWriter, r *http.Request)
@@ -1983,6 +2427,12 @@ type ServerInterface interface {
 	// UpdateTransaction Change a transaction
 	// (PUT /v1/transactions/{id})
 	UpdateTransaction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ResetTransactionCategory Sort automatically again
+	// (DELETE /v1/transactions/{id}/category)
+	ResetTransactionCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// SetTransactionCategory Set the category by hand
+	// (PUT /v1/transactions/{id}/category)
+	SetTransactionCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -2609,6 +3059,286 @@ func (siw *ServerInterfaceWrapper) ListBanks(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListCategories operation middleware
+func (siw *ServerInterfaceWrapper) ListCategories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCategoriesParams
+
+	// ------------- Optional query parameter "space_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "space_id", r.URL.Query(), &params.SpaceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "space_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "space_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCategories(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCategory operation middleware
+func (siw *ServerInterfaceWrapper) CreateCategory(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCategory(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCategory operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteCategoryParams
+
+	// ------------- Optional query parameter "replacement_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "replacement_id", r.URL.Query(), &params.ReplacementId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "replacement_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "replacement_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCategory(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCategory operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCategory(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListCategoryRules operation middleware
+func (siw *ServerInterfaceWrapper) ListCategoryRules(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListCategoryRulesParams
+
+	// ------------- Optional query parameter "space_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "space_id", r.URL.Query(), &params.SpaceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "space_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "space_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCategoryRules(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCategoryRule operation middleware
+func (siw *ServerInterfaceWrapper) CreateCategoryRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCategoryRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewCategoryRule operation middleware
+func (siw *ServerInterfaceWrapper) PreviewCategoryRule(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewCategoryRule(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCategoryRule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCategoryRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCategoryRule(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCategoryRule operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCategoryRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCategoryRule(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportAccounts operation middleware
 func (siw *ServerInterfaceWrapper) ExportAccounts(w http.ResponseWriter, r *http.Request) {
 
@@ -3224,6 +3954,32 @@ func (siw *ServerInterfaceWrapper) ListTransactions(w http.ResponseWriter, r *ht
 		return
 	}
 
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "unsorted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "unsorted", r.URL.Query(), &params.Unsorted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unsorted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unsorted", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "limit" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
@@ -3344,6 +4100,58 @@ func (siw *ServerInterfaceWrapper) UpdateTransaction(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateTransaction(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetTransactionCategory operation middleware
+func (siw *ServerInterfaceWrapper) ResetTransactionCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetTransactionCategory(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetTransactionCategory operation middleware
+func (siw *ServerInterfaceWrapper) SetTransactionCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetTransactionCategory(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3511,6 +4319,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/transactions/{id}", wrapper.DeleteTransaction)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/transactions/{id}", wrapper.GetTransaction)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/transactions/{id}", wrapper.UpdateTransaction)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/categories", wrapper.ListCategories)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/categories", wrapper.CreateCategory)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/categories/{id}", wrapper.DeleteCategory)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/categories/{id}", wrapper.UpdateCategory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/category-rules", wrapper.ListCategoryRules)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/category-rules", wrapper.CreateCategoryRule)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/category-rules/preview", wrapper.PreviewCategoryRule)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/category-rules/{id}", wrapper.DeleteCategoryRule)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/category-rules/{id}", wrapper.UpdateCategoryRule)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/transactions/{id}/category", wrapper.ResetTransactionCategory)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/transactions/{id}/category", wrapper.SetTransactionCategory)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/accounts", wrapper.ExportAccounts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/transactions", wrapper.ExportTransactions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/data", wrapper.ExportData)
@@ -5199,6 +6018,703 @@ func (response ListBanks502ApplicationProblemPlusJSONResponse) VisitListBanksRes
 	return err
 }
 
+type ListCategoriesRequestObject struct {
+	Params ListCategoriesParams
+}
+
+type ListCategoriesResponseObject interface {
+	VisitListCategoriesResponse(w http.ResponseWriter) error
+}
+
+type ListCategories200JSONResponse CategoryList
+
+func (response ListCategories200JSONResponse) VisitListCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCategories400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListCategories400ApplicationProblemPlusJSONResponse) VisitListCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCategories401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListCategories401ApplicationProblemPlusJSONResponse) VisitListCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCategoryRequestObject struct {
+	Body *CreateCategoryJSONRequestBody
+}
+
+type CreateCategoryResponseObject interface {
+	VisitCreateCategoryResponse(w http.ResponseWriter) error
+}
+
+type CreateCategory201JSONResponse Category
+
+func (response CreateCategory201JSONResponse) VisitCreateCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCategory400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCategory400ApplicationProblemPlusJSONResponse) VisitCreateCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCategory401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateCategory401ApplicationProblemPlusJSONResponse) VisitCreateCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCategory403ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateCategory403ApplicationProblemPlusJSONResponse) VisitCreateCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCategory404ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateCategory404ApplicationProblemPlusJSONResponse) VisitCreateCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCategory409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateCategory409ApplicationProblemPlusJSONResponse) VisitCreateCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCategoryRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params DeleteCategoryParams
+}
+
+type DeleteCategoryResponseObject interface {
+	VisitDeleteCategoryResponse(w http.ResponseWriter) error
+}
+
+type DeleteCategory204Response struct {
+}
+
+func (response DeleteCategory204Response) VisitDeleteCategoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCategory400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCategory400ApplicationProblemPlusJSONResponse) VisitDeleteCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCategory401ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteCategory401ApplicationProblemPlusJSONResponse) VisitDeleteCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCategory403ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteCategory403ApplicationProblemPlusJSONResponse) VisitDeleteCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCategory404ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteCategory404ApplicationProblemPlusJSONResponse) VisitDeleteCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCategory409ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteCategory409ApplicationProblemPlusJSONResponse) VisitDeleteCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCategoryRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateCategoryJSONRequestBody
+}
+
+type UpdateCategoryResponseObject interface {
+	VisitUpdateCategoryResponse(w http.ResponseWriter) error
+}
+
+type UpdateCategory200JSONResponse Category
+
+func (response UpdateCategory200JSONResponse) VisitUpdateCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCategory400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCategory400ApplicationProblemPlusJSONResponse) VisitUpdateCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCategory401ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateCategory401ApplicationProblemPlusJSONResponse) VisitUpdateCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCategory403ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateCategory403ApplicationProblemPlusJSONResponse) VisitUpdateCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCategory404ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateCategory404ApplicationProblemPlusJSONResponse) VisitUpdateCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCategoryRulesRequestObject struct {
+	Params ListCategoryRulesParams
+}
+
+type ListCategoryRulesResponseObject interface {
+	VisitListCategoryRulesResponse(w http.ResponseWriter) error
+}
+
+type ListCategoryRules200JSONResponse CategoryRuleList
+
+func (response ListCategoryRules200JSONResponse) VisitListCategoryRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCategoryRules400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListCategoryRules400ApplicationProblemPlusJSONResponse) VisitListCategoryRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCategoryRules401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListCategoryRules401ApplicationProblemPlusJSONResponse) VisitListCategoryRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCategoryRuleRequestObject struct {
+	Body *CreateCategoryRuleJSONRequestBody
+}
+
+type CreateCategoryRuleResponseObject interface {
+	VisitCreateCategoryRuleResponse(w http.ResponseWriter) error
+}
+
+type CreateCategoryRule201JSONResponse CategoryRule
+
+func (response CreateCategoryRule201JSONResponse) VisitCreateCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCategoryRule400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCategoryRule400ApplicationProblemPlusJSONResponse) VisitCreateCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCategoryRule401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateCategoryRule401ApplicationProblemPlusJSONResponse) VisitCreateCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCategoryRule403ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateCategoryRule403ApplicationProblemPlusJSONResponse) VisitCreateCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCategoryRule404ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateCategoryRule404ApplicationProblemPlusJSONResponse) VisitCreateCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCategoryRule409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateCategoryRule409ApplicationProblemPlusJSONResponse) VisitCreateCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCategoryRuleRequestObject struct {
+	Body *PreviewCategoryRuleJSONRequestBody
+}
+
+type PreviewCategoryRuleResponseObject interface {
+	VisitPreviewCategoryRuleResponse(w http.ResponseWriter) error
+}
+
+type PreviewCategoryRule200JSONResponse CategoryRulePreview
+
+func (response PreviewCategoryRule200JSONResponse) VisitPreviewCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCategoryRule400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCategoryRule400ApplicationProblemPlusJSONResponse) VisitPreviewCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCategoryRule401ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewCategoryRule401ApplicationProblemPlusJSONResponse) VisitPreviewCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCategoryRule403ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewCategoryRule403ApplicationProblemPlusJSONResponse) VisitPreviewCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCategoryRule404ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewCategoryRule404ApplicationProblemPlusJSONResponse) VisitPreviewCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCategoryRule409ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewCategoryRule409ApplicationProblemPlusJSONResponse) VisitPreviewCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCategoryRuleRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteCategoryRuleResponseObject interface {
+	VisitDeleteCategoryRuleResponse(w http.ResponseWriter) error
+}
+
+type DeleteCategoryRule204Response struct {
+}
+
+func (response DeleteCategoryRule204Response) VisitDeleteCategoryRuleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCategoryRule401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCategoryRule401ApplicationProblemPlusJSONResponse) VisitDeleteCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCategoryRule403ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteCategoryRule403ApplicationProblemPlusJSONResponse) VisitDeleteCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCategoryRule404ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteCategoryRule404ApplicationProblemPlusJSONResponse) VisitDeleteCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCategoryRuleRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateCategoryRuleJSONRequestBody
+}
+
+type UpdateCategoryRuleResponseObject interface {
+	VisitUpdateCategoryRuleResponse(w http.ResponseWriter) error
+}
+
+type UpdateCategoryRule200JSONResponse CategoryRule
+
+func (response UpdateCategoryRule200JSONResponse) VisitUpdateCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCategoryRule400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCategoryRule400ApplicationProblemPlusJSONResponse) VisitUpdateCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCategoryRule401ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateCategoryRule401ApplicationProblemPlusJSONResponse) VisitUpdateCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCategoryRule403ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateCategoryRule403ApplicationProblemPlusJSONResponse) VisitUpdateCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCategoryRule404ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateCategoryRule404ApplicationProblemPlusJSONResponse) VisitUpdateCategoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ExportAccountsRequestObject struct {
 }
 
@@ -6746,6 +8262,153 @@ func (response UpdateTransaction409ApplicationProblemPlusJSONResponse) VisitUpda
 	return err
 }
 
+type ResetTransactionCategoryRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ResetTransactionCategoryResponseObject interface {
+	VisitResetTransactionCategoryResponse(w http.ResponseWriter) error
+}
+
+type ResetTransactionCategory200JSONResponse Transaction
+
+func (response ResetTransactionCategory200JSONResponse) VisitResetTransactionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetTransactionCategory401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ResetTransactionCategory401ApplicationProblemPlusJSONResponse) VisitResetTransactionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetTransactionCategory403ApplicationProblemPlusJSONResponse Problem
+
+func (response ResetTransactionCategory403ApplicationProblemPlusJSONResponse) VisitResetTransactionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetTransactionCategory404ApplicationProblemPlusJSONResponse Problem
+
+func (response ResetTransactionCategory404ApplicationProblemPlusJSONResponse) VisitResetTransactionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetTransactionCategoryRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *SetTransactionCategoryJSONRequestBody
+}
+
+type SetTransactionCategoryResponseObject interface {
+	VisitSetTransactionCategoryResponse(w http.ResponseWriter) error
+}
+
+type SetTransactionCategory200JSONResponse Transaction
+
+func (response SetTransactionCategory200JSONResponse) VisitSetTransactionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetTransactionCategory400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response SetTransactionCategory400ApplicationProblemPlusJSONResponse) VisitSetTransactionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetTransactionCategory401ApplicationProblemPlusJSONResponse Problem
+
+func (response SetTransactionCategory401ApplicationProblemPlusJSONResponse) VisitSetTransactionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetTransactionCategory403ApplicationProblemPlusJSONResponse Problem
+
+func (response SetTransactionCategory403ApplicationProblemPlusJSONResponse) VisitSetTransactionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetTransactionCategory404ApplicationProblemPlusJSONResponse Problem
+
+func (response SetTransactionCategory404ApplicationProblemPlusJSONResponse) VisitSetTransactionCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListAccounts The accounts
@@ -6808,6 +8471,33 @@ type StrictServerInterface interface {
 	// ListBanks The banks of a country
 	// (GET /v1/banks)
 	ListBanks(ctx context.Context, request ListBanksRequestObject) (ListBanksResponseObject, error)
+	// ListCategories The categories
+	// (GET /v1/categories)
+	ListCategories(ctx context.Context, request ListCategoriesRequestObject) (ListCategoriesResponseObject, error)
+	// CreateCategory Add a category
+	// (POST /v1/categories)
+	CreateCategory(ctx context.Context, request CreateCategoryRequestObject) (CreateCategoryResponseObject, error)
+	// DeleteCategory Delete a category
+	// (DELETE /v1/categories/{id})
+	DeleteCategory(ctx context.Context, request DeleteCategoryRequestObject) (DeleteCategoryResponseObject, error)
+	// UpdateCategory Rename a category
+	// (PATCH /v1/categories/{id})
+	UpdateCategory(ctx context.Context, request UpdateCategoryRequestObject) (UpdateCategoryResponseObject, error)
+	// ListCategoryRules The rules
+	// (GET /v1/category-rules)
+	ListCategoryRules(ctx context.Context, request ListCategoryRulesRequestObject) (ListCategoryRulesResponseObject, error)
+	// CreateCategoryRule Add a rule
+	// (POST /v1/category-rules)
+	CreateCategoryRule(ctx context.Context, request CreateCategoryRuleRequestObject) (CreateCategoryRuleResponseObject, error)
+	// PreviewCategoryRule Preview a rule
+	// (POST /v1/category-rules/preview)
+	PreviewCategoryRule(ctx context.Context, request PreviewCategoryRuleRequestObject) (PreviewCategoryRuleResponseObject, error)
+	// DeleteCategoryRule Delete a rule
+	// (DELETE /v1/category-rules/{id})
+	DeleteCategoryRule(ctx context.Context, request DeleteCategoryRuleRequestObject) (DeleteCategoryRuleResponseObject, error)
+	// UpdateCategoryRule Change a rule
+	// (PUT /v1/category-rules/{id})
+	UpdateCategoryRule(ctx context.Context, request UpdateCategoryRuleRequestObject) (UpdateCategoryRuleResponseObject, error)
 	// ExportAccounts The accounts as CSV
 	// (GET /v1/exports/accounts)
 	ExportAccounts(ctx context.Context, request ExportAccountsRequestObject) (ExportAccountsResponseObject, error)
@@ -6880,6 +8570,12 @@ type StrictServerInterface interface {
 	// UpdateTransaction Change a transaction
 	// (PUT /v1/transactions/{id})
 	UpdateTransaction(ctx context.Context, request UpdateTransactionRequestObject) (UpdateTransactionResponseObject, error)
+	// ResetTransactionCategory Sort automatically again
+	// (DELETE /v1/transactions/{id}/category)
+	ResetTransactionCategory(ctx context.Context, request ResetTransactionCategoryRequestObject) (ResetTransactionCategoryResponseObject, error)
+	// SetTransactionCategory Set the category by hand
+	// (PUT /v1/transactions/{id}/category)
+	SetTransactionCategory(ctx context.Context, request SetTransactionCategoryRequestObject) (SetTransactionCategoryResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -7496,6 +9192,270 @@ func (sh *strictHandler) ListBanks(w http.ResponseWriter, r *http.Request, param
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListBanksResponseObject); ok {
 		if err := validResponse.VisitListBanksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCategories operation middleware
+func (sh *strictHandler) ListCategories(w http.ResponseWriter, r *http.Request, params ListCategoriesParams) {
+	var request ListCategoriesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCategories(ctx, request.(ListCategoriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCategories")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCategoriesResponseObject); ok {
+		if err := validResponse.VisitListCategoriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCategory operation middleware
+func (sh *strictHandler) CreateCategory(w http.ResponseWriter, r *http.Request) {
+	var request CreateCategoryRequestObject
+
+	var body CreateCategoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCategory(ctx, request.(CreateCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCategoryResponseObject); ok {
+		if err := validResponse.VisitCreateCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCategory operation middleware
+func (sh *strictHandler) DeleteCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params DeleteCategoryParams) {
+	var request DeleteCategoryRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCategory(ctx, request.(DeleteCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCategoryResponseObject); ok {
+		if err := validResponse.VisitDeleteCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCategory operation middleware
+func (sh *strictHandler) UpdateCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateCategoryRequestObject
+
+	request.Id = id
+
+	var body UpdateCategoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCategory(ctx, request.(UpdateCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCategoryResponseObject); ok {
+		if err := validResponse.VisitUpdateCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCategoryRules operation middleware
+func (sh *strictHandler) ListCategoryRules(w http.ResponseWriter, r *http.Request, params ListCategoryRulesParams) {
+	var request ListCategoryRulesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCategoryRules(ctx, request.(ListCategoryRulesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCategoryRules")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCategoryRulesResponseObject); ok {
+		if err := validResponse.VisitListCategoryRulesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCategoryRule operation middleware
+func (sh *strictHandler) CreateCategoryRule(w http.ResponseWriter, r *http.Request) {
+	var request CreateCategoryRuleRequestObject
+
+	var body CreateCategoryRuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCategoryRule(ctx, request.(CreateCategoryRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCategoryRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCategoryRuleResponseObject); ok {
+		if err := validResponse.VisitCreateCategoryRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewCategoryRule operation middleware
+func (sh *strictHandler) PreviewCategoryRule(w http.ResponseWriter, r *http.Request) {
+	var request PreviewCategoryRuleRequestObject
+
+	var body PreviewCategoryRuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewCategoryRule(ctx, request.(PreviewCategoryRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewCategoryRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewCategoryRuleResponseObject); ok {
+		if err := validResponse.VisitPreviewCategoryRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCategoryRule operation middleware
+func (sh *strictHandler) DeleteCategoryRule(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteCategoryRuleRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCategoryRule(ctx, request.(DeleteCategoryRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCategoryRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCategoryRuleResponseObject); ok {
+		if err := validResponse.VisitDeleteCategoryRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCategoryRule operation middleware
+func (sh *strictHandler) UpdateCategoryRule(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateCategoryRuleRequestObject
+
+	request.Id = id
+
+	var body UpdateCategoryRuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCategoryRule(ctx, request.(UpdateCategoryRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCategoryRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCategoryRuleResponseObject); ok {
+		if err := validResponse.VisitUpdateCategoryRuleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -8146,6 +10106,65 @@ func (sh *strictHandler) UpdateTransaction(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateTransactionResponseObject); ok {
 		if err := validResponse.VisitUpdateTransactionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResetTransactionCategory operation middleware
+func (sh *strictHandler) ResetTransactionCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ResetTransactionCategoryRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResetTransactionCategory(ctx, request.(ResetTransactionCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResetTransactionCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResetTransactionCategoryResponseObject); ok {
+		if err := validResponse.VisitResetTransactionCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetTransactionCategory operation middleware
+func (sh *strictHandler) SetTransactionCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request SetTransactionCategoryRequestObject
+
+	request.Id = id
+
+	var body SetTransactionCategoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetTransactionCategory(ctx, request.(SetTransactionCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetTransactionCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetTransactionCategoryResponseObject); ok {
+		if err := validResponse.VisitSetTransactionCategoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

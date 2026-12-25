@@ -83,6 +83,8 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 	var invitation gen.Invitation
 	anna.do(http.MethodPost, "/v1/households/"+h.Id.String()+"/invitations", map[string]any{"email": "x@example.org"}, http.StatusCreated, &invitation)
 	transaction := anna.transactions("&account_id=" + private.Id.String())[0].Id.String()
+	category := anna.addCategory(map[string]any{"space_id": anna.me.PersonalSpaceId, "kind": "spending", "name": "Private"}).Id
+	rule := anna.addRule(category, 1, map[string]any{"purpose": "x"}).Id
 	member.addApplication()
 	stranger.addApplication()
 	file := upload{file: "Date,Amount\n2026-01-15,-1.00\n"}
@@ -98,6 +100,7 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 		"/v1/accounts/": private.Id.String(), "/v1/transactions/": transaction, "/v1/bank-connections/": c.Id.String(),
 		"/v1/bank-applications/": applications.Items[0].Id.String(), "/v1/households/": h.Id.String(), "/v1/invitations/": invitation.Id.String(),
 		"/v1/push/subscriptions/": device.Id.String(),
+		"/v1/categories/":         category.String(), "/v1/category-rules/": rule.String(),
 	}
 	bodies := map[string]any{
 		"PATCH /v1/accounts/{id}": map[string]any{"name": "x"}, "PUT /v1/accounts/{id}/assignment": map[string]any{"household_id": nil},
@@ -108,6 +111,9 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 		"DELETE /v1/transactions/{id}":          nil,
 		"POST /v1/accounts/{id}/import-preview": file,
 		"POST /v1/accounts/{id}/imports":        upload{file: file.file, fields: map[string]string{"digest": "x"}},
+		"PATCH /v1/categories/{id}":             map[string]any{"name": "x"},
+		"PUT /v1/category-rules/{id}":           ruleBody(category, 1, map[string]any{"purpose": "y"}),
+		"PUT /v1/transactions/{id}/category":    map[string]any{"category_id": nil},
 	}
 	called := 0
 	for _, r := range routes(t) {

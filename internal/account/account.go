@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ostendorf-cloud/fintrack/internal/category"
 	"github.com/ostendorf-cloud/fintrack/internal/db"
 	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
 	"github.com/ostendorf-cloud/fintrack/internal/events"
@@ -173,6 +174,19 @@ func lockHousehold(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) (u
 	return row.ID, nil
 }
 
+// lockPersonal locks the personal space after the household and before an account, because a
+// move sorts it.
+func lockPersonal(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) error {
+	row, err := q.GetSpaceOfUser(ctx, sqlcgen.GetSpaceOfUserParams{UserID: userID, Kind: "personal"})
+	if err != nil {
+		return fmt.Errorf("find the personal space: %w", err)
+	}
+	if _, err := q.LockSpace(ctx, row.ID); err != nil {
+		return fmt.Errorf("lock the personal space: %w", err)
+	}
+	return nil
+}
+
 func lock(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) (sqlcgen.LockAccountRow, error) {
 	row, err := q.LockAccount(ctx, sqlcgen.LockAccountParams{ID: id, UserID: userID})
 	if db.IsNoRows(err) {
@@ -265,6 +279,9 @@ func (s *Service) Assign(ctx context.Context, userID, id uuid.UUID, householdID 
 		if err != nil {
 			return err
 		}
+		if err := lockPersonal(ctx, q, userID); err != nil {
+			return err
+		}
 		row, err := lock(ctx, q, userID, id)
 		if err != nil {
 			return err
@@ -305,7 +322,10 @@ func takeBack(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, row sql
 	if err := q.DeleteShares(ctx, row.ID); err != nil {
 		return fmt.Errorf("delete the shares: %w", err)
 	}
-	return q.MoveAccount(ctx, sqlcgen.MoveAccountParams{ID: row.ID, SpaceID: personal.ID})
+	if err := category.Move(ctx, q, row.ID, row.SpaceID, personal.ID); err != nil {
+		return err
+	}
+	return category.SortPerson(ctx, q, userID)
 }
 
 func share(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, row sqlcgen.LockAccountRow, householdID uuid.UUID, shares []ShareInput) error {
@@ -324,8 +344,11 @@ func share(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, row sqlcge
 		if !db.IsNoRows(err) {
 			return fmt.Errorf("look for the same account: %w", err)
 		}
-		if err := q.MoveAccount(ctx, sqlcgen.MoveAccountParams{ID: row.ID, SpaceID: householdID}); err != nil {
-			return fmt.Errorf("move the account: %w", err)
+		if err := category.Move(ctx, q, row.ID, row.SpaceID, householdID); err != nil {
+			return err
+		}
+		if err := category.SortPerson(ctx, q, userID); err != nil {
+			return err
 		}
 		if shares == nil {
 			for _, m := range members {
@@ -371,8 +394,12 @@ type Filter struct {
 	AccountID, SpaceID *uuid.UUID
 	From, To           *string
 	Search             *string
-	Limit              *int
-	Cursor             *string
+	// CategoryID takes the subcategories of a main category with it.
+	CategoryID *uuid.UUID
+	// Unsorted keeps the transactions without a category, and does not go with CategoryID.
+	Unsorted bool
+	Limit    *int
+	Cursor   *string
 }
 
 func cursor(row sqlcgen.ListTransactionsRow) string {
@@ -436,7 +463,11 @@ func (s *Service) Transactions(ctx context.Context, userID uuid.UUID, f Filter) 
 	}
 	params := sqlcgen.ListTransactionsParams{
 		UserID: userID, AccountID: f.AccountID, SpaceID: f.SpaceID, FromDate: f.From, ToDate: f.To,
+		CategoryID: f.CategoryID, Unsorted: f.Unsorted,
 		MaxRows: int32(limit + 1), //nolint:gosec // At most 201.
+	}
+	if f.CategoryID != nil && f.Unsorted {
+		return nil, nil, fault.Invalid
 	}
 	if params.Search, err = search(f.Search); err != nil {
 		return nil, nil, err

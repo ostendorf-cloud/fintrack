@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ostendorf-cloud/fintrack/internal/bank"
+	"github.com/ostendorf-cloud/fintrack/internal/category"
 	"github.com/ostendorf-cloud/fintrack/internal/connection"
 	"github.com/ostendorf-cloud/fintrack/internal/db"
 	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
@@ -127,6 +128,17 @@ func (w *Worker) Once(ctx context.Context) (bool, error) {
 	err = w.sync(ctx, &r)
 	if ctx.Err() != nil {
 		return true, ctx.Err()
+	}
+	// Also after a failed sync: some batches may be stored.
+	sortErr := db.InUserTx(ctx, w.o.Pool, r.userID, func(q *sqlcgen.Queries) error {
+		return category.SortPerson(ctx, q, r.userID)
+	})
+	if sortErr != nil {
+		if err == nil {
+			err = fmt.Errorf("sort the transactions: %w", sortErr)
+		} else {
+			w.o.Logger.WarnContext(ctx, "sorting after a sync failed", "sync_run_id", r.id, "error", sortErr)
+		}
 	}
 	code, state := "", ""
 	switch {

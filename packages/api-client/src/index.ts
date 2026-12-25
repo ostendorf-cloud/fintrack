@@ -40,6 +40,12 @@ export type ImportDoubt = Schemas['ImportDoubt']
 export type Import = Schemas['Import']
 export type ImportResult = Schemas['ImportResult']
 export type ImportFormat = Schemas['ImportFormat']
+export type Category = Schemas['Category']
+export type CategoryKind = Schemas['CategoryKind']
+export type CategorySource = Schemas['CategorySource']
+export type CategoryRule = Schemas['CategoryRule']
+export type CategoryRuleInput = Schemas['CategoryRuleInput']
+export type CategoryRulePreview = Schemas['CategoryRulePreview']
 
 // The values of the enums of the contract. `satisfies` fails the type check when one is wrong.
 export const accountKinds = [
