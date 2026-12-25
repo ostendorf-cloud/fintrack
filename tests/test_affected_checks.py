@@ -69,6 +69,14 @@ class CheckJobs(unittest.TestCase):
         self.assertEqual(ids - {"affected"} - set(affected_checks.load_map(ROOT)), set())
 
 
+class ChartInstall(unittest.TestCase):
+    def test_runs_for_every_script_it_imports(self):
+        paths = affected_checks.load_map(ROOT)["chart-install"]
+        for script in ("scripts/chart_install.py", "scripts/release.py"):
+            with self.subTest(script=script):
+                self.assertTrue(affected_checks.matches(script, paths))
+
+
 class Main(unittest.TestCase):
     def write_map(self, root: Path, name: str, data: object) -> None:
         directory = root / ".github"

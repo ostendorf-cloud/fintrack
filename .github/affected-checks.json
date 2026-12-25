@@ -31,6 +31,7 @@
     "compose.yaml",
     ".dockerignore",
     "scripts/chart_install.py",
+    "scripts/release.py",
     "build/oidc-stub/**",
     "apps/app/**",
     "packages/**",
