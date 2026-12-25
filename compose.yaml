@@ -35,6 +35,10 @@ x-api-environment: &api-environment
   # 32 zero bytes. A real installation makes its own with `openssl rand -base64 32`.
   FINTRACK_SECRETS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
   FINTRACK_ENABLEBANKING_URL: http://bank-stub:8091
+  # Notifications are off unless the shell brings a VAPID pair. No key belongs in this file.
+  FINTRACK_VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  FINTRACK_VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+  FINTRACK_VAPID_SUBJECT: ${VAPID_SUBJECT:-}
 
 x-hardening: &hardening
   read_only: true

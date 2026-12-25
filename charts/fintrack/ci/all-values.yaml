@@ -94,6 +94,10 @@ api:
   oidcClientSecretKey: "clientSecret"
   encryptionKeySecretName: "fintrack-key"
   encryptionKeySecretKey: "key"
+  vapidPublicKey: "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM"
+  vapidSubject: "mailto:operator@example.com"
+  vapidPrivateKeySecretName: "fintrack-vapid"
+  vapidPrivateKeySecretKey: "privateKey"
   extraEnv:
     - name: FINTRACK_DB_WAIT
       value: "30s"

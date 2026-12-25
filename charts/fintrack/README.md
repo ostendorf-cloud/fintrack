@@ -93,6 +93,10 @@ Kubernetes: `>=1.30.0-0`
 | api.tolerations | list | `[]` | Tolerations of the pod. |
 | api.topologySpreadConstraints | list | `[]` | Topology spread constraints of the pod. |
 | api.trustedProxyHeader | string | `""` | Header in which a trusted proxy sends the address of the client, for example `X-Forwarded-For` (`FINTRACK_TRUSTED_PROXY_HEADER`). Empty uses the address of the connection. |
+| api.vapidPrivateKeySecretKey | string | `"privateKey"` | Key in that Secret. |
+| api.vapidPrivateKeySecretName | string | `""` | Name of the existing Secret that holds the private VAPID key (`FINTRACK_VAPID_PRIVATE_KEY`). Required with `api.vapidPublicKey`. |
+| api.vapidPublicKey | string | `""` | Public VAPID key in base64url (`FINTRACK_VAPID_PUBLIC_KEY`). It switches notifications on. Empty sends none. |
+| api.vapidSubject | string | `""` | Sender of the notifications, a `mailto:` or `https://` address (`FINTRACK_VAPID_SUBJECT`). Required with `api.vapidPublicKey`. |
 | app.affinity | object | `{}` | Affinity of the pod. |
 | app.behindTlsProxy | bool | `true` | A proxy in front of the web app ends TLS (`STATIC_SERVER_BEHIND_TLS_PROXY`). |
 | app.extraEnv | list | `[]` | More environment variables of the web app container, in the form of a container `env` list. |
