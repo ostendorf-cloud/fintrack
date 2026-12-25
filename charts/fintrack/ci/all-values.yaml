@@ -1,0 +1,177 @@
+# SPDX-License-Identifier: Elastic-2.0
+# Every option on.
+imagePullSecrets:
+  - name: registry-pull
+additionalLabels:
+  example.com/cost-center: "platform"
+additionalAnnotations:
+  example.com/owner: "platform"
+networkPolicyEnabled: true
+networkPolicyIngressFrom:
+  - namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: ingress
+networkPolicyMetricsFrom:
+  - namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: monitoring
+publicUrl: "https://api.example.com"
+appUrl: "https://app.example.com"
+api:
+  imageTag: "1.2.3"
+  replicaCount: 2
+  serviceType: "ClusterIP"
+  servicePort: 8080
+  serviceAnnotations:
+    example.com/scrape: "yes"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  podAnnotations:
+    example.com/note: "yes"
+  podLabels:
+    example.com/team: "platform"
+  nodeSelector:
+    kubernetes.io/os: linux
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/os
+                operator: In
+                values: [linux]
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: api
+      effect: NoSchedule
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/component: api
+  priorityClassName: "system-cluster-critical"
+  extraVolumes:
+    - name: scratch
+      emptyDir: {}
+  extraVolumeMounts:
+    - name: scratch
+      mountPath: /scratch
+  serviceAccountName: "fintrack-api-account"
+  serviceAccountAnnotations:
+    example.com/role: "api"
+  ingressEnabled: true
+  ingressClassName: "nginx"
+  ingressHost: "api.example.com"
+  ingressPath: "/"
+  ingressTlsSecret: "api-tls"
+  ingressAnnotations:
+    example.com/issuer: "letsencrypt"
+  httpRouteEnabled: true
+  httpRouteParentRefs:
+    - name: gateway
+      namespace: infra
+  httpRouteAnnotations:
+    example.com/note: "route"
+  logLevel: "debug"
+  shutdownDrainSeconds: 10
+  allowedHosts: [fintrack-api.example.com]
+  allowedEmails:
+    - user@example.com
+  sessionTtl: "24h"
+  trustedProxyHeader: "X-Forwarded-For"
+  oidcIssuer: "https://id.example.com"
+  oidcClientId: "fintrack"
+  databaseUrlSecretName: "fintrack-database"
+  databaseUrlSecretKey: "url"
+  oidcClientSecretName: "fintrack-oidc"
+  oidcClientSecretKey: "clientSecret"
+  encryptionKeySecretName: "fintrack-key"
+  encryptionKeySecretKey: "key"
+  extraEnv:
+    - name: FINTRACK_DB_WAIT
+      value: "30s"
+app:
+  imageTag: "1.2.3"
+  replicaCount: 2
+  serviceType: "ClusterIP"
+  servicePort: 8080
+  serviceAnnotations:
+    example.com/scrape: "yes"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  podAnnotations:
+    example.com/note: "yes"
+  podLabels:
+    example.com/team: "platform"
+  nodeSelector:
+    kubernetes.io/os: linux
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/os
+                operator: In
+                values: [linux]
+  tolerations:
+    - key: dedicated
+      operator: Equal
+      value: app
+      effect: NoSchedule
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/component: app
+  priorityClassName: "system-cluster-critical"
+  extraVolumes:
+    - name: scratch
+      emptyDir: {}
+  extraVolumeMounts:
+    - name: scratch
+      mountPath: /scratch
+  serviceAccountName: "fintrack-app-account"
+  serviceAccountAnnotations:
+    example.com/role: "app"
+  ingressEnabled: true
+  ingressClassName: "nginx"
+  ingressHost: "app.example.com"
+  ingressPath: "/"
+  ingressTlsSecret: "app-tls"
+  ingressAnnotations:
+    example.com/issuer: "letsencrypt"
+  httpRouteEnabled: true
+  httpRouteParentRefs:
+    - name: gateway
+      namespace: infra
+  httpRouteAnnotations:
+    example.com/note: "route"
+  behindTlsProxy: true
+  imprintUrl: "https://example.com/imprint"
+  privacyUrl: "https://example.com/privacy"
+  extraEnv:
+    - name: TZ
+      value: "UTC"
+migrate:
+  databaseUrlSecretName: "fintrack-database-owner"
+  databaseUrlSecretKey: "url"
+  deadlineSeconds: 200
+  resources:
+    limits:
+      memory: 128Mi
+  extraEnv:
+    - name: FINTRACK_DB_WAIT
+      value: "30s"

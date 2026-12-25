@@ -1,0 +1,38 @@
+{{ template "chart.header" . }}
+
+{{ template "chart.description" . }}
+
+{{- /* The version is not part of this file: a release changes it, and the file would go stale. */}}
+
+{{ template "chart.homepageLine" . }}
+
+The chart installs the API server and the web app, each as a Deployment with a Service, and runs the database migration as a Job before an install and before an upgrade. Both probes are on, the containers are hardened by default, and the chart can create Ingresses or Gateway API HTTPRoutes, ServiceAccounts and NetworkPolicies. It installs no database and no sign-in provider: you need a PostgreSQL 18 database with the two roles of fintrack and an OpenID Connect client. The documentation site has an image of its own and is not part of the chart.
+
+Create the four Secrets first. The values name them, and the chart never holds their content. The server connects as the role `fintrack_app`, the migration as the owner of the database:
+
+```sh
+kubectl --namespace fintrack create secret generic fintrack-database \
+  --from-literal=url='postgres://fintrack_app:PASSWORD@db.example.com:5432/fintrack?sslmode=verify-full'
+kubectl --namespace fintrack create secret generic fintrack-database-owner \
+  --from-literal=url='postgres://fintrack:PASSWORD@db.example.com:5432/fintrack?sslmode=verify-full'
+kubectl --namespace fintrack create secret generic fintrack-oidc --from-literal=clientSecret=CLIENT_SECRET
+kubectl --namespace fintrack create secret generic fintrack-key --from-literal=key="$(openssl rand -base64 32)"
+```
+
+Install it from the OCI registry. `<version>` is the number of a [release](https://github.com/ostendorf-cloud/fintrack/releases) without the `v`:
+
+```sh
+helm install fintrack oci://ghcr.io/ostendorf-cloud/charts/fintrack --version <version> \
+  --namespace fintrack --values my-values.yaml
+helm test fintrack --namespace fintrack
+```
+
+The file `ci/minimal-values.yaml` shows the values an install needs. The API answers on port 8080 and serves its metrics on port 9090, which the Service does not expose. Set `networkPolicyMetricsFrom` to let a scraper reach them.
+
+The addresses `publicUrl` and `appUrl` must be on the same site, such as `api.example.com` and `app.example.com`: the browser does not send the session cookie to a server on another site. Settings without a value of their own, such as the `OTEL_*` variables of OpenTelemetry, go into `api.extraEnv`.
+
+{{ template "chart.sourcesSection" . }}
+
+{{ template "chart.requirementsSection" . }}
+
+{{ template "chart.valuesSection" . }}
