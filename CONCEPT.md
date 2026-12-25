@@ -1,0 +1,35 @@
+# Concept of fintrack
+
+## Purpose
+
+fintrack shows the money of a person and of their household in one place: bank accounts, balances and transactions, on a server the person or someone they trust runs.
+
+## Users
+
+The people the operator admits by email address: the operator, their partner, a few others. Each has an own sign-in at an OpenID Connect provider.
+
+## What it does
+
+- A person signs in and gets a personal space.
+- People form a household. A member invites another by address. A person is in at most one household.
+- Each person registers an own application at Enable Banking and connects their banks with it.
+- fintrack reads accounts, balances and booked transactions.
+- An account belongs to a person or to the household. A household account has a share in percent per member.
+- Members see the accounts of the household with all transactions, and never the private accounts of each other.
+
+## What it does not do
+
+- No shared bank application of the operator: the free access of Enable Banking covers only accounts of the person who registered the application.
+- No open registration: the operator decides who gets in, and fintrack is not a public service.
+- No payments: fintrack only reads.
+- No model other than the one the operator sets: transactions are private.
+- No visitor statistics: nobody needs them for a private tool.
+- No email: an invitation shows up after sign-in.
+
+## Basics
+
+- A space holds accounts. Every person has one personal space. A household is a space with several members. Every account is in exactly one space.
+- PostgreSQL row-level security enforces who sees which row, behind the filters of the queries.
+- A bank is reached through a provider interface. Enable Banking is the first provider.
+- Amounts are exact decimals.
+- Bank keys, session ids and raw bank answers are sealed with the key of the installation.
