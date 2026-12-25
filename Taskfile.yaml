@@ -279,6 +279,7 @@ tasks:
       - task: generate:api
       - task: generate:sqlc
       - task: generate:web-client
+      - task: generate:web-push
       - task: generate:chart
 
   generate:api:
@@ -496,6 +497,12 @@ tasks:
     cmds:
       - pnpm --filter @fintrack/api-client exec node scripts/generate.ts
 
+  generate:web-push:
+    desc: Write apps/app/public/push-texts.json, the texts of a push notification, from the message files
+    deps: [install:web]
+    cmds:
+      - pnpm --filter @fintrack/app exec node scripts/push-texts.ts
+
   check:web-build:
     desc: The web app builds as static files
     cmds:
@@ -515,10 +522,11 @@ tasks:
       - pnpm --filter @fintrack/app exec prettier --check ../../apps ../../packages --ignore-path ../../.prettierignore
 
   check:web-generate:
-    desc: Fails when packages/api-client/src/schema.d.ts is not the one that api/openapi.yaml produces
+    desc: Fails when packages/api-client/src/schema.d.ts is not the one that api/openapi.yaml produces, or apps/app/public/push-texts.json is not the one of the message files
     deps: [install:web]
     cmds:
       - pnpm --filter @fintrack/api-client exec node scripts/generate.ts --check
+      - pnpm --filter @fintrack/app exec node scripts/push-texts.ts --check
 
   check:web-i18n:
     desc: Both languages of the web app have the same keys and placeholders, no key is unused and no template holds fixed text

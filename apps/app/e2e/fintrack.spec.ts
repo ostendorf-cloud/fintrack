@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 import { apiOrigin, expect, expectAccessible, expectNoSidewaysScroll, signIn, test } from './fixtures'
 
 const joint = '01970000-0000-7000-8000-000000000103'
@@ -450,14 +450,72 @@ test.describe('a new version', () => {
     })
     await page.route('**/_nuxt/*.js', (route) => {
       gone ??= route.request().url()
-      return !reloaded && route.request().url() === gone
-        ? route.fulfill({ status: 404 })
-        : route.continue()
+      return !reloaded && route.request().url() === gone ? route.fulfill({ status: 404 }) : route.continue()
     })
     await page.getByRole('button', { name: /Open your menu/ }).click()
     await page.getByRole('menuitem', { name: 'Settings' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
     await expect(page).toHaveURL(/\/en-US\/settings$/)
     expect(await page.evaluate(() => 'before' in window)).toBe(false)
+  })
+})
+
+test.describe('notifications', () => {
+  // The browser of the test has no push service, so the push manager is a stand-in that keeps the
+  // subscription across a reload.
+  test.beforeEach(async ({ context }) => {
+    await signIn(context)
+    await context.grantPermissions(['notifications'])
+    await context.addInitScript(() => {
+      const current = () => {
+        const stored = localStorage.getItem('e2e-push')
+        if (!stored) return null
+        return {
+          options: { applicationServerKey: new Uint8Array(JSON.parse(stored) as number[]).buffer },
+          toJSON: () => ({ endpoint: 'https://push.example.com/a', keys: { p256dh: 'p', auth: 'a' } }),
+          unsubscribe: async () => localStorage.removeItem('e2e-push') === undefined,
+        }
+      }
+      PushManager.prototype.getSubscription = async () => current() as unknown as PushSubscription
+      PushManager.prototype.subscribe = async (options) => {
+        const key = options!.applicationServerKey as Uint8Array
+        localStorage.setItem('e2e-push', JSON.stringify([...key]))
+        return current() as unknown as PushSubscription
+      }
+      Object.defineProperty(Notification, 'permission', { get: () => 'granted' })
+      Notification.requestPermission = async () => 'granted'
+    })
+  })
+
+  const device = (page: Page) => page.evaluate(() => localStorage.getItem('fintrack-push-subscription'))
+
+  test('switches on and off for this device', async ({ page }) => {
+    await page.goto('/en-US/settings')
+    const toggle = page.getByRole('switch', { name: 'Notify me on this device' })
+    await expect(toggle).not.toBeChecked()
+    await toggle.click()
+    await expect(toggle).toBeChecked()
+    expect(await device(page)).toContain('en-US')
+    await page.reload()
+    await expect(toggle).toBeChecked()
+    await expectAccessible(page)
+    await toggle.click()
+    await expect(toggle).not.toBeChecked()
+    expect(await device(page)).toBeNull()
+  })
+
+  test('ends on the device with the sign-out', async ({ page }) => {
+    await page.goto('/en-US/settings')
+    const toggle = page.getByRole('switch', { name: 'Notify me on this device' })
+    await toggle.click()
+    await expect(toggle).toBeChecked()
+    const deleted = page.waitForRequest(
+      (request) => request.method() === 'DELETE' && request.url().includes('/v1/push/subscriptions/'),
+    )
+    await page.getByRole('button', { name: /Open your menu/ }).click()
+    await page.getByRole('menuitem', { name: 'Sign out' }).click()
+    await deleted
+    await expect(page).toHaveURL(/sign-in/)
+    expect(await device(page)).toBeNull()
   })
 })

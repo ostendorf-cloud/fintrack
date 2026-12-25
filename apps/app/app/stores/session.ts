@@ -55,6 +55,9 @@ export const useSessionStore = defineStore('session', () => {
   /** Ends the session on the server, then forgets it. Throws when the server does not answer. */
   async function signOut() {
     const { $api } = useNuxtApp()
+    // The device stops getting the notifications of this person. A failure does not stop the
+    // sign-out.
+    await forgetSubscription($api, useRuntimeConfig().app.baseURL).catch(() => {})
     await $api.POST('/v1/auth/logout')
     clear()
   }
