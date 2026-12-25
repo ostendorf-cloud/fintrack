@@ -758,7 +758,7 @@ type SpaceRef struct {
 
 // SyncRun The latest sync of a connection.
 type SyncRun struct {
-	// ErrorCode Why it failed: consent_expired, consent_revoked, bank_rate_limited, bank_unavailable or internal.
+	// ErrorCode Why it failed: consent_expired, consent_revoked, consent_renewed, bank_rate_limited, bank_unavailable or internal.
 	//
 	// Examples: bank_rate_limited
 	ErrorCode *string `json:"error_code"`

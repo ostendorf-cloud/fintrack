@@ -1311,7 +1311,7 @@ components:
           $ref: "#/components/schemas/SyncState"
         error_code:
           type: ["string", "null"]
-          description: "Why it failed: consent_expired, consent_revoked, bank_rate_limited, bank_unavailable or internal."
+          description: "Why it failed: consent_expired, consent_revoked, consent_renewed, bank_rate_limited, bank_unavailable or internal."
           examples: ["bank_rate_limited"]
         inserted:
           type: "integer"

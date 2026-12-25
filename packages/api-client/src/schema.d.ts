@@ -872,7 +872,7 @@ export interface components {
         SyncRun: {
             state: components["schemas"]["SyncState"];
             /**
-             * @description Why it failed: consent_expired, consent_revoked, bank_rate_limited, bank_unavailable or internal.
+             * @description Why it failed: consent_expired, consent_revoked, consent_renewed, bank_rate_limited, bank_unavailable or internal.
              * @example bank_rate_limited
              */
             error_code: string | null;

@@ -18,6 +18,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -98,6 +99,8 @@ type fixture struct {
 	logger      *slog.Logger
 	cipher      *seal.Cipher
 	key         string
+	// hold sees every request to the bank before the stub answers it.
+	hold atomic.Pointer[func(*http.Request)]
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -124,7 +127,12 @@ func newFixture(t *testing.T) *fixture {
 
 	bankServer := httptest.NewUnstartedServer(nil)
 	f.bank = bankstub.New(bankstub.Options{BrowserURL: "http://" + bankServer.Listener.Addr().String()})
-	bankServer.Config.Handler = f.bank
+	bankServer.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hold := f.hold.Load(); hold != nil {
+			(*hold)(r)
+		}
+		f.bank.ServeHTTP(w, r)
+	})
 	bankServer.Start()
 	t.Cleanup(bankServer.Close)
 
@@ -326,6 +334,43 @@ func (p *person) connection() gen.BankConnection {
 		p.t.Fatalf("%d connections", len(list.Items))
 	}
 	return list.Items[0]
+}
+
+// duringSync runs the next queued sync, holds it before the bank answers the second page, calls
+// meanwhile and lets the sync go on.
+func (f *fixture) duringSync(t *testing.T, meanwhile func()) {
+	t.Helper()
+	reached, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	hold := func(r *http.Request) {
+		if r.URL.Query().Get("continuation_key") == "" {
+			return
+		}
+		once.Do(func() {
+			close(reached)
+			<-release
+		})
+	}
+	f.hold.Store(&hold)
+	done := make(chan error, 1)
+	ctx := context.WithoutCancel(t.Context())
+	go func() {
+		_, err := f.worker.Once(ctx)
+		done <- err
+	}()
+	select {
+	case <-reached:
+	case err := <-done:
+		t.Fatalf("the sync ended before the second page: %v, log: %s", err, f.log)
+	}
+	// A failed meanwhile must not leave the sync waiting.
+	free := sync.OnceFunc(func() { close(release) })
+	defer free()
+	meanwhile()
+	free()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
 }
 
 // run runs every queued sync.

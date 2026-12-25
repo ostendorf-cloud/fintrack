@@ -171,10 +171,17 @@ SELECT bank_connection_id FROM sync_runs WHERE user_id = @user_id AND id = @id A
 UPDATE sync_runs SET lease_expires_at = @lease_expires_at, inserted = inserted + @inserted, updated_at = now()
 WHERE user_id = @user_id AND id = @id AND state = 'running';
 
--- name: FinishSyncRun :exec
+-- name: EndRunningSyncRun :exec
+-- A new session replaces the one the run reads with. A queued run reads the new one and stays.
+UPDATE sync_runs
+SET state = 'failed', error_code = 'consent_renewed', lease_expires_at = NULL, finished_at = now(), updated_at = now()
+WHERE user_id = @user_id AND bank_connection_id = @bank_connection_id AND state = 'running';
+
+-- name: FinishSyncRun :execrows
+-- Only a run that still runs has a result to store.
 UPDATE sync_runs
 SET state = @state, error_code = @error_code, lease_expires_at = NULL, finished_at = now(), updated_at = now()
-WHERE user_id = @user_id AND id = @id;
+WHERE user_id = @user_id AND id = @id AND state = 'running';
 
 -- name: DeleteStaleLinks :exec
 -- The accounts a renewed consent no longer names.

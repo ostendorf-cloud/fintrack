@@ -48,8 +48,8 @@ const (
 	codeInternal    = "internal"
 )
 
-// errGone ends a run whose connection was removed or is not active.
-var errGone = errors.New("the connection is not active")
+// errGone ends a run that was replaced, or whose connection was removed or is not active.
+var errGone = errors.New("the sync has no active connection")
 
 // Options are the inputs of a Worker.
 type Options struct {
@@ -148,8 +148,21 @@ func (w *Worker) finish(ctx context.Context, r run, code, connectionState string
 	if code != "" {
 		result, state, errorCode = code, "failed", &code
 	}
-	w.o.Metrics.Run(ctx, result)
 	return db.InUserTx(ctx, w.o.Pool, r.userID, func(q *sqlcgen.Queries) error {
+		// The lock orders this with a renewal, which ends a running sync as it stores the new session.
+		// A removed connection has no row to lock.
+		if _, err := q.LockConnection(ctx, sqlcgen.LockConnectionParams{UserID: r.userID, ID: r.connectionID}); err != nil && !db.IsNoRows(err) {
+			return fmt.Errorf("lock the connection: %w", err)
+		}
+		n, err := q.FinishSyncRun(ctx, sqlcgen.FinishSyncRunParams{UserID: r.userID, ID: r.id, State: state, ErrorCode: errorCode})
+		if err != nil {
+			return fmt.Errorf("finish the sync: %w", err)
+		}
+		// A replaced run says nothing about the connection, which has a new session.
+		if n == 0 {
+			return nil
+		}
+		w.o.Metrics.Run(ctx, result)
 		if connectionState != "" {
 			if err := q.SetConnectionState(ctx, sqlcgen.SetConnectionStateParams{UserID: r.userID, ID: r.connectionID, State: connectionState}); err != nil {
 				return fmt.Errorf("set the state of the connection: %w", err)
@@ -160,9 +173,6 @@ func (w *Worker) finish(ctx context.Context, r run, code, connectionState string
 			if err := q.SetConnectionSynced(ctx, sqlcgen.SetConnectionSyncedParams{UserID: r.userID, ID: r.connectionID, LastSyncedAt: &now}); err != nil {
 				return fmt.Errorf("set the time of the sync: %w", err)
 			}
-		}
-		if err := q.FinishSyncRun(ctx, sqlcgen.FinishSyncRunParams{UserID: r.userID, ID: r.id, State: state, ErrorCode: errorCode}); err != nil {
-			return fmt.Errorf("finish the sync: %w", err)
 		}
 		return events.Announce(ctx, q, r.userID)
 	})
@@ -178,7 +188,9 @@ func (w *Worker) sync(ctx context.Context, r *run) error {
 	var links []sqlcgen.ListLinksRow
 	err := db.InUserTx(ctx, w.o.Pool, r.userID, func(q *sqlcgen.Queries) error {
 		var err error
-		if r.connectionID, err = q.GetSyncRun(ctx, sqlcgen.GetSyncRunParams{UserID: r.userID, ID: r.id}); err != nil {
+		if r.connectionID, err = q.GetSyncRun(ctx, sqlcgen.GetSyncRunParams{UserID: r.userID, ID: r.id}); db.IsNoRows(err) {
+			return errGone
+		} else if err != nil {
 			return fmt.Errorf("find the sync: %w", err)
 		}
 		rows, err := q.ListConnections(ctx, sqlcgen.ListConnectionsParams{UserID: r.userID, ID: &r.connectionID})
@@ -251,8 +263,8 @@ func (w *Worker) account(ctx context.Context, client bank.Client, r run, link sq
 	if err != nil {
 		return fromBank(err)
 	}
-	return db.InUserTx(ctx, w.o.Pool, r.userID, func(q *sqlcgen.Queries) error {
-		return q.SetSyncedUntil(ctx, sqlcgen.SetSyncedUntilParams{UserID: r.userID, ID: link.ID, SyncedUntil: today})
+	return w.write(ctx, r, link.AccountID, 0, func(q *sqlcgen.Queries, _ uuid.UUID) (int, error) {
+		return 0, q.SetSyncedUntil(ctx, sqlcgen.SetSyncedUntilParams{UserID: r.userID, ID: link.ID, SyncedUntil: today})
 	})
 }
 

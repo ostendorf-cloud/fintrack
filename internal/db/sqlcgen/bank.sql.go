@@ -182,6 +182,23 @@ func (q *Queries) DeleteSyncRunsOfUser(ctx context.Context, userID uuid.UUID) er
 	return err
 }
 
+const endRunningSyncRun = `-- name: EndRunningSyncRun :exec
+UPDATE sync_runs
+SET state = 'failed', error_code = 'consent_renewed', lease_expires_at = NULL, finished_at = now(), updated_at = now()
+WHERE user_id = $1 AND bank_connection_id = $2 AND state = 'running'
+`
+
+type EndRunningSyncRunParams struct {
+	UserID           uuid.UUID
+	BankConnectionID uuid.UUID
+}
+
+// A new session replaces the one the run reads with. A queued run reads the new one and stays.
+func (q *Queries) EndRunningSyncRun(ctx context.Context, arg EndRunningSyncRunParams) error {
+	_, err := q.db.Exec(ctx, endRunningSyncRun, arg.UserID, arg.BankConnectionID)
+	return err
+}
+
 const extendLease = `-- name: ExtendLease :execrows
 UPDATE sync_runs SET lease_expires_at = $1, inserted = inserted + $2, updated_at = now()
 WHERE user_id = $3 AND id = $4 AND state = 'running'
@@ -261,10 +278,10 @@ func (q *Queries) FindOwnAccountByIBAN(ctx context.Context, arg FindOwnAccountBy
 	return i, err
 }
 
-const finishSyncRun = `-- name: FinishSyncRun :exec
+const finishSyncRun = `-- name: FinishSyncRun :execrows
 UPDATE sync_runs
 SET state = $1, error_code = $2, lease_expires_at = NULL, finished_at = now(), updated_at = now()
-WHERE user_id = $3 AND id = $4
+WHERE user_id = $3 AND id = $4 AND state = 'running'
 `
 
 type FinishSyncRunParams struct {
@@ -274,14 +291,18 @@ type FinishSyncRunParams struct {
 	ID        uuid.UUID
 }
 
-func (q *Queries) FinishSyncRun(ctx context.Context, arg FinishSyncRunParams) error {
-	_, err := q.db.Exec(ctx, finishSyncRun,
+// Only a run that still runs has a result to store.
+func (q *Queries) FinishSyncRun(ctx context.Context, arg FinishSyncRunParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishSyncRun,
 		arg.State,
 		arg.ErrorCode,
 		arg.UserID,
 		arg.ID,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getBankApplication = `-- name: GetBankApplication :one

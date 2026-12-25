@@ -183,6 +183,98 @@ func TestSyncErrorsOfTheBank(t *testing.T) {
 	}
 }
 
+// A renewal ends the session that a running sync reads with.
+func TestRenewalDuringASync(t *testing.T) {
+	t.Parallel()
+	for name, first := range map[string]bool{"the first sync": true, "a later sync": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			p := f.signIn(t, ada)
+			p.addApplication()
+			var c gen.BankConnection
+			p.do(http.MethodPost, "/v1/bank-connections", map[string]any{"bank_name": bankstub.BankName, "bank_country": "DE"}, http.StatusCreated, &c)
+			id := c.Id.String()
+			if got := p.callback(p.authorize(id)); got != "connected" {
+				t.Fatal(got)
+			}
+			if !first {
+				f.run(t)
+				p.do(http.MethodPost, "/v1/bank-connections/"+id+"/sync", nil, http.StatusAccepted, nil)
+			}
+
+			f.duringSync(t, func() {
+				if got := p.callback(p.authorize(id)); got != "connected" {
+					t.Fatal(got)
+				}
+			})
+			if c := p.connection(); c.State != "active" || c.LastRun.State != "queued" {
+				t.Fatalf("after the old sync: %s %+v, log: %s", c.State, c.LastRun, f.log)
+			}
+			f.run(t)
+			if c := p.connection(); c.State != "active" || c.LastRun.State != "succeeded" {
+				t.Fatalf("after the new sync: %s %+v, log: %s", c.State, c.LastRun, f.log)
+			}
+			complete := len(booked(t, p))
+			f.exec(t, "UPDATE sync_runs SET created_at = created_at - interval '2 days'")
+			f.exec(t, "UPDATE account_links SET synced_until = NULL")
+			syncNow(p, id)
+			if got := len(booked(t, p)); got != complete {
+				t.Errorf("%d entries, the whole history has %d", complete, got)
+			}
+		})
+	}
+}
+
+// The old session can still answer, when the bank did not end it. The old sync stores nothing more.
+func TestAReplacedSyncWritesNothing(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	p := f.signIn(t, ada)
+	id := p.connect().Id.String()
+	p.do(http.MethodPost, "/v1/bank-connections/"+id+"/sync", nil, http.StatusAccepted, nil)
+	f.exec(t, "DELETE FROM transactions")
+	f.exec(t, "UPDATE account_links SET synced_until = NULL")
+	var stored int
+	f.duringSync(t, func() {
+		stored = len(p.transactions(""))
+		f.exec(t, "UPDATE sync_runs SET state = 'succeeded' WHERE state = 'running'")
+	})
+	if got := len(p.transactions("")); got != stored {
+		t.Errorf("%d entries, %d before the sync was replaced", got, stored)
+	}
+	if n := f.count(t, "SELECT count(*) FROM account_links WHERE synced_until IS NOT NULL"); n != 0 {
+		t.Error("a replaced sync moved the window")
+	}
+	if n := f.count(t, "SELECT count(*) FROM sync_runs WHERE state = 'succeeded'"); n != 2 {
+		t.Errorf("%d succeeded runs, the replaced one has its result", n)
+	}
+}
+
+func TestRenewalAtTheSyncLimit(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	p := f.signIn(t, ada)
+	id := p.connect().Id.String()
+	for range 2 {
+		syncNow(p, id)
+	}
+	p.do(http.MethodPost, "/v1/bank-connections/"+id+"/sync", nil, http.StatusAccepted, nil)
+	f.duringSync(t, func() {
+		if got := p.callback(p.authorize(id)); got != "connected" {
+			t.Fatal(got)
+		}
+	})
+	f.run(t)
+	c := p.connection()
+	if c.State != "active" || c.LastRun.State != "failed" || *c.LastRun.ErrorCode != "consent_renewed" || c.NextSyncPossibleAt == nil {
+		t.Errorf("connection %s %+v", c.State, c.LastRun)
+	}
+	if n := f.count(t, "SELECT count(*) FROM sync_runs"); n != 4 {
+		t.Errorf("%d runs, the limit is 4", n)
+	}
+}
+
 func TestBankCallbackNeedsTheOwnOpenState(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)

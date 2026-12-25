@@ -52,6 +52,7 @@ export function isNotFound(error: unknown): boolean {
 const bySyncError: Record<string, string> = {
   consent_expired: messageKey('banks.syncError.consentExpired'),
   consent_revoked: messageKey('banks.syncError.consentRevoked'),
+  consent_renewed: messageKey('banks.syncError.consentRenewed'),
   bank_rate_limited: messageKey('banks.syncError.bankRateLimited'),
   bank_unavailable: messageKey('banks.syncError.bankUnavailable'),
   internal: messageKey('banks.syncError.internal'),

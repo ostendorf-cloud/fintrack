@@ -449,6 +449,11 @@ func (s *Service) store(ctx context.Context, q *sqlcgen.Queries, userID, id uuid
 	if err := q.DeleteStaleLinks(ctx, sqlcgen.DeleteStaleLinksParams{UserID: userID, BankConnectionID: id, AccountIds: kept}); err != nil {
 		return "", fmt.Errorf("remove old links: %w", err)
 	}
+	// A running sync reads with the replaced session, so it ends and a new one takes its place. This
+	// comes after the accounts: a batch of that sync locks its account first and its run second.
+	if err := q.EndRunningSyncRun(ctx, sqlcgen.EndRunningSyncRunParams{UserID: userID, BankConnectionID: id}); err != nil {
+		return "", fmt.Errorf("end the running sync: %w", err)
+	}
 	next, err := s.nextSync(ctx, q, userID, id)
 	if err != nil {
 		return "", err

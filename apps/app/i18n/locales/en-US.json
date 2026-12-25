@@ -327,6 +327,7 @@
     "syncError": {
       "consentExpired": "The consent has expired. Renew it.",
       "consentRevoked": "The bank closed the consent. Renew it.",
+      "consentRenewed": "The consent was renewed while it ran. Sync again.",
       "bankRateLimited": "The bank refused more requests for now. Try again later.",
       "bankUnavailable": "The bank did not answer. Try again later.",
       "internal": "Something went wrong in fintrack. Try again later."
@@ -335,7 +336,7 @@
   "consentResult": {
     "connected": {
       "title": "Bank connected",
-      "text": "The first sync is running. Your accounts show up when it is done."
+      "text": "Your accounts show up after the next sync. If the limit of 4 syncs in 24 hours is reached, the connection says when you can sync again."
     },
     "refused": {
       "title": "No consent given",
