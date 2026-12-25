@@ -4,15 +4,33 @@ package httpserver
 
 import (
 	"context"
+	"errors"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
+	"github.com/ostendorf-cloud/fintrack/internal/auth"
 	"github.com/ostendorf-cloud/fintrack/internal/contract"
 	"github.com/ostendorf-cloud/fintrack/internal/fault"
 	"github.com/ostendorf-cloud/fintrack/internal/page"
 )
+
+// compute admits a request that computes from all transactions of a person: it counts against the
+// rate limit and then waits for a turn of the person. The caller takes it before any transaction
+// and calls leave when the computation is done.
+func (a *api) compute(ctx context.Context, userID uuid.UUID) (leave func(), err error) {
+	if err := a.limited(a.limits.contract, userID); err != nil {
+		return nil, err
+	}
+	leave, err = a.limits.computing.Enter(ctx, userID.String())
+	if errors.Is(err, auth.ErrBusy) {
+		at := a.Now().Add(time.Second)
+		return nil, &fault.Error{Status: http.StatusTooManyRequests, Code: "rate_limited", RetryAt: &at}
+	}
+	return leave, err
+}
 
 // contractDay is a day as text, or nil for the zero time.
 func contractDay(t time.Time) *string {
@@ -78,9 +96,11 @@ func contractTerms(b *gen.ContractInput) (contract.Terms, error) {
 }
 
 func (a *api) ListContracts(ctx context.Context, r gen.ListContractsRequestObject) (gen.ListContractsResponseObject, error) {
-	if err := a.limited(a.limits.contract, userFrom(ctx).ID); err != nil {
+	leave, err := a.compute(ctx, userFrom(ctx).ID)
+	if err != nil {
 		return nil, err
 	}
+	defer leave()
 	rows, err := a.Contracts.List(ctx, userFrom(ctx).ID, r.Params.SpaceId)
 	if err != nil {
 		return nil, err
@@ -97,9 +117,11 @@ func (a *api) ListContracts(ctx context.Context, r gen.ListContractsRequestObjec
 }
 
 func (a *api) CreateContract(ctx context.Context, r gen.CreateContractRequestObject) (gen.CreateContractResponseObject, error) {
-	if err := a.limited(a.limits.contract, userFrom(ctx).ID); err != nil {
+	leave, err := a.compute(ctx, userFrom(ctx).ID)
+	if err != nil {
 		return nil, err
 	}
+	defer leave()
 	terms, err := contractTerms(r.Body)
 	if err != nil {
 		return nil, err
@@ -112,9 +134,11 @@ func (a *api) CreateContract(ctx context.Context, r gen.CreateContractRequestObj
 }
 
 func (a *api) UpdateContract(ctx context.Context, r gen.UpdateContractRequestObject) (gen.UpdateContractResponseObject, error) {
-	if err := a.limited(a.limits.contract, userFrom(ctx).ID); err != nil {
+	leave, err := a.compute(ctx, userFrom(ctx).ID)
+	if err != nil {
 		return nil, err
 	}
+	defer leave()
 	terms, err := contractTerms(r.Body)
 	if err != nil {
 		return nil, err
@@ -134,9 +158,11 @@ func (a *api) DeleteContract(ctx context.Context, r gen.DeleteContractRequestObj
 }
 
 func (a *api) ListContractSuggestions(ctx context.Context, r gen.ListContractSuggestionsRequestObject) (gen.ListContractSuggestionsResponseObject, error) {
-	if err := a.limited(a.limits.contract, userFrom(ctx).ID); err != nil {
+	leave, err := a.compute(ctx, userFrom(ctx).ID)
+	if err != nil {
 		return nil, err
 	}
+	defer leave()
 	rows, err := a.Contracts.Suggestions(ctx, userFrom(ctx).ID, r.Params.SpaceId)
 	if err != nil {
 		return nil, err
@@ -158,9 +184,11 @@ func (a *api) ListContractSuggestions(ctx context.Context, r gen.ListContractSug
 }
 
 func (a *api) RejectContractSuggestion(ctx context.Context, r gen.RejectContractSuggestionRequestObject) (gen.RejectContractSuggestionResponseObject, error) {
-	if err := a.limited(a.limits.contract, userFrom(ctx).ID); err != nil {
+	leave, err := a.compute(ctx, userFrom(ctx).ID)
+	if err != nil {
 		return nil, err
 	}
+	defer leave()
 	if err := a.Contracts.Reject(ctx, userFrom(ctx).ID, r.Id); err != nil {
 		return nil, err
 	}
@@ -195,9 +223,11 @@ func (a *api) DeleteContractRejection(ctx context.Context, r gen.DeleteContractR
 }
 
 func (a *api) GetContractSummary(ctx context.Context, r gen.GetContractSummaryRequestObject) (gen.GetContractSummaryResponseObject, error) {
-	if err := a.limited(a.limits.contract, userFrom(ctx).ID); err != nil {
+	leave, err := a.compute(ctx, userFrom(ctx).ID)
+	if err != nil {
 		return nil, err
 	}
+	defer leave()
 	s, err := a.Contracts.Summary(ctx, userFrom(ctx).ID, contract.Scope(r.Params.Scope))
 	if err != nil {
 		return nil, err

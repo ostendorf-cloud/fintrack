@@ -99,12 +99,22 @@ func writeRateLimited(w http.ResponseWriter, retry time.Duration) {
 	WriteProblem(w, http.StatusTooManyRequests, gen.RateLimited, "Too many requests", "")
 }
 
+// A person has few requests that compute at once, so that the database connections and the memory
+// stay free for the others. The page of the contracts sends three, so some wait.
+const (
+	computingAtOnce  = 2
+	computingWaiting = 10
+)
+
 // limits are the rate limits of the process.
 type limits struct {
 	signIn, consent, application, upload, export *auth.Limiter
 	// contract holds the requests that compute from all transactions of a person. The page of the
 	// contracts sends three, and sends them again after a change.
 	contract *auth.Limiter
+	// computing bounds how many of these requests of a person run at once: each holds a database
+	// connection while it loads the transactions, and the memory for them until it is done.
+	computing *auth.Gate
 }
 
 func newLimits(now func() time.Time) limits {
@@ -115,6 +125,7 @@ func newLimits(now func() time.Time) limits {
 		upload:      auth.NewLimiter(30, time.Minute, now),
 		export:      auth.NewLimiter(10, time.Minute, now),
 		contract:    auth.NewLimiter(120, time.Minute, now),
+		computing:   auth.NewGate(computingAtOnce, computingWaiting),
 	}
 }
 

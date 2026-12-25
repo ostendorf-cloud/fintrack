@@ -3,6 +3,7 @@
 package httpserver_test
 
 import (
+	"context"
 	"net/http"
 	"slices"
 	"strings"
@@ -410,6 +411,60 @@ func TestContractRequestsAreLimitedPerPerson(t *testing.T) {
 	}
 	other.summary("person")
 	f.clock.Advance(time.Minute)
+	p.summary("person")
+}
+
+func TestContractRequestsOfAPersonDoNotAllRunAtOnce(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	p, other := f.signIn(t, ada), f.signIn(t, grace)
+
+	// A lock on the contracts holds every request that computes inside its transaction.
+	ctx := context.WithoutCancel(t.Context())
+	lock, err := f.owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = lock.Rollback(ctx) })
+	if _, err := lock.Exec(ctx, "LOCK TABLE contracts IN ACCESS EXCLUSIVE MODE"); err != nil {
+		t.Fatal(err)
+	}
+
+	const sent = 20
+	answers := make(chan int, sent)
+	for range sent {
+		go func() { answers <- p.send(http.MethodGet, "/v1/contract-summary?scope=person", nil).Code }()
+	}
+	next := func() int {
+		t.Helper()
+		select {
+		case code := <-answers:
+			return code
+		case <-time.After(20 * time.Second):
+			t.Fatal("no answer")
+			return 0
+		}
+	}
+	// Two run and ten wait, so the others are answered while the lock is still held.
+	for range sent - 12 {
+		if code := next(); code != http.StatusTooManyRequests {
+			t.Errorf("answered %d while two run", code)
+		}
+	}
+	until(t, f.waitingForLocks(t, 2))
+	if n := f.count(t, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"); n != 2 {
+		t.Errorf("%d requests hold a connection, want 2", n)
+	}
+	other.accounts()
+
+	if err := lock.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for range 12 {
+		if code := next(); code != http.StatusOK {
+			t.Errorf("a waiting request: %d", code)
+		}
+	}
 	p.summary("person")
 }
 
