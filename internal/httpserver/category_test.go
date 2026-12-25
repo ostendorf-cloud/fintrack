@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -606,6 +607,41 @@ func TestAHouseholdThatEndsDuringASortLeavesTheSyncSucceeded(t *testing.T) {
 	}
 	if run := p.connection().LastRun; run.State != "succeeded" {
 		t.Errorf("run %+v, log: %s", run, f.log)
+	}
+}
+
+// A renewal that brings a new account and an import into another one of the connection take their
+// locks in the same order, so neither is a deadlock.
+func TestAnImportDuringARenewalWithANewAccountSucceeds(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	p := f.signIn(t, ada)
+	id := p.connect().Id.String()
+	accounts := p.accounts()
+	if len(accounts) != 2 {
+		t.Fatalf("%d accounts", len(accounts))
+	}
+	account := accounts[0].Id.String()
+	f.exec(t, "DELETE FROM accounts WHERE id = $1", accounts[1].Id)
+	file := csvFile([3]string{ago(3), "-2", "bread"})
+	file.fields = map[string]string{"digest": p.preview(account, file).Digest}
+
+	// The renewal stops where it stores the new account.
+	open := f.holdInserts(t, "accounts")
+	back := p.authorize(id)
+	renewed := make(chan string, 1)
+	go func() { renewed <- p.send(http.MethodGet, back.RequestURI(), nil).Header().Get("Location") }()
+	until(t, f.waitingForLocks(t, 1))
+	imported := make(chan int, 1)
+	go func() { imported <- p.send(http.MethodPost, "/v1/accounts/"+account+"/imports", file).Code }()
+	until(t, f.waitingForLocks(t, 2))
+	open()
+
+	if got := <-imported; got != http.StatusCreated {
+		t.Errorf("the import = %d, log: %s", got, f.log)
+	}
+	if to := <-renewed; !strings.HasSuffix(to, "result=connected") {
+		t.Errorf("the renewal leads to %s, log: %s", to, f.log)
 	}
 }
 
