@@ -391,3 +391,20 @@ test.describe('signed in', () => {
     })
   })
 })
+
+test.describe('installable app', () => {
+  test('offers a manifest with icons that load', async ({ page, context }) => {
+    await signIn(context)
+    await page.goto('/en-US/accounts')
+    const href = await page.locator('link[rel="manifest"]').getAttribute('href')
+    const touch = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href')
+    const manifest = await (await page.request.get(href!)).json()
+    expect(manifest).toMatchObject({ name: 'fintrack', display: 'standalone', start_url: './' })
+    const base = new URL(href!, page.url())
+    for (const src of [...manifest.icons.map((icon: { src: string }) => icon.src), touch!]) {
+      const response = await page.request.get(new URL(src, base).href)
+      expect(response.headers()['content-type'], src).toBe('image/png')
+    }
+    expect(await page.evaluate(() => navigator.serviceWorker.getRegistrations())).toEqual([])
+  })
+})
