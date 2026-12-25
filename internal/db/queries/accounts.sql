@@ -5,6 +5,7 @@
 -- the balance. The balance is the latest stored one plus the imported and hand entered rows after
 -- its day that no bank entry stands for: a bank balance already holds the rows of the bank.
 -- A personal account counts in full. numeric rounds half away from zero.
+-- ListBalanceCourse follows the same rule for the newest balance: keep both the same.
 SELECT a.id, a.name, a.kind, a.currency, a.iban, a.managed_by, u.name AS manager_name, u.email AS manager_email,
        s.id AS space_id, s.kind AS space_kind, s.name AS space_name,
        COALESCE((b.amount + m.total)::text, '')::text AS balance, COALESCE(GREATEST(b.as_of, m.last)::text, '')::text AS balance_as_of,

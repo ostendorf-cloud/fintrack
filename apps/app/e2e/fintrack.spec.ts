@@ -522,6 +522,112 @@ test.describe('signed in', () => {
     await expect(page).toHaveURL('/de-DE/sign-in')
   })
 
+  test('shows the statistics of a person and of the household', async ({ page }) => {
+    await page.goto('/en-US')
+    await page.getByRole('link', { name: 'Statistics' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Statistics' })).toBeVisible()
+    await expect(page.getByText('This month is not over yet.')).toBeVisible()
+    const income = page.getByRole('link', { name: /^Income, / }).first()
+    const own = await income.textContent()
+    await page.getByLabel('Figures of').selectOption('household')
+    await expect(page).toHaveURL(/view=household/)
+    await expect(income).not.toHaveText(own!)
+    await expect(page.getByRole('img', { name: /Bar chart of income and spending/ })).toBeVisible()
+    await expect(page.getByRole('img', { name: /Line chart of the balances/ })).toBeVisible()
+    // The right end of a chart is the running month. Its tooltip works under the policy of the app.
+    const running = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(new Date())
+    for (const [name, amounts] of [
+      [/Bar chart/, ['Income', '€1,710.00', 'Spending', '€1,140.00']],
+      [/Line chart/, ['Balance', '€5,352.00']],
+    ] as const) {
+      const chart = page.getByRole('img', { name })
+      await chart.scrollIntoViewIfNeeded()
+      await expect(chart).not.toContainText(running)
+      const box = (await chart.boundingBox())!
+      // The chart answers a moving pointer, and only once it has wired its events: move until it does.
+      let x = box.width - 20
+      await expect(async () => {
+        x = x === box.width - 20 ? box.width - 24 : box.width - 20
+        await chart.hover({ position: { x, y: box.height / 2 } })
+        await expect(chart).toContainText(running, { timeout: 500 })
+      }).toPass()
+      for (const text of amounts) await expect(chart).toContainText(text)
+    }
+    await expectAccessible(page)
+  })
+
+  test('keeps the month and the comparison after a reload', async ({ page }) => {
+    await page.goto('/en-US/statistics')
+    const next = page.getByRole('button', { name: 'Next month' })
+    await expect(next).toBeDisabled()
+    await page.getByRole('button', { name: 'Previous month' }).click()
+    await expect(page.getByText('This month is not over yet.')).toBeHidden()
+    await page.getByLabel('Compare with').selectOption('average')
+    await expect(page).toHaveURL(/month=\d{4}-\d{2}.*compare=average/)
+    await expect(page.getByText('Average over 12 months')).toBeVisible()
+    const address = page.url()
+    await page.reload()
+    await expect(page.getByLabel('Compare with')).toHaveValue('average')
+    await expect(next).toBeEnabled()
+    expect(page.url()).toBe(address)
+  })
+
+  test('opens the list behind a figure and keeps the choice on the way back', async ({ page }) => {
+    await page.goto('/en-US/statistics?view=household&compare=last_year')
+    await page
+      .getByRole('link', { name: /^Living, / })
+      .first()
+      .click()
+    await expect(page.getByRole('heading', { level: 1, name: /^Spending, / })).toBeVisible()
+    await expect(page).toHaveURL(/statistics\/transactions\?.*currency=EUR.*figure=spending.*category_id=/)
+    await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(5)
+    await expectAccessible(page)
+    await page.getByRole('link', { name: 'Back to statistics' }).click()
+    await expect(page.getByLabel('Figures of')).toHaveValue('household')
+    await expect(page.getByLabel('Compare with')).toHaveValue('last_year')
+  })
+
+  test('shows what counts beside what was booked', async ({ page }) => {
+    await page.goto('/en-US/statistics/transactions?currency=EUR&figure=spending')
+    const rows = page.getByRole('main').getByRole('listitem')
+    await expect(rows).toHaveCount(5)
+    // The transactions of the joint account count half for a person.
+    await expect(rows.getByText(/^Booked: /)).toHaveCount(2)
+  })
+
+  test('has the data of a chart in a table below it', async ({ page }) => {
+    await page.goto('/en-US/statistics')
+    const months = page.getByRole('region', { name: 'Income and spending per month' })
+    await months.getByText('Show as table').click()
+    await expect(months.getByRole('row')).toHaveCount(14)
+    await months
+      .getByRole('link', { name: /^Spending, / })
+      .first()
+      .click()
+    await expect(page.getByRole('heading', { level: 1, name: /^Spending, / })).toBeVisible()
+  })
+
+  test('leads from empty statistics to the bank access', async ({ page, request }) => {
+    await mock(request, 'empty')
+    await page.goto('/en-US/statistics')
+    await expect(page.getByText('No figures for this month')).toBeVisible()
+    await page.getByRole('main').getByRole('link', { name: 'Connect a bank' }).click()
+    await expect(page).toHaveURL('/en-US/bank-access')
+  })
+
+  test.describe('when the statistics do not load', () => {
+    test.use({ allowStatuses: [401, 500] })
+    test('offers to try again', async ({ page, request }) => {
+      await mock(request, 'fail')
+      await page.goto('/en-US/statistics')
+      const retry = page.getByRole('button', { name: 'Try again' })
+      await expect(retry).toBeVisible()
+      await mock(request, 'recover')
+      await retry.click()
+      await expect(page.getByRole('heading', { level: 2, name: 'Spending by category' })).toBeVisible()
+    })
+  })
+
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 360, height: 800 } })
     for (const locale of ['en-US', 'de-DE']) {
@@ -532,6 +638,9 @@ test.describe('signed in', () => {
           `/accounts/${savings}`,
           `/import/${savings}`,
           '/transactions',
+          '/statistics',
+          '/statistics?view=household&compare=average',
+          '/statistics/transactions?currency=EUR&figure=spending',
           '/categories',
           '/rules',
           '/household',

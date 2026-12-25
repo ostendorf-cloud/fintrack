@@ -7,6 +7,7 @@ export const staleRoots = [
   'accounts',
   'connections',
   'transactions',
+  'statistics',
   'pending',
   'imports',
   'categories',

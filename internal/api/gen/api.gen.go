@@ -331,6 +331,48 @@ func (e SpaceKind) Valid() bool {
 	}
 }
 
+// Defines values for StatisticsFigure.
+const (
+	StatisticsFigureIncome    StatisticsFigure = "income"
+	StatisticsFigureRemaining StatisticsFigure = "remaining"
+	StatisticsFigureSaved     StatisticsFigure = "saved"
+	StatisticsFigureSpending  StatisticsFigure = "spending"
+)
+
+// Valid indicates whether the value is a known member of the StatisticsFigure enum.
+func (e StatisticsFigure) Valid() bool {
+	switch e {
+	case StatisticsFigureIncome:
+		return true
+	case StatisticsFigureRemaining:
+		return true
+	case StatisticsFigureSaved:
+		return true
+	case StatisticsFigureSpending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StatisticsView.
+const (
+	StatisticsViewHousehold StatisticsView = "household"
+	StatisticsViewPerson    StatisticsView = "person"
+)
+
+// Valid indicates whether the value is a known member of the StatisticsView enum.
+func (e StatisticsView) Valid() bool {
+	switch e {
+	case StatisticsViewHousehold:
+		return true
+	case StatisticsViewPerson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SyncState.
 const (
 	Failed    SyncState = "failed"
@@ -1884,6 +1926,197 @@ type SpaceRef struct {
 	Name string `json:"name"`
 }
 
+// Statistics The figures of a month, per currency.
+type Statistics struct {
+	// Currencies One entry per currency. Nothing is converted.
+	Currencies []StatisticsCurrency `json:"currencies"`
+
+	// Month The chosen month.
+	//
+	// Examples: 2026-01
+	Month string `json:"month"`
+
+	// View Whose figures.
+	View StatisticsView `json:"view"`
+}
+
+// StatisticsBalance The balance at the end of a month, or today for the running one.
+type StatisticsBalance struct {
+	// AccountsMissing Accounts without a known balance, which the amount leaves out.
+	//
+	// Examples: 0
+	AccountsMissing int `json:"accounts_missing"`
+
+	// Amount The sum of the accounts with a known balance.
+	//
+	// Examples: 1234.56
+	Amount string `json:"amount"`
+
+	// Computed Whether a part is computed back from the transactions.
+	//
+	// Examples: false
+	Computed bool `json:"computed"`
+
+	// Month The month.
+	//
+	// Examples: 2026-01
+	Month string `json:"month"`
+}
+
+// StatisticsCategory The spending of a main category.
+type StatisticsCategory struct {
+	// Average The average of the full months before, or null without one.
+	//
+	// Examples: 104.25
+	Average *string `json:"average"`
+
+	// CategoryIds Empty for Unsorted, two when both spaces have the category.
+	CategoryIds []openapi_types.UUID `json:"category_ids"`
+
+	// PreviousMonth Spent the month before, or null before the oldest transaction.
+	//
+	// Examples: 98.00
+	PreviousMonth *string `json:"previous_month"`
+
+	// SameMonthLastYear Spent in the same month a year before, or null.
+	//
+	// Examples: 110.00
+	SameMonthLastYear *string `json:"same_month_last_year"`
+
+	// Spent Spent in the chosen month. A refund reduces it.
+	//
+	// Examples: 120.50
+	Spent string `json:"spent"`
+
+	// Subcategories The spending per subcategory, which the main category includes.
+	Subcategories []StatisticsSubcategory `json:"subcategories"`
+}
+
+// StatisticsCounterparty The spending with a counterparty.
+type StatisticsCounterparty struct {
+	// Name The newest spelling of the name.
+	//
+	// Examples: Bakery
+	Name string `json:"name"`
+
+	// Spent Spent in the chosen month.
+	//
+	// Examples: 42.00
+	Spent string `json:"spent"`
+}
+
+// StatisticsCurrency The figures of one currency.
+type StatisticsCurrency struct {
+	// AverageMonths How many full months the averages cover.
+	//
+	// Examples: 12
+	AverageMonths int `json:"average_months"`
+
+	// Balances The course of the balances, oldest first.
+	Balances []StatisticsBalance `json:"balances"`
+
+	// Categories The spending per category, the largest of the chosen month first.
+	Categories []StatisticsCategory `json:"categories"`
+
+	// Counterparties Those with the most spending in the chosen month.
+	Counterparties []StatisticsCounterparty `json:"counterparties"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Months The chosen month and up to 12 before it, oldest first.
+	Months []StatisticsMonth `json:"months"`
+}
+
+// StatisticsFigure What the transactions add up to. remaining is income and spending together.
+type StatisticsFigure string
+
+// StatisticsMonth The figures of one month.
+type StatisticsMonth struct {
+	// Income What came in.
+	//
+	// Examples: 2500.00
+	Income string `json:"income"`
+
+	// Month The month.
+	//
+	// Examples: 2026-01
+	Month string `json:"month"`
+
+	// Remaining Income minus spending.
+	//
+	// Examples: 700.00
+	Remaining string `json:"remaining"`
+
+	// Saved Booked to savings categories. A payout reduces it.
+	//
+	// Examples: 200.00
+	Saved string `json:"saved"`
+
+	// SavingsRate What is left in percent of the income, or null without income.
+	//
+	// Examples: 28.0
+	SavingsRate *string `json:"savings_rate"`
+
+	// Spending What was spent.
+	//
+	// Examples: 1800.00
+	Spending string `json:"spending"`
+}
+
+// StatisticsSubcategory The spending of a subcategory.
+type StatisticsSubcategory struct {
+	// Average The average of the full months before, or null without one.
+	//
+	// Examples: 104.25
+	Average *string `json:"average"`
+
+	// CategoryIds Empty for Unsorted, two when both spaces have the category.
+	CategoryIds []openapi_types.UUID `json:"category_ids"`
+
+	// PreviousMonth Spent the month before, or null before the oldest transaction.
+	//
+	// Examples: 98.00
+	PreviousMonth *string `json:"previous_month"`
+
+	// SameMonthLastYear Spent in the same month a year before, or null.
+	//
+	// Examples: 110.00
+	SameMonthLastYear *string `json:"same_month_last_year"`
+
+	// Spent Spent in the chosen month. A refund reduces it.
+	//
+	// Examples: 120.50
+	Spent string `json:"spent"`
+}
+
+// StatisticsTransaction A transaction behind a figure.
+type StatisticsTransaction struct {
+	// CountedAmount What it counts in the view, with the sign of the booking.
+	//
+	// Examples: -6.17
+	CountedAmount string `json:"counted_amount"`
+
+	// Transaction A booked transaction.
+	Transaction Transaction `json:"transaction"`
+}
+
+// StatisticsTransactionList A page of StatisticsTransaction entries.
+type StatisticsTransactionList struct {
+	// Items The entries of this page.
+	Items []StatisticsTransaction `json:"items"`
+
+	// NextCursor The cursor of the next page, or null on the last one.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	NextCursor *string `json:"next_cursor"`
+}
+
+// StatisticsView Whose figures.
+type StatisticsView string
+
 // SyncRun The latest sync of a connection.
 type SyncRun struct {
 	// ErrorCode Why it failed: consent_expired, consent_revoked, consent_renewed, bank_rate_limited, bank_unavailable or internal.
@@ -2186,6 +2419,48 @@ type ListPendingTransactionsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// GetStatisticsParams defines parameters for GetStatistics.
+type GetStatisticsParams struct {
+	// View Whose figures.
+	View StatisticsView `form:"view" json:"view"`
+
+	// Month The chosen month.
+	Month string `form:"month" json:"month"`
+}
+
+// ListStatisticsTransactionsParams defines parameters for ListStatisticsTransactions.
+type ListStatisticsTransactionsParams struct {
+	// View Whose figures.
+	View StatisticsView `form:"view" json:"view"`
+
+	// Currency ISO 4217.
+	Currency string `form:"currency" json:"currency"`
+
+	// Figure What the transactions add up to.
+	Figure StatisticsFigure `form:"figure" json:"figure"`
+
+	// From The first month.
+	From string `form:"from" json:"from"`
+
+	// To The last month, which is included.
+	To string `form:"to" json:"to"`
+
+	// CategoryId Only these categories. A main category includes its subcategories.
+	CategoryId *[]openapi_types.UUID `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// Unsorted Only transactions without a category. Not together with category_id.
+	Unsorted *bool `form:"unsorted,omitempty" json:"unsorted,omitempty"`
+
+	// Counterparty Only this counterparty, without regard to case.
+	Counterparty *string `form:"counterparty,omitempty" json:"counterparty,omitempty"`
+
+	// Limit The most entries of a page.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The next_cursor of the page before.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListTransactionsParams defines parameters for ListTransactions.
 type ListTransactionsParams struct {
 	// AccountId Only this account.
@@ -2425,6 +2700,12 @@ type ServerInterface interface {
 	// DeletePushSubscription Switch notifications off for a device
 	// (DELETE /v1/push/subscriptions/{id})
 	DeletePushSubscription(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetStatistics The statistics of a month
+	// (GET /v1/statistics)
+	GetStatistics(w http.ResponseWriter, r *http.Request, params GetStatisticsParams)
+	// ListStatisticsTransactions The transactions behind a figure
+	// (GET /v1/statistics/transactions)
+	ListStatisticsTransactions(w http.ResponseWriter, r *http.Request, params ListStatisticsTransactionsParams)
 	// ListTransactions The transactions
 	// (GET /v1/transactions)
 	ListTransactions(w http.ResponseWriter, r *http.Request, params ListTransactionsParams)
@@ -3893,6 +4174,202 @@ func (siw *ServerInterfaceWrapper) DeletePushSubscription(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// GetStatistics operation middleware
+func (siw *ServerInterfaceWrapper) GetStatistics(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetStatisticsParams
+
+	// ------------- Required query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "month" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "month", r.URL.Query(), &params.Month, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "month"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "month", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStatistics(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListStatisticsTransactions operation middleware
+func (siw *ServerInterfaceWrapper) ListStatisticsTransactions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListStatisticsTransactionsParams
+
+	// ------------- Required query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "currency" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "currency", r.URL.Query(), &params.Currency, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "currency"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "currency", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "figure" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "figure", r.URL.Query(), &params.Figure, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "figure"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "figure", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "unsorted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "unsorted", r.URL.Query(), &params.Unsorted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unsorted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unsorted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "counterparty" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "counterparty", r.URL.Query(), &params.Counterparty, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "counterparty"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "counterparty", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListStatisticsTransactions(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTransactions operation middleware
 func (siw *ServerInterfaceWrapper) ListTransactions(w http.ResponseWriter, r *http.Request) {
 
@@ -4349,6 +4826,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/push/config", wrapper.GetPushConfig)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/push/subscriptions", wrapper.CreatePushSubscription)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/push/subscriptions/{id}", wrapper.DeletePushSubscription)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/statistics", wrapper.GetStatistics)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/statistics/transactions", wrapper.ListStatisticsTransactions)
 
 	return m
 }
@@ -7908,6 +8387,138 @@ func (response DeletePushSubscription404ApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type GetStatisticsRequestObject struct {
+	Params GetStatisticsParams
+}
+
+type GetStatisticsResponseObject interface {
+	VisitGetStatisticsResponse(w http.ResponseWriter) error
+}
+
+type GetStatistics200JSONResponse Statistics
+
+func (response GetStatistics200JSONResponse) VisitGetStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStatistics400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetStatistics400ApplicationProblemPlusJSONResponse) VisitGetStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStatistics401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetStatistics401ApplicationProblemPlusJSONResponse) VisitGetStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStatistics404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetStatistics404ApplicationProblemPlusJSONResponse) VisitGetStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStatisticsTransactionsRequestObject struct {
+	Params ListStatisticsTransactionsParams
+}
+
+type ListStatisticsTransactionsResponseObject interface {
+	VisitListStatisticsTransactionsResponse(w http.ResponseWriter) error
+}
+
+type ListStatisticsTransactions200JSONResponse StatisticsTransactionList
+
+func (response ListStatisticsTransactions200JSONResponse) VisitListStatisticsTransactionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStatisticsTransactions400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListStatisticsTransactions400ApplicationProblemPlusJSONResponse) VisitListStatisticsTransactionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStatisticsTransactions401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListStatisticsTransactions401ApplicationProblemPlusJSONResponse) VisitListStatisticsTransactionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStatisticsTransactions404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListStatisticsTransactions404ApplicationProblemPlusJSONResponse) VisitListStatisticsTransactionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTransactionsRequestObject struct {
 	Params ListTransactionsParams
 }
@@ -8568,6 +9179,12 @@ type StrictServerInterface interface {
 	// DeletePushSubscription Switch notifications off for a device
 	// (DELETE /v1/push/subscriptions/{id})
 	DeletePushSubscription(ctx context.Context, request DeletePushSubscriptionRequestObject) (DeletePushSubscriptionResponseObject, error)
+	// GetStatistics The statistics of a month
+	// (GET /v1/statistics)
+	GetStatistics(ctx context.Context, request GetStatisticsRequestObject) (GetStatisticsResponseObject, error)
+	// ListStatisticsTransactions The transactions behind a figure
+	// (GET /v1/statistics/transactions)
+	ListStatisticsTransactions(ctx context.Context, request ListStatisticsTransactionsRequestObject) (ListStatisticsTransactionsResponseObject, error)
 	// ListTransactions The transactions
 	// (GET /v1/transactions)
 	ListTransactions(ctx context.Context, request ListTransactionsRequestObject) (ListTransactionsResponseObject, error)
@@ -9977,6 +10594,58 @@ func (sh *strictHandler) DeletePushSubscription(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeletePushSubscriptionResponseObject); ok {
 		if err := validResponse.VisitDeletePushSubscriptionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetStatistics operation middleware
+func (sh *strictHandler) GetStatistics(w http.ResponseWriter, r *http.Request, params GetStatisticsParams) {
+	var request GetStatisticsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetStatistics(ctx, request.(GetStatisticsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStatistics")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStatisticsResponseObject); ok {
+		if err := validResponse.VisitGetStatisticsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListStatisticsTransactions operation middleware
+func (sh *strictHandler) ListStatisticsTransactions(w http.ResponseWriter, r *http.Request, params ListStatisticsTransactionsParams) {
+	var request ListStatisticsTransactionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListStatisticsTransactions(ctx, request.(ListStatisticsTransactionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListStatisticsTransactions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListStatisticsTransactionsResponseObject); ok {
+		if err := validResponse.VisitListStatisticsTransactionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

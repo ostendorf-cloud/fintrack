@@ -6,7 +6,7 @@
 // fail and new-transaction. `GET /__mock/sent` returns the body of the last writing request.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { Schemas } from '../../../packages/api-client/src/index.ts'
-import { alex, householdSpace, id, personalSpace, seed, type State } from './data.ts'
+import { alex, householdSpace, id, personalSpace, seed, statisticsOf, type State } from './data.ts'
 
 const port = Number(process.env.E2E_API_PORT ?? 0)
 const appOrigin = process.env.E2E_APP_ORIGIN ?? ''
@@ -351,6 +351,26 @@ createServer(async (request, response) => {
       return send(response, 204)
     }
     return send(response, 200, account)
+  }
+
+  if (resource === 'statistics') {
+    const query = url.searchParams
+    const view = query.get('view') as 'person' | 'household'
+    if (view === 'household' && !state.household) return problem(response, 404, 'not_found')
+    if (failing) return problem(response, 500, 'internal')
+    if (!item) {
+      const figures = statisticsOf(view, query.get('month')!)
+      return send(response, 200, state.accounts.length ? figures : { ...figures, currencies: [] })
+    }
+    // A few of the stored transactions stand for those behind any figure: money out for spending.
+    const spent = query.get('figure') === 'spending'
+    const behind = state.transactions.filter((entry) => !spent || entry.amount.startsWith('-')).slice(0, 5)
+    const items = behind.map((transaction) => {
+      const shared = transaction.space_id === householdSpace.id && view === 'person'
+      const counted = shared ? (Number(transaction.amount) / 2).toFixed(2) : transaction.amount
+      return { transaction, counted_amount: counted }
+    })
+    return send(response, 200, page(items))
   }
 
   if (resource === 'pending-transactions') {

@@ -52,8 +52,13 @@ func TestEveryProtectedRouteNeedsASessionAndTheOrigin(t *testing.T) {
 			continue
 		}
 		path := strings.NewReplacer("{id}", id, "{invitation_id}", id, "{import_id}", id).Replace(r.path)
-		if path == "/v1/banks" {
+		switch path {
+		case "/v1/banks":
 			path += "?country=DE"
+		case "/v1/statistics":
+			path += "?view=person&month=2026-01"
+		case "/v1/statistics/transactions":
+			path += "?view=person&currency=EUR&figure=spending&from=2026-01&to=2026-01"
 		}
 		if rec := f.send(t, call{method: r.method, path: path, origin: appURL}); rec.Code != http.StatusUnauthorized {
 			t.Errorf("%s %s without a session = %d", r.method, path, rec.Code)

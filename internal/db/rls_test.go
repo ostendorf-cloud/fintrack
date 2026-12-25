@@ -306,6 +306,30 @@ func TestPolicies(t *testing.T) {
 		}
 	})
 
+	t.Run("the view of the statistics", func(t *testing.T) {
+		// Every account has one transaction, and its manager a share of 50 % of it. A private one is
+		// only in the view person of its owner.
+		own := `SELECT 1 FROM counted_transactions v JOIN transactions t ON t.id = v.transaction_id WHERE t.account_id = $1`
+		for user, want := range map[uuid.UUID]int64{anna.id: 1, ben.id: 0, stranger.id: 0, uuid.Nil: 0} {
+			if n, err := as(t, app, user, own, anna.account); err != nil || n != want {
+				t.Errorf("rows of a private account: %d, want %d, %v", n, want, err)
+			}
+		}
+		// Two household accounts with one transaction each: a member gets rows of both members, the
+		// share of the own account in the view person and both in the view household.
+		for user, want := range map[uuid.UUID]int64{anna.id: 6, ben.id: 6, stranger.id: 0, uuid.Nil: 0} {
+			sql := `SELECT 1 FROM counted_transactions v JOIN transactions t ON t.id = v.transaction_id WHERE t.space_id = $1`
+			if n, err := as(t, app, user, sql, household); err != nil || n != want {
+				t.Errorf("rows of the household: %d, want %d, %v", n, want, err)
+			}
+		}
+		for user, want := range map[uuid.UUID]int64{anna.id: 7, ben.id: 7, stranger.id: 1, uuid.Nil: 0} {
+			if n, err := as(t, app, user, `SELECT 1 FROM counted_transactions`); err != nil || n != want {
+				t.Errorf("rows in all: %d, want %d, %v", n, want, err)
+			}
+		}
+	})
+
 	t.Run("the setting does not stay on the connection", func(t *testing.T) {
 		if _, err := as(t, app, anna.id, "SELECT 1"); err != nil {
 			t.Fatal(err)
@@ -317,4 +341,31 @@ func TestPolicies(t *testing.T) {
 			}
 		}
 	})
+}
+
+// A view runs with the rights of its owner unless it says otherwise, which bypasses row-level
+// security.
+func TestEveryViewRunsAsItsCaller(t *testing.T) {
+	t.Parallel()
+	pool := connect(t, dbtest.NewMigrated(t))
+	rows, err := pool.Query(t.Context(), `
+		SELECT c.relname, c.relkind = 'v' AND COALESCE('security_invoker=true' = ANY(c.reloptions), false)
+		FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = 'public' AND c.relkind IN ('v', 'm') ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var name string
+	var invoker bool
+	views := 0
+	_, err = pgx.ForEachRow(rows, []any{&name, &invoker}, func() error {
+		views++
+		if !invoker {
+			t.Errorf("view %s does not have security_invoker", name)
+		}
+		return nil
+	})
+	if err != nil || views == 0 {
+		t.Fatalf("%d views, %v", views, err)
+	}
 }

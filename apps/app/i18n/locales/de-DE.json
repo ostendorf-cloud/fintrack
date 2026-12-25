@@ -11,6 +11,7 @@
     "toggle": "Seitenleiste umschalten",
     "accounts": "Konten",
     "transactions": "Umsätze",
+    "statistics": "Auswertungen",
     "household": "Haushalt",
     "bankAccess": "Bankzugang",
     "settings": "Einstellungen",
@@ -770,5 +771,78 @@
       "consent_ending": "Eine Bank-Zustimmung endet bald. Erneuere sie in fintrack.",
       "sync_failing": "Ein Bankabruf schlägt wiederholt fehl. Sieh in fintrack nach."
     }
+  },
+  "statistics": {
+    "title": "Auswertungen",
+    "filter": {
+      "label": "Auswahl der Auswertung",
+      "view": "Zahlen für",
+      "person": "Mich",
+      "household": "Haushalt",
+      "month": "Monat",
+      "previousMonth": "Voriger Monat",
+      "nextMonth": "Nächster Monat",
+      "currency": "Währung",
+      "compare": "Vergleichen mit"
+    },
+    "running": "Dieser Monat ist noch nicht vorbei.",
+    "figure": {
+      "income": "Einnahmen",
+      "spending": "Ausgaben",
+      "remaining": "Übrig",
+      "saved": "Gespart",
+      "savingsRate": "Sparquote"
+    },
+    "noRate": "Ohne Einnahmen keine",
+    "open": "{name}, {month}: {amount}",
+    "span": "{from} bis {to}",
+    "data": "Als Tabelle zeigen",
+    "month": "Monat",
+    "months": {
+      "title": "Einnahmen und Ausgaben pro Monat",
+      "chart": "Säulendiagramm der Einnahmen und Ausgaben pro Monat"
+    },
+    "categories": {
+      "title": "Ausgaben nach Kategorie",
+      "empty": "In diesem Monat und den Monaten davor gab es keine Ausgaben.",
+      "noValue": "Kein Wert",
+      "previous": "Vormonat",
+      "lastYear": "Gleicher Monat im Vorjahr",
+      "average": "Durchschnitt der Monate davor",
+      "averageOver": "Für einen Durchschnitt fehlt noch ein voller Monat. | Durchschnitt über {count} Monat | Durchschnitt über {count} Monate",
+      "subcategoriesOf": "Unterkategorien von {name}"
+    },
+    "balances": {
+      "title": "Kontostände",
+      "chart": "Liniendiagramm der Kontostände am Ende jedes Monats",
+      "balance": "Kontostand",
+      "stored": "Gespeichert",
+      "computed": "Zurückgerechnet",
+      "note": "Der zurückgerechnete Teil ergibt sich aus den Umsätzen. Er stimmt nicht, wenn Umsätze fehlen.",
+      "missing": "Kein Konto fehlt. | {count} Konto ohne bekannten Stand fehlt. | {count} Konten ohne bekannten Stand fehlen.",
+      "missingNote": "In manchen Punkten fehlen Konten, deren Stand nicht bekannt ist. Wie viele es sind, steht in der Tabelle.",
+      "empty": "Es ist noch kein Kontostand bekannt.",
+      "details": "Hinweis"
+    },
+    "counterparties": {
+      "title": "Größte Empfänger",
+      "empty": "In diesem Monat gibt es keine Ausgabe mit Namen.",
+      "note": "Umsätze ohne Namen stehen nicht in dieser Liste."
+    },
+    "empty": {
+      "title": "Keine Zahlen für diesen Monat",
+      "text": "Hier stehen Einnahmen, Ausgaben und Kontostände, sobald eine Bank, ein Import oder ein Eintrag von Hand Umsätze liefert.",
+      "action": "Bank verbinden"
+    },
+    "list": {
+      "back": "Zurück zu den Auswertungen",
+      "title": "{figure}, {when}",
+      "all": "Einnahmen und Ausgaben",
+      "empty": {
+        "title": "Hier zählt kein Umsatz",
+        "text": "In diesen Monaten trägt kein Umsatz zu dieser Zahl bei. Geh zurück und wähle eine andere."
+      }
+    },
+    "booked": "Gebucht: {amount}"
   }
 }

@@ -32,6 +32,7 @@ import (
 	"github.com/ostendorf-cloud/fintrack/internal/push"
 	"github.com/ostendorf-cloud/fintrack/internal/seal"
 	"github.com/ostendorf-cloud/fintrack/internal/statement"
+	"github.com/ostendorf-cloud/fintrack/internal/statistics"
 	"github.com/ostendorf-cloud/fintrack/internal/telemetry"
 	"github.com/ostendorf-cloud/fintrack/internal/worker"
 )
@@ -193,7 +194,7 @@ func serve(ctx context.Context, logger *slog.Logger, getenv config.Getenv, cfg c
 	lifecycle := httpserver.NewLifecycle()
 	handler := httpserver.New(httpserver.Options{
 		Logger: logger, MeterProvider: tel.MeterProvider, Lifecycle: lifecycle, Pool: pool, Auth: signIn,
-		Households: household.New(pool, nil), Accounts: account.New(pool, cipher, nil), Connections: connections, Categories: category.New(pool), Events: bus,
+		Households: household.New(pool, nil), Accounts: account.New(pool, cipher, nil), Connections: connections, Categories: category.New(pool), Statistics: statistics.New(pool, nil), Events: bus,
 		Statements: statement.New(pool, cipher), Exports: export.New(pool), Push: notifications,
 		AppURL: service.AppURL, AllowedHosts: service.AllowedHosts, TrustedProxyHeader: service.TrustedProxyHeader,
 	})

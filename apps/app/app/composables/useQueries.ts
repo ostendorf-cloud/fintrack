@@ -2,6 +2,7 @@
 
 import { useInfiniteQuery, useQuery } from '@pinia/colada'
 import type { MaybeRefOrGetter } from 'vue'
+import type { FigureFilter, StatisticsView } from '../utils/statistics'
 
 // Every server read of the app. The first part of each key is a root that the mutations and the
 // live events invalidate.
@@ -193,5 +194,54 @@ export function useBanksQuery(country: MaybeRefOrGetter<string>, enabled: MaybeR
           }),
         ),
       ),
+  })
+}
+
+/** The figures of a month, per currency. */
+export function useStatisticsQuery(
+  choice: MaybeRefOrGetter<{ view: StatisticsView; month: string }>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['statistics', 'figures', toValue(choice).view, toValue(choice).month],
+    enabled: () => toValue(enabled),
+    query: async ({ signal }) => {
+      const { view, month } = toValue(choice)
+      return body(await $api.GET('/v1/statistics', { params: { query: { view, month } }, signal }))
+    },
+  })
+}
+
+/** The transactions behind a figure, newest first, one page at a time. */
+export function useStatisticsTransactionsQuery(
+  choice: MaybeRefOrGetter<{ view: StatisticsView; currency: string; filter: FigureFilter }>,
+) {
+  const { $api } = useNuxtApp()
+  const query = () => {
+    const { view, currency, filter } = toValue(choice)
+    return {
+      view,
+      currency,
+      figure: filter.figure,
+      from: filter.from,
+      to: filter.to,
+      category_id: filter.category_id.length > 0 ? filter.category_id : undefined,
+      unsorted: filter.unsorted || undefined,
+      counterparty: filter.counterparty || undefined,
+    }
+  }
+  return useInfiniteQuery({
+    key: () => ['statistics', 'transactions', JSON.stringify(query())],
+    enabled: () => toValue(choice).currency !== '',
+    initialPageParam: '',
+    query: async ({ pageParam, signal }) =>
+      body(
+        await $api.GET('/v1/statistics/transactions', {
+          params: { query: { ...query(), limit: 50, cursor: pageParam || undefined } },
+          signal,
+        }),
+      ),
+    getNextPageParam: (lastPage) => lastPage.next_cursor,
   })
 }

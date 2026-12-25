@@ -17,3 +17,7 @@ allowBuilds:
   # The postinstall of vue-demi picks the Vue build. The duxt layer pulls it in through @vueuse/core,
   # and pnpm refuses the install when a build script is not allowed.
   vue-demi: true
+# Our own UI library: the charts need 0.3.0 or newer, and 0.3.1 was published on the day it was
+# taken. Without this pnpm refuses a version that is so new.
+minimumReleaseAgeExclude:
+  - '@ostendorf-cloud/ui@0.3.1'

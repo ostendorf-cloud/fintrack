@@ -117,6 +117,21 @@ type CategoryRule struct {
 	UpdatedAt            time.Time
 }
 
+type CountedTransaction struct {
+	UserID           uuid.UUID
+	View             string
+	TransactionID    uuid.UUID
+	BookingDate      string
+	Currency         string
+	Amount           interface{}
+	Side             string
+	MainID           uuid.UUID
+	MainKey          *string
+	SubID            interface{}
+	SubKey           interface{}
+	CounterpartyName string
+}
+
 type CsvMapping struct {
 	ID        uuid.UUID
 	SpaceID   uuid.UUID

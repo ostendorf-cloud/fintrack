@@ -36,6 +36,8 @@ tags:
     description: "The categories of a space."
   - name: "category-rules"
     description: "The rules that sort transactions."
+  - name: "statistics"
+    description: "Figures of the transactions."
   - name: "auth"
     description: "Sign-in with OpenID Connect."
   - name: "bank-callback"
@@ -1789,6 +1791,127 @@ paths:
                 type: "string"
               example: "event: accounts\ndata: {}\n\n"
         "401":
+          $ref: "#/components/responses/Problem"
+  "/v1/statistics":
+    get:
+      operationId: "getStatistics"
+      tags: ["statistics"]
+      summary: "The statistics of a month"
+      description: "Income, spending, categories, counterparties and balances of the chosen month and the 12 before it, per currency. The view person has the own accounts in full and the own share of household accounts, household the accounts of the household in full."
+      parameters:
+        - name: "view"
+          in: "query"
+          required: true
+          description: "Whose figures."
+          schema:
+            $ref: "#/components/schemas/StatisticsView"
+          example: "person"
+        - name: "month"
+          in: "query"
+          required: true
+          description: "The chosen month."
+          schema:
+            type: "string"
+            pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          example: "2026-01"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Statistics"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+  "/v1/statistics/transactions":
+    get:
+      operationId: "listStatisticsTransactions"
+      tags: ["statistics"]
+      summary: "The transactions behind a figure"
+      description: "Newest first, each with what it counts in the view."
+      parameters:
+        - name: "view"
+          in: "query"
+          required: true
+          description: "Whose figures."
+          schema:
+            $ref: "#/components/schemas/StatisticsView"
+          example: "person"
+        - name: "currency"
+          in: "query"
+          required: true
+          description: "ISO 4217."
+          schema:
+            type: "string"
+            pattern: "^[A-Z]{3}$"
+          example: "EUR"
+        - name: "figure"
+          in: "query"
+          required: true
+          description: "What the transactions add up to."
+          schema:
+            $ref: "#/components/schemas/StatisticsFigure"
+          example: "spending"
+        - name: "from"
+          in: "query"
+          required: true
+          description: "The first month."
+          schema:
+            type: "string"
+            pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          example: "2026-01"
+        - name: "to"
+          in: "query"
+          required: true
+          description: "The last month, which is included."
+          schema:
+            type: "string"
+            pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          example: "2026-01"
+        - name: "category_id"
+          in: "query"
+          required: false
+          description: "Only these categories. A main category includes its subcategories."
+          schema:
+            type: "array"
+            maxItems: 10
+            items:
+              type: "string"
+              format: "uuid"
+          example: ["01970000-0000-7000-8000-000000000001"]
+        - name: "unsorted"
+          in: "query"
+          required: false
+          description: "Only transactions without a category. Not together with category_id."
+          schema:
+            type: "boolean"
+          example: true
+        - name: "counterparty"
+          in: "query"
+          required: false
+          description: "Only this counterparty, without regard to case."
+          schema:
+            type: "string"
+            maxLength: 1000
+          example: "Bakery"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/StatisticsTransactionList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
           $ref: "#/components/responses/Problem"
 components:
   securitySchemes:
@@ -3571,4 +3694,232 @@ components:
           type: ["string", "null"]
           description: "The category, or null for Unsorted."
           format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+    StatisticsView:
+      type: "string"
+      description: "Whose figures."
+      enum: ["person", "household"]
+    StatisticsFigure:
+      type: "string"
+      description: "What the transactions add up to. remaining is income and spending together."
+      enum: ["income", "spending", "remaining", "saved"]
+    Statistics:
+      type: "object"
+      description: "The figures of a month, per currency."
+      required: ["view", "month", "currencies"]
+      properties:
+        view:
+          $ref: "#/components/schemas/StatisticsView"
+        month:
+          type: "string"
+          description: "The chosen month."
+          pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          examples: ["2026-01"]
+        currencies:
+          type: "array"
+          description: "One entry per currency. Nothing is converted."
+          items:
+            $ref: "#/components/schemas/StatisticsCurrency"
+    StatisticsCurrency:
+      type: "object"
+      description: "The figures of one currency."
+      required: ["currency", "months", "average_months", "categories", "counterparties", "balances"]
+      properties:
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          examples: ["EUR"]
+        months:
+          type: "array"
+          description: "The chosen month and up to 12 before it, oldest first."
+          maxItems: 13
+          items:
+            $ref: "#/components/schemas/StatisticsMonth"
+        average_months:
+          type: "integer"
+          description: "How many full months the averages cover."
+          minimum: 0
+          maximum: 12
+          examples: [12]
+        categories:
+          type: "array"
+          description: "The spending per category, the largest of the chosen month first."
+          items:
+            $ref: "#/components/schemas/StatisticsCategory"
+        counterparties:
+          type: "array"
+          description: "Those with the most spending in the chosen month."
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/StatisticsCounterparty"
+        balances:
+          type: "array"
+          description: "The course of the balances, oldest first."
+          maxItems: 13
+          items:
+            $ref: "#/components/schemas/StatisticsBalance"
+    StatisticsMonth:
+      type: "object"
+      description: "The figures of one month."
+      required: ["month", "income", "spending", "remaining", "saved", "savings_rate"]
+      properties:
+        month:
+          type: "string"
+          description: "The month."
+          pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          examples: ["2026-01"]
+        income:
+          type: "string"
+          description: "What came in."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["2500.00"]
+        spending:
+          type: "string"
+          description: "What was spent."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["1800.00"]
+        remaining:
+          type: "string"
+          description: "Income minus spending."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["700.00"]
+        saved:
+          type: "string"
+          description: "Booked to savings categories. A payout reduces it."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["200.00"]
+        savings_rate:
+          type: ["string", "null"]
+          description: "What is left in percent of the income, or null without income."
+          pattern: "^-?[0-9]+(\\.[0-9])?$"
+          examples: ["28.0"]
+    StatisticsCategory:
+      type: "object"
+      description: "The spending of a main category."
+      required: ["category_ids", "spent", "previous_month", "same_month_last_year", "average", "subcategories"]
+      properties:
+        category_ids:
+          type: "array"
+          description: "Empty for Unsorted, two when both spaces have the category."
+          items:
+            type: "string"
+            format: "uuid"
+        spent:
+          type: "string"
+          description: "Spent in the chosen month. A refund reduces it."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["120.50"]
+        previous_month:
+          type: ["string", "null"]
+          description: "Spent the month before, or null before the oldest transaction."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["98.00"]
+        same_month_last_year:
+          type: ["string", "null"]
+          description: "Spent in the same month a year before, or null."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["110.00"]
+        average:
+          type: ["string", "null"]
+          description: "The average of the full months before, or null without one."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["104.25"]
+        subcategories:
+          type: "array"
+          description: "The spending per subcategory, which the main category includes."
+          items:
+            $ref: "#/components/schemas/StatisticsSubcategory"
+    StatisticsSubcategory:
+      type: "object"
+      description: "The spending of a subcategory."
+      required: ["category_ids", "spent", "previous_month", "same_month_last_year", "average"]
+      properties:
+        category_ids:
+          type: "array"
+          description: "Empty for Unsorted, two when both spaces have the category."
+          items:
+            type: "string"
+            format: "uuid"
+        spent:
+          type: "string"
+          description: "Spent in the chosen month. A refund reduces it."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["120.50"]
+        previous_month:
+          type: ["string", "null"]
+          description: "Spent the month before, or null before the oldest transaction."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["98.00"]
+        same_month_last_year:
+          type: ["string", "null"]
+          description: "Spent in the same month a year before, or null."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["110.00"]
+        average:
+          type: ["string", "null"]
+          description: "The average of the full months before, or null without one."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["104.25"]
+    StatisticsCounterparty:
+      type: "object"
+      description: "The spending with a counterparty."
+      required: ["name", "spent"]
+      properties:
+        name:
+          type: "string"
+          description: "The newest spelling of the name."
+          examples: ["Bakery"]
+        spent:
+          type: "string"
+          description: "Spent in the chosen month."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["42.00"]
+    StatisticsBalance:
+      type: "object"
+      description: "The balance at the end of a month, or today for the running one."
+      required: ["month", "amount", "computed", "accounts_missing"]
+      properties:
+        month:
+          type: "string"
+          description: "The month."
+          pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          examples: ["2026-01"]
+        amount:
+          type: "string"
+          description: "The sum of the accounts with a known balance."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["1234.56"]
+        computed:
+          type: "boolean"
+          description: "Whether a part is computed back from the transactions."
+          examples: [false]
+        accounts_missing:
+          type: "integer"
+          description: "Accounts without a known balance, which the amount leaves out."
+          examples: [0]
+    StatisticsTransaction:
+      type: "object"
+      description: "A transaction behind a figure."
+      required: ["transaction", "counted_amount"]
+      properties:
+        transaction:
+          $ref: "#/components/schemas/Transaction"
+        counted_amount:
+          type: "string"
+          description: "What it counts in the view, with the sign of the booking."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["-6.17"]
+    StatisticsTransactionList:
+      type: "object"
+      description: "A page of StatisticsTransaction entries."
+      required: ["items", "next_cursor"]
+      properties:
+        items:
+          type: "array"
+          description: "The entries of this page."
+          items:
+            $ref: "#/components/schemas/StatisticsTransaction"
+        next_cursor:
+          type: ["string", "null"]
+          description: "The cursor of the next page, or null on the last one."
           examples: ["01970000-0000-7000-8000-000000000001"]

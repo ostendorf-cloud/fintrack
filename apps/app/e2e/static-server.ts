@@ -2,8 +2,8 @@
 
 // Serves the static build for the browser tests, like static-server: it writes the base path into
 // the files in place of the placeholder of the image, falls back to the app shell, and sends
-// /config.json and a Content-Security-Policy that allows inline scripts only by their hash and no
-// inline style. So a test fails on what the policy of the image would block.
+// /config.json and a Content-Security-Policy that allows inline scripts and style elements only by
+// their hash. So a test fails on what the policy of the image would block.
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { readFile, stat } from 'node:fs/promises'
@@ -38,15 +38,21 @@ async function find(pathname: string): Promise<string | null> {
   return null
 }
 
-/** The policy of a page: the hashes of its inline scripts and the API as the only other origin. */
+const hash = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`
+
+/**
+ * The policy of a page: the hashes of its inline scripts and styles, and the API as the only other
+ * origin.
+ */
 function policy(html: string): string {
-  const hashes = [...html.matchAll(/<script(?![^>]*\ssrc=)([^>]*)>([\s\S]*?)<\/script>/g)]
+  const scripts = [...html.matchAll(/<script(?![^>]*\ssrc=)([^>]*)>([\s\S]*?)<\/script>/g)]
     .filter((match) => !match[1]!.includes('application/'))
-    .map((match) => `'sha256-${createHash('sha256').update(match[2]!).digest('base64')}'`)
+    .map((match) => hash(match[2]!))
+  const styles = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((match) => hash(match[1]!))
   return [
     "default-src 'self'",
-    `script-src 'self' ${hashes.join(' ')}`,
-    "style-src 'self'",
+    `script-src 'self' ${scripts.join(' ')}`,
+    `style-src 'self' ${styles.join(' ')}`,
     "img-src 'self' data:",
     `connect-src 'self' ${apiUrl}`,
     "frame-ancestors 'none'",

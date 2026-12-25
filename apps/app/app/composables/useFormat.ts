@@ -31,7 +31,19 @@ export function useFormat() {
     }
   }
 
-  return { money, signedMoney, percent, decimal, day, dateTime, country }
+  /** A month given as `YYYY-MM`, such as June 2026, or short as Jun 26. */
+  function monthName(value: string, style: 'long' | 'short' = 'long'): string {
+    return new Intl.DateTimeFormat(locale.value, {
+      month: style,
+      year: style === 'long' ? 'numeric' : '2-digit',
+      timeZone: 'UTC',
+    }).format(new Date(`${value}-01T00:00:00Z`))
+  }
+
+  /** The number at a tick of a chart, which the scale of the chart makes. */
+  const tick = (value: number) => new Intl.NumberFormat(locale.value, { notation: 'compact' }).format(value)
+
+  return { money, signedMoney, percent, decimal, day, dateTime, country, monthName, tick }
 }
 
 /** The current time, renewed every 15 seconds, so that a limit ends on the screen too. */

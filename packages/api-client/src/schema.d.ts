@@ -929,6 +929,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The statistics of a month
+         * @description Income, spending, categories, counterparties and balances of the chosen month and the 12 before it, per currency. The view person has the own accounts in full and the own share of household accounts, household the accounts of the household in full.
+         */
+        get: operations["getStatistics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/statistics/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The transactions behind a figure
+         * @description Newest first, each with what it counts in the view.
+         */
+        get: operations["listStatisticsTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2569,6 +2609,188 @@ export interface components {
              * @example 01970000-0000-7000-8000-000000000001
              */
             category_id: string | null;
+        };
+        /**
+         * @description Whose figures.
+         * @enum {string}
+         */
+        StatisticsView: "person" | "household";
+        /**
+         * @description What the transactions add up to. remaining is income and spending together.
+         * @enum {string}
+         */
+        StatisticsFigure: "income" | "spending" | "remaining" | "saved";
+        /** @description The figures of a month, per currency. */
+        Statistics: {
+            view: components["schemas"]["StatisticsView"];
+            /**
+             * @description The chosen month.
+             * @example 2026-01
+             */
+            month: string;
+            /** @description One entry per currency. Nothing is converted. */
+            currencies: components["schemas"]["StatisticsCurrency"][];
+        };
+        /** @description The figures of one currency. */
+        StatisticsCurrency: {
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /** @description The chosen month and up to 12 before it, oldest first. */
+            months: components["schemas"]["StatisticsMonth"][];
+            /**
+             * @description How many full months the averages cover.
+             * @example 12
+             */
+            average_months: number;
+            /** @description The spending per category, the largest of the chosen month first. */
+            categories: components["schemas"]["StatisticsCategory"][];
+            /** @description Those with the most spending in the chosen month. */
+            counterparties: components["schemas"]["StatisticsCounterparty"][];
+            /** @description The course of the balances, oldest first. */
+            balances: components["schemas"]["StatisticsBalance"][];
+        };
+        /** @description The figures of one month. */
+        StatisticsMonth: {
+            /**
+             * @description The month.
+             * @example 2026-01
+             */
+            month: string;
+            /**
+             * @description What came in.
+             * @example 2500.00
+             */
+            income: string;
+            /**
+             * @description What was spent.
+             * @example 1800.00
+             */
+            spending: string;
+            /**
+             * @description Income minus spending.
+             * @example 700.00
+             */
+            remaining: string;
+            /**
+             * @description Booked to savings categories. A payout reduces it.
+             * @example 200.00
+             */
+            saved: string;
+            /**
+             * @description What is left in percent of the income, or null without income.
+             * @example 28.0
+             */
+            savings_rate: string | null;
+        };
+        /** @description The spending of a main category. */
+        StatisticsCategory: {
+            /** @description Empty for Unsorted, two when both spaces have the category. */
+            category_ids: string[];
+            /**
+             * @description Spent in the chosen month. A refund reduces it.
+             * @example 120.50
+             */
+            spent: string;
+            /**
+             * @description Spent the month before, or null before the oldest transaction.
+             * @example 98.00
+             */
+            previous_month: string | null;
+            /**
+             * @description Spent in the same month a year before, or null.
+             * @example 110.00
+             */
+            same_month_last_year: string | null;
+            /**
+             * @description The average of the full months before, or null without one.
+             * @example 104.25
+             */
+            average: string | null;
+            /** @description The spending per subcategory, which the main category includes. */
+            subcategories: components["schemas"]["StatisticsSubcategory"][];
+        };
+        /** @description The spending of a subcategory. */
+        StatisticsSubcategory: {
+            /** @description Empty for Unsorted, two when both spaces have the category. */
+            category_ids: string[];
+            /**
+             * @description Spent in the chosen month. A refund reduces it.
+             * @example 120.50
+             */
+            spent: string;
+            /**
+             * @description Spent the month before, or null before the oldest transaction.
+             * @example 98.00
+             */
+            previous_month: string | null;
+            /**
+             * @description Spent in the same month a year before, or null.
+             * @example 110.00
+             */
+            same_month_last_year: string | null;
+            /**
+             * @description The average of the full months before, or null without one.
+             * @example 104.25
+             */
+            average: string | null;
+        };
+        /** @description The spending with a counterparty. */
+        StatisticsCounterparty: {
+            /**
+             * @description The newest spelling of the name.
+             * @example Bakery
+             */
+            name: string;
+            /**
+             * @description Spent in the chosen month.
+             * @example 42.00
+             */
+            spent: string;
+        };
+        /** @description The balance at the end of a month, or today for the running one. */
+        StatisticsBalance: {
+            /**
+             * @description The month.
+             * @example 2026-01
+             */
+            month: string;
+            /**
+             * @description The sum of the accounts with a known balance.
+             * @example 1234.56
+             */
+            amount: string;
+            /**
+             * @description Whether a part is computed back from the transactions.
+             * @example false
+             */
+            computed: boolean;
+            /**
+             * @description Accounts without a known balance, which the amount leaves out.
+             * @example 0
+             */
+            accounts_missing: number;
+        };
+        /** @description A transaction behind a figure. */
+        StatisticsTransaction: {
+            transaction: components["schemas"]["Transaction"];
+            /**
+             * @description What it counts in the view, with the sign of the booking.
+             * @example -6.17
+             */
+            counted_amount: string;
+        };
+        /** @description A page of StatisticsTransaction entries. */
+        StatisticsTransactionList: {
+            /** @description The entries of this page. */
+            items: components["schemas"]["StatisticsTransaction"][];
+            /**
+             * @description The cursor of the next page, or null on the last one.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            next_cursor: string | null;
         };
     };
     responses: {
@@ -4500,6 +4722,116 @@ export interface operations {
                 };
             };
             401: components["responses"]["Problem"];
+        };
+    };
+    getStatistics: {
+        parameters: {
+            query: {
+                /**
+                 * @description Whose figures.
+                 * @example person
+                 */
+                view: components["schemas"]["StatisticsView"];
+                /**
+                 * @description The chosen month.
+                 * @example 2026-01
+                 */
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Statistics"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listStatisticsTransactions: {
+        parameters: {
+            query: {
+                /**
+                 * @description Whose figures.
+                 * @example person
+                 */
+                view: components["schemas"]["StatisticsView"];
+                /**
+                 * @description ISO 4217.
+                 * @example EUR
+                 */
+                currency: string;
+                /**
+                 * @description What the transactions add up to.
+                 * @example spending
+                 */
+                figure: components["schemas"]["StatisticsFigure"];
+                /**
+                 * @description The first month.
+                 * @example 2026-01
+                 */
+                from: string;
+                /**
+                 * @description The last month, which is included.
+                 * @example 2026-01
+                 */
+                to: string;
+                /**
+                 * @description Only these categories. A main category includes its subcategories.
+                 * @example [
+                 *       "01970000-0000-7000-8000-000000000001"
+                 *     ]
+                 */
+                category_id?: string[];
+                /**
+                 * @description Only transactions without a category. Not together with category_id.
+                 * @example true
+                 */
+                unsorted?: boolean;
+                /**
+                 * @description Only this counterparty, without regard to case.
+                 * @example Bakery
+                 */
+                counterparty?: string;
+                /**
+                 * @description The most entries of a page.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description The next_cursor of the page before.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatisticsTransactionList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
         };
     };
 }
