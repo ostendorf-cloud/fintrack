@@ -26,6 +26,7 @@ export function useMutations() {
       'pending',
       'categories',
       'rules',
+      'contracts',
     )
   }
 
@@ -87,7 +88,7 @@ export function useMutations() {
           body: { name: input.name },
         }),
       ),
-    onSettled: () => refresh('accounts', 'transactions', 'pending', 'statistics'),
+    onSettled: () => refresh('accounts', 'transactions', 'pending', 'statistics', 'contracts'),
   })
   const deleteAccount = useMutation({
     mutation: async (id: string) => {
@@ -96,7 +97,7 @@ export function useMutations() {
     // Only the list: the page of the deleted account is still open and would ask for it once more.
     onSuccess: () => {
       void cache.invalidateQueries({ key: ['accounts', 'list'] })
-      refresh('transactions', 'pending', 'statistics')
+      refresh('transactions', 'pending', 'statistics', 'contracts')
     },
   })
   const assignAccount = useMutation({
@@ -108,14 +109,15 @@ export function useMutations() {
         }),
       ),
     // A move can copy categories into the other space.
-    onSettled: () => refresh('accounts', 'transactions', 'pending', 'categories', 'rules', 'statistics'),
+    onSettled: () =>
+      refresh('accounts', 'transactions', 'pending', 'categories', 'rules', 'statistics', 'contracts'),
   })
 
   const createAccount = useMutation({
     mutation: async (input: Schemas['AccountCreateInput']) =>
       body(await $api.POST('/v1/accounts', { body: input })),
     // An IBAN makes payments to the new account transfers.
-    onSettled: () => refresh('accounts', 'transactions', 'statistics'),
+    onSettled: () => refresh('accounts', 'transactions', 'statistics', 'contracts'),
   })
   const setBalance = useMutation({
     mutation: async (input: { id: string; balance: Schemas['BalanceInput'] }) =>
@@ -125,12 +127,12 @@ export function useMutations() {
           body: input.balance,
         }),
       ),
-    onSettled: () => refresh('accounts', 'statistics'),
+    onSettled: () => refresh('accounts', 'statistics', 'contracts'),
   })
   const addTransaction = useMutation({
     mutation: async (input: Schemas['TransactionCreateInput']) =>
       body(await $api.POST('/v1/transactions', { body: input })),
-    onSettled: () => refresh('accounts', 'transactions', 'statistics'),
+    onSettled: () => refresh('accounts', 'transactions', 'statistics', 'contracts'),
   })
   const changeTransaction = useMutation({
     mutation: async (input: { id: string; entry: Schemas['TransactionInput'] }) =>
@@ -140,13 +142,13 @@ export function useMutations() {
           body: input.entry,
         }),
       ),
-    onSettled: () => refresh('accounts', 'transactions', 'statistics'),
+    onSettled: () => refresh('accounts', 'transactions', 'statistics', 'contracts'),
   })
   const removeTransaction = useMutation({
     mutation: async (id: string) => {
       await $api.DELETE('/v1/transactions/{id}', { params: { path: { id } } })
     },
-    onSettled: () => refresh('accounts', 'transactions', 'statistics'),
+    onSettled: () => refresh('accounts', 'transactions', 'statistics', 'contracts'),
   })
 
   // An upload is a multipart body. The client only serializes JSON, so the form is built here.
@@ -182,7 +184,7 @@ export function useMutations() {
             }),
         }),
       ),
-    onSettled: () => refresh('accounts', 'transactions', 'imports', 'statistics'),
+    onSettled: () => refresh('accounts', 'transactions', 'imports', 'statistics', 'contracts'),
   })
   const undoImport = useMutation({
     mutation: async (input: { id: string; importId: string }) => {
@@ -190,7 +192,7 @@ export function useMutations() {
         params: { path: { id: input.id, import_id: input.importId } },
       })
     },
-    onSettled: () => refresh('accounts', 'transactions', 'imports', 'statistics'),
+    onSettled: () => refresh('accounts', 'transactions', 'imports', 'statistics', 'contracts'),
   })
 
   const addApplication = useMutation({
@@ -228,10 +230,10 @@ export function useMutations() {
     mutation: async (id: string) => {
       await $api.DELETE('/v1/bank-connections/{id}', { params: { path: { id } } })
     },
-    onSettled: () => refresh('connections', 'accounts', 'pending', 'statistics'),
+    onSettled: () => refresh('connections', 'accounts', 'pending', 'statistics', 'contracts'),
   })
 
-  const refreshSorting = () => refresh('categories', 'rules', 'transactions', 'statistics')
+  const refreshSorting = () => refresh('categories', 'rules', 'transactions', 'statistics', 'contracts')
 
   const createCategory = useMutation({
     mutation: async (input: Schemas['CategoryInput']) =>
@@ -287,12 +289,46 @@ export function useMutations() {
           body: { category_id: input.categoryId },
         }),
       ),
-    onSettled: () => refresh('transactions', 'statistics'),
+    onSettled: () => refresh('transactions', 'statistics', 'contracts'),
   })
   const resetCategory = useMutation({
     mutation: async (id: string) =>
       body(await $api.DELETE('/v1/transactions/{id}/category', { params: { path: { id } } })),
-    onSettled: () => refresh('transactions', 'statistics'),
+    onSettled: () => refresh('transactions', 'statistics', 'contracts'),
+  })
+
+  const createContract = useMutation({
+    mutation: async (input: Schemas['ContractInput']) =>
+      body(await $api.POST('/v1/contracts', { body: input })),
+    onSettled: () => refresh('contracts'),
+  })
+  const updateContract = useMutation({
+    mutation: async (input: { id: string; contract: Schemas['ContractInput'] }) =>
+      body(
+        await $api.PUT('/v1/contracts/{id}', {
+          params: { path: { id: input.id } },
+          body: input.contract,
+        }),
+      ),
+    onSettled: () => refresh('contracts'),
+  })
+  const deleteContract = useMutation({
+    mutation: async (id: string) => {
+      await $api.DELETE('/v1/contracts/{id}', { params: { path: { id } } })
+    },
+    onSettled: () => refresh('contracts'),
+  })
+  const rejectSuggestion = useMutation({
+    mutation: async (id: string) => {
+      await $api.POST('/v1/contract-suggestions/{id}/reject', { params: { path: { id } } })
+    },
+    onSettled: () => refresh('contracts'),
+  })
+  const restoreSuggestion = useMutation({
+    mutation: async (id: string) => {
+      await $api.DELETE('/v1/contract-rejections/{id}', { params: { path: { id } } })
+    },
+    onSettled: () => refresh('contracts'),
   })
 
   const deleteMe = useMutation({
@@ -334,6 +370,11 @@ export function useMutations() {
     previewRule,
     setCategory,
     resetCategory,
+    createContract,
+    updateContract,
+    deleteContract,
+    rejectSuggestion,
+    restoreSuggestion,
     deleteMe,
   }
 }

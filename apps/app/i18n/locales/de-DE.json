@@ -16,7 +16,8 @@
     "bankAccess": "Bankzugang",
     "settings": "Einstellungen",
     "categories": "Kategorien",
-    "rules": "Regeln"
+    "rules": "Regeln",
+    "contracts": "Verträge"
   },
   "userMenu": {
     "label": "Dein Menü öffnen",
@@ -177,7 +178,7 @@
       "ownPart": "Dein Betrag",
       "add": "Zu {name} hinzufügen",
       "addTitle": "{account} zu {name} hinzufügen?",
-      "addText": "Alle Mitglieder sehen dann das Konto mit seinen Umsätzen. Jedes bekommt den gleichen Anteil, den du danach ändern kannst.",
+      "addText": "Alle Mitglieder sehen dann das Konto mit seinen Umsätzen und Verträgen. Jedes bekommt den gleichen Anteil, den du danach ändern kannst.",
       "addConfirm": "Konto hinzufügen",
       "added": "Das Konto gehört zum Haushalt.",
       "takeBack": "Zurücknehmen",
@@ -510,7 +511,7 @@
       "importTooManyRows": "Die Datei hat mehr als 10.000 Zeilen. Exportiere bei deiner Bank einen kürzeren Zeitraum.",
       "categoryInUse": "Umsätze oder Regeln benutzen diese Kategorie. Wähle eine Kategorie, die übernimmt.",
       "categoryFixed": "Umbuchungen und Beiträge haben keine Unterkategorien und lassen sich nicht löschen.",
-      "limitReached": "Ein Bereich fasst höchstens 200 Kategorien und 200 Regeln. Lösche zuerst eine."
+      "limitReached": "Ein Bereich fasst höchstens 200 Kategorien, 200 Regeln und 200 Verträge. Lösche zuerst etwas davon."
     }
   },
   "categoryName": {
@@ -844,5 +845,111 @@
       }
     },
     "booked": "Gebucht: {amount}"
+  },
+  "contracts": {
+    "title": "Verträge",
+    "description": "Wiederkehrende Zahlungen: was diesen Monat fällig ist und was sie pro Monat und Jahr kosten.",
+    "add": "Vertrag anlegen",
+    "edit": "Bearbeiten",
+    "saving": "Sparen",
+    "ownPart": "Dein Anteil: {amount}",
+    "nextDue": "Nächste Fälligkeit {date}",
+    "lastCharge": "Letzte Zahlung {date}",
+    "noCharge": "Noch keine Zahlung erkannt",
+    "endsOn": "Endet am {date}",
+    "renews": "Verlängert sich jeden Monat von selbst | Verlängert sich alle {count} Monate von selbst",
+    "cancelBy": "Kündigen bis {date}",
+    "view": {
+      "label": "Ansicht",
+      "person": "Meine Verträge"
+    },
+    "empty": {
+      "title": "Noch keine Verträge",
+      "text": "fintrack schlägt einen Vertrag vor, wenn dreimal in regelmäßigem Abstand an denselben Empfänger gezahlt wurde oder zweimal im Abstand eines Jahres. Du kannst auch selbst einen anlegen."
+    },
+    "sums": {
+      "title": "Kosten",
+      "fixedPerMonth": "Fixkosten pro Monat",
+      "fixedPerYear": "Fixkosten pro Jahr",
+      "savingPerMonth": "Gespart pro Monat",
+      "savingPerYear": "Gespart pro Jahr",
+      "expected": "Diesen Monat noch erwartet"
+    },
+    "expected": {
+      "title": "Fällig bis zum Monatsende"
+    },
+    "suggestions": {
+      "title": "Vorschläge",
+      "text": "Vorschläge zählen in keiner Summe, bis du sie bestätigst.",
+      "confirm": "Bestätigen",
+      "reject": "Ablehnen",
+      "unconfirmed": "Beruht nur auf 2 Zahlungen",
+      "rejectTitle": "Den Vorschlag {name} ablehnen?",
+      "rejectText": "fintrack schlägt ihn nicht mehr vor, außer du holst ihn aus der Liste der abgelehnten Vorschläge zurück. Den Vertrag kannst du weiterhin selbst anlegen.",
+      "rejected": "Der Vorschlag ist abgelehnt."
+    },
+    "list": {
+      "title": "Laufende Verträge"
+    },
+    "ended": {
+      "title": "Beendete Verträge"
+    },
+    "rejected": {
+      "title": "Abgelehnte Vorschläge",
+      "restore": "Zurückholen",
+      "restored": "Die Ablehnung ist aufgehoben."
+    },
+    "delete": {
+      "action": "Löschen",
+      "title": "Den Vertrag {name} löschen?",
+      "text": "Notiz, Kündigungsfrist und Enddatum gehen verloren. fintrack kann die Zahlungen erneut vorschlagen. Ist der Vertrag ausgelaufen, trage stattdessen ein Enddatum ein.",
+      "done": "Der Vertrag ist gelöscht."
+    },
+    "interval": {
+      "monthly": "Monatlich",
+      "quarterly": "Vierteljährlich",
+      "yearly": "Jährlich"
+    },
+    "unit": {
+      "day": "Tage",
+      "week": "Wochen",
+      "month": "Monate"
+    },
+    "dialog": {
+      "description": "fintrack verfolgt die Zahlungen ab der nächsten Fälligkeit und übernimmt einen geänderten Betrag.",
+      "chooseAccount": "Konto wählen",
+      "editTitle": "{name} bearbeiten",
+      "confirmTitle": "{name} bestätigen",
+      "saved": "Der Vertrag ist gespeichert."
+    },
+    "field": {
+      "name": "Name",
+      "account": "Bezahlt von",
+      "amount": "Betrag einer Zahlung",
+      "interval": "Abstand",
+      "nextDue": "Nächste Fälligkeit",
+      "counterparty": "Name des Empfängers",
+      "counterpartyHint": "So wie er in den Umsätzen steht. Ohne Name und IBAN wird keine Zahlung erkannt, und die Fälligkeit rückt nach Kalender weiter.",
+      "iban": "IBAN des Empfängers",
+      "noticeCount": "Kündigungsfrist",
+      "noticeHint": "Leer lassen, wenn es keine gibt.",
+      "noticeUnit": "Gezählt in",
+      "endsOn": "Enddatum",
+      "endsOnHint": "Der letzte Tag des Vertrags oder der laufenden Laufzeit. Leer lassen, wenn er unbefristet läuft.",
+      "renews": "Verlängert sich nach dem Enddatum von selbst",
+      "renewalMonths": "Verlängert sich um wie viele Monate",
+      "renewalHint": "Zum Beispiel 12 für eine jährliche Verlängerung.",
+      "priceNote": "Notiz zu Preisänderungen",
+      "saving": "Das ist gespartes Geld, keine Fixkosten"
+    },
+    "error": {
+      "account": "Wähle ein Konto.",
+      "amount": "Gib einen Betrag über null ein, zum Beispiel 12,50.",
+      "date": "Gib ein Datum ein.",
+      "iban": "Eine IBAN hat nur Buchstaben und Ziffern, höchstens 34.",
+      "notice": "Gib eine ganze Zahl von 1 bis 365 ein.",
+      "endNeeded": "Ein Vertrag, der sich selbst verlängert, braucht ein Enddatum.",
+      "renewal": "Gib eine ganze Zahl von 1 bis 120 ein."
+    }
   }
 }

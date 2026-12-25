@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import { ArrowLeftRight, ChartColumn, Landmark, ListFilter, Tags, Users, Wallet } from '@lucide/vue'
+import { ArrowLeftRight, ChartColumn, Landmark, ListFilter, Repeat, Tags, Users, Wallet } from '@lucide/vue'
 import { useSidebar } from '#ui/components/ui/sidebar'
 
 const { t } = useI18n()
@@ -17,6 +17,7 @@ watch(
 const items = [
   { to: '/', icon: Wallet, labelKey: 'nav.accounts' },
   { to: '/transactions', icon: ArrowLeftRight, labelKey: 'nav.transactions' },
+  { to: '/contracts', icon: Repeat, labelKey: 'nav.contracts' },
   { to: '/statistics', icon: ChartColumn, labelKey: 'nav.statistics' },
   { to: '/categories', icon: Tags, labelKey: 'nav.categories' },
   { to: '/rules', icon: ListFilter, labelKey: 'nav.rules' },
