@@ -382,6 +382,11 @@ func TestBalanceOfAManualAccount(t *testing.T) {
 	want("20.0000")
 	p.do(http.MethodPost, "/v1/transactions", entry(account.Id, "2", "found"), http.StatusCreated, nil)
 	want("22.0000")
+	// The balance for the day before would not fit its column.
+	const most = "999999999999999"
+	p.do(http.MethodPost, "/v1/transactions", entry(account.Id, "-"+most, "large"), http.StatusCreated, &spent)
+	p.refused(http.MethodPut, "/v1/accounts/"+account.Id.String()+"/balance", map[string]any{"amount": most, "date": today()}, 400, "invalid_request")
+	p.do(http.MethodDelete, "/v1/transactions/"+spent.Id.String(), nil, http.StatusNoContent, nil)
 
 	for _, bad := range []map[string]any{
 		entry(account.Id, "0.00", "x"), entry(account.Id, "1.00001", "x"), entry(account.Id, "1", ""),

@@ -4,6 +4,7 @@ package account
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/big"
 	"regexp"
@@ -13,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/ostendorf-cloud/fintrack/internal/db"
 	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
@@ -26,6 +28,9 @@ const (
 	maxCounterparty = 200
 	maxPurpose      = 1000
 )
+
+// numericOutOfRange is the SQLSTATE of a number that does not fit its column.
+const numericOutOfRange = "22003"
 
 var (
 	amountPattern   = regexp.MustCompile(`^-?[0-9]{1,15}(\.[0-9]{1,4})?$`)
@@ -170,6 +175,11 @@ func setBalance(ctx context.Context, q *sqlcgen.Queries, spaceID, accountID uuid
 	if err := q.SetManualBalance(ctx, sqlcgen.SetManualBalanceParams{
 		ID: uuid.Must(uuid.NewV7()), SpaceID: spaceID, AccountID: accountID, Amount: amount, Currency: currency, Date: date,
 	}); err != nil {
+		// The given amount minus the later entries can be too large for the column.
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == numericOutOfRange {
+			return fault.Invalid
+		}
 		return fmt.Errorf("store the balance: %w", err)
 	}
 	return nil
