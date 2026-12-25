@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ostendorf-cloud/fintrack/internal/category"
 	"github.com/ostendorf-cloud/fintrack/internal/db"
 	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
 	"github.com/ostendorf-cloud/fintrack/internal/events"
@@ -145,6 +146,9 @@ func leave(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) error 
 	if err != nil {
 		return fmt.Errorf("find the personal space: %w", err)
 	}
+	if _, err := q.LockSpace(ctx, personal.ID); err != nil {
+		return fmt.Errorf("lock the personal space: %w", err)
+	}
 	accounts, err := q.ListManagedAccounts(ctx, sqlcgen.ListManagedAccountsParams{ManagedBy: userID, SpaceID: id})
 	if err != nil {
 		return fmt.Errorf("list the own accounts: %w", err)
@@ -156,12 +160,16 @@ func leave(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) error 
 		if err := q.DeleteShares(ctx, a.ID); err != nil {
 			return fmt.Errorf("delete the shares: %w", err)
 		}
-		if err := q.MoveAccount(ctx, sqlcgen.MoveAccountParams{ID: a.ID, SpaceID: personal.ID}); err != nil {
+		if err := category.Move(ctx, q, a.ID, id, personal.ID); err != nil {
 			return fmt.Errorf("move an account back: %w", err)
 		}
 	}
 	if err := q.DeleteSharesOfUser(ctx, sqlcgen.DeleteSharesOfUserParams{SpaceID: id, UserID: userID}); err != nil {
 		return fmt.Errorf("delete the own shares: %w", err)
+	}
+	// While the household is still visible, so that payments to and from it stay transfers.
+	if err := category.SortPerson(ctx, q, userID); err != nil {
+		return err
 	}
 	if err := q.LeaveSpace(ctx, id); err != nil {
 		return fmt.Errorf("leave the household: %w", err)
@@ -252,6 +260,9 @@ func (s *Service) Accept(ctx context.Context, userID, invitationID uuid.UUID) (h
 			return fmt.Errorf("accept the invitation: %w", err)
 		case id == uuid.Nil:
 			return fault.NotFound
+		}
+		if err := category.SortPerson(ctx, q, userID); err != nil {
+			return err
 		}
 		if h, err = load(ctx, q, userID, id); err != nil {
 			return err

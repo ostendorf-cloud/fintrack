@@ -30,6 +30,7 @@ const rowStatus = computed(() => pickViewStatus(transactions.status.value, rows.
 
 const pending = usePendingQuery(filters)
 const pendingRows = computed(() => pending.data.value?.items ?? [])
+const correcting = ref<Transaction | null>(null)
 
 const renameOpen = ref(false)
 const name = ref('')
@@ -208,6 +209,7 @@ async function remove() {
           @more="transactions.loadNextPage()"
           @edit="startEntry"
           @remove="askRemove"
+          @categorize="correcting = rows.find((row) => row.id === $event) ?? null"
         />
       </section>
 
@@ -256,6 +258,7 @@ async function remove() {
           @confirm="removeEntry"
         />
       </template>
+      <CategoryFlow v-model:transaction="correcting" />
       <FormDialog
         v-model:open="renameOpen"
         :title="t('account.rename.action')"

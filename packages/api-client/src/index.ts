@@ -40,6 +40,12 @@ export type ImportDoubt = Schemas['ImportDoubt']
 export type Import = Schemas['Import']
 export type ImportResult = Schemas['ImportResult']
 export type ImportFormat = Schemas['ImportFormat']
+export type Category = Schemas['Category']
+export type CategoryKind = Schemas['CategoryKind']
+export type CategorySource = Schemas['CategorySource']
+export type CategoryRule = Schemas['CategoryRule']
+export type CategoryRuleInput = Schemas['CategoryRuleInput']
+export type CategoryRulePreview = Schemas['CategoryRulePreview']
 
 // The values of the enums of the contract. `satisfies` fails the type check when one is wrong.
 export const accountKinds = [
@@ -63,6 +69,15 @@ export const invitationStates = [
   'withdrawn',
   'expired',
 ] as const satisfies readonly InvitationState[]
+
+export const categoryKinds = [
+  'income',
+  'spending',
+  'saving',
+  'transfer',
+  'contribution',
+] as const satisfies readonly CategoryKind[]
+export const categorySources = ['manual', 'rule', 'transfer'] as const satisfies readonly CategorySource[]
 
 /** Error thrown for every answer that is not successful. Carries the status and, when the API sent one, the problem. */
 export class ApiError extends Error {

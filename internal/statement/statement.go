@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ostendorf-cloud/fintrack/internal/account"
+	"github.com/ostendorf-cloud/fintrack/internal/category"
 	"github.com/ostendorf-cloud/fintrack/internal/db"
 	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
 	"github.com/ostendorf-cloud/fintrack/internal/events"
@@ -266,6 +267,9 @@ func (s *Service) Import(ctx context.Context, userID, accountID uuid.UUID, up Up
 	}
 	defer release()
 	err = db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
+		if err := account.LockSpaces(ctx, q, userID); err != nil {
+			return err
+		}
 		row, err := account.LockManaged(ctx, q, userID, accountID)
 		if err != nil {
 			return err
@@ -300,6 +304,9 @@ func (s *Service) Import(ctx context.Context, userID, accountID uuid.UUID, up Up
 		}
 		id := uuid.Must(uuid.NewV7())
 		if err := s.store(ctx, q, userID, row, id, r.file, rows); err != nil {
+			return err
+		}
+		if err := category.Sort(ctx, q, row.SpaceID); err != nil {
 			return err
 		}
 		out = Result{ImportID: &id, Inserted: len(rows)}
@@ -384,7 +391,11 @@ func (s *Service) List(ctx context.Context, userID, accountID uuid.UUID) (out []
 // as a row of the bank.
 func (s *Service) Undo(ctx context.Context, userID, accountID, importID uuid.UUID) error {
 	return db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
-		if _, err := account.LockManaged(ctx, q, userID, accountID); err != nil {
+		if err := account.LockSpaces(ctx, q, userID); err != nil {
+			return err
+		}
+		row, err := account.LockManaged(ctx, q, userID, accountID)
+		if err != nil {
 			return err
 		}
 		n, err := q.MarkImportUndone(ctx, sqlcgen.MarkImportUndoneParams{AccountID: accountID, ID: importID})
@@ -402,6 +413,10 @@ func (s *Service) Undo(ctx context.Context, userID, accountID, importID uuid.UUI
 		}
 		if err := q.DeleteImportedBalances(ctx, sqlcgen.DeleteImportedBalancesParams{AccountID: accountID, ImportID: importID}); err != nil {
 			return fmt.Errorf("delete the balance: %w", err)
+		}
+		// A row that stays as one of the bank may sort differently without the file.
+		if err := category.Sort(ctx, q, row.SpaceID); err != nil {
+			return err
 		}
 		return events.Announce(ctx, q, userID)
 	})

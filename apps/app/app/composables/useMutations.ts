@@ -16,7 +16,16 @@ export function useMutations() {
   /** A change of the household changes who sees which account. */
   async function refreshHousehold() {
     await session.reload()
-    refresh('household', 'invitations', 'received', 'accounts', 'transactions', 'pending')
+    refresh(
+      'household',
+      'invitations',
+      'received',
+      'accounts',
+      'transactions',
+      'pending',
+      'categories',
+      'rules',
+    )
   }
 
   const createHousehold = useMutation({
@@ -97,13 +106,15 @@ export function useMutations() {
           body: input.assignment,
         }),
       ),
-    onSettled: () => refresh('accounts', 'transactions', 'pending'),
+    // A move can copy categories into the other space.
+    onSettled: () => refresh('accounts', 'transactions', 'pending', 'categories', 'rules'),
   })
 
   const createAccount = useMutation({
     mutation: async (input: Schemas['AccountCreateInput']) =>
       body(await $api.POST('/v1/accounts', { body: input })),
-    onSettled: () => refresh('accounts'),
+    // An IBAN makes payments to the new account transfers.
+    onSettled: () => refresh('accounts', 'transactions'),
   })
   const setBalance = useMutation({
     mutation: async (input: { id: string; balance: Schemas['BalanceInput'] }) =>
@@ -219,6 +230,70 @@ export function useMutations() {
     onSettled: () => refresh('connections', 'accounts', 'pending'),
   })
 
+  const refreshSorting = () => refresh('categories', 'rules', 'transactions')
+
+  const createCategory = useMutation({
+    mutation: async (input: Schemas['CategoryInput']) =>
+      body(await $api.POST('/v1/categories', { body: input })),
+    onSettled: refreshSorting,
+  })
+  const renameCategory = useMutation({
+    mutation: async (input: { id: string; name: string | null }) =>
+      body(
+        await $api.PATCH('/v1/categories/{id}', {
+          params: { path: { id: input.id } },
+          body: { name: input.name },
+        }),
+      ),
+    onSettled: refreshSorting,
+  })
+  const deleteCategory = useMutation({
+    mutation: async (input: { id: string; replacementId?: string }) => {
+      await $api.DELETE('/v1/categories/{id}', {
+        params: { path: { id: input.id }, query: { replacement_id: input.replacementId } },
+      })
+    },
+    onSettled: refreshSorting,
+  })
+  const saveRule = useMutation({
+    mutation: async (input: { id?: string; rule: Schemas['CategoryRuleInput'] }) =>
+      body(
+        input.id
+          ? await $api.PUT('/v1/category-rules/{id}', {
+              params: { path: { id: input.id } },
+              body: input.rule,
+            })
+          : await $api.POST('/v1/category-rules', { body: input.rule }),
+      ),
+    onSettled: refreshSorting,
+  })
+  const deleteRule = useMutation({
+    mutation: async (id: string) => {
+      await $api.DELETE('/v1/category-rules/{id}', { params: { path: { id } } })
+    },
+    onSettled: refreshSorting,
+  })
+  // A preview stores nothing, so it refreshes nothing.
+  const previewRule = useMutation({
+    mutation: async (input: Schemas['CategoryRulePreviewInput']) =>
+      body(await $api.POST('/v1/category-rules/preview', { body: input })),
+  })
+  const setCategory = useMutation({
+    mutation: async (input: { id: string; categoryId: string | null }) =>
+      body(
+        await $api.PUT('/v1/transactions/{id}/category', {
+          params: { path: { id: input.id } },
+          body: { category_id: input.categoryId },
+        }),
+      ),
+    onSettled: () => refresh('transactions'),
+  })
+  const resetCategory = useMutation({
+    mutation: async (id: string) =>
+      body(await $api.DELETE('/v1/transactions/{id}/category', { params: { path: { id } } })),
+    onSettled: () => refresh('transactions'),
+  })
+
   const deleteMe = useMutation({
     mutation: async () => {
       await $api.DELETE('/v1/me')
@@ -250,6 +325,14 @@ export function useMutations() {
     authorizeConnection,
     syncConnection,
     removeConnection,
+    createCategory,
+    renameCategory,
+    deleteCategory,
+    saveRule,
+    deleteRule,
+    previewRule,
+    setCategory,
+    resetCategory,
     deleteMe,
   }
 }

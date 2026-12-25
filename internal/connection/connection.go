@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ostendorf-cloud/fintrack/internal/account"
 	"github.com/ostendorf-cloud/fintrack/internal/bank"
 	"github.com/ostendorf-cloud/fintrack/internal/db"
 	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
@@ -423,6 +424,11 @@ func (s *Service) Finish(ctx context.Context, userID uuid.UUID, state, code stri
 func (s *Service) store(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID, session bank.Session) (secret.String, error) {
 	row, err := lockConnection(ctx, q, userID, id)
 	if err != nil {
+		return "", err
+	}
+	// A new account of the consent waits for the personal space, which a change that sorts holds
+	// before it locks an account. So the spaces come first.
+	if err := account.LockSpaces(ctx, q, userID); err != nil {
 		return "", err
 	}
 	// Also the accounts the new consent does not name: their pending rows go below.

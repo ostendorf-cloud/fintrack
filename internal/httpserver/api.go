@@ -408,12 +408,14 @@ func toTransaction(t sqlcgen.ListTransactionsRow) gen.Transaction {
 		BookingDate: t.BookingDate, ValueDate: optional(t.ValueDate), Amount: t.Amount, Currency: t.Currency,
 		CounterpartyName: t.CounterpartyName, CounterpartyIban: t.CounterpartyIban, Purpose: t.Purpose,
 		BankCode: t.BankCode, MerchantCategoryCode: t.MerchantCategoryCode, Source: gen.TransactionSource(t.Source),
+		CategoryId: t.CategoryID, CategorySource: (*gen.CategorySource)(optional(t.CategorySource)),
 	}
 }
 
 func (a *api) ListTransactions(ctx context.Context, r gen.ListTransactionsRequestObject) (gen.ListTransactionsResponseObject, error) {
 	p := r.Params
-	f := account.Filter{AccountID: p.AccountId, SpaceID: p.SpaceId, Search: p.Q, Limit: p.Limit, Cursor: p.Cursor}
+	f := account.Filter{AccountID: p.AccountId, SpaceID: p.SpaceId, Search: p.Q, Limit: p.Limit, Cursor: p.Cursor, CategoryID: p.CategoryId}
+	f.Unsorted = p.Unsorted != nil && *p.Unsorted
 	if p.From != nil {
 		from := p.From.Format(time.DateOnly)
 		f.From = &from

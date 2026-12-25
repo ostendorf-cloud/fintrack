@@ -46,6 +46,9 @@ const (
 	SavingAmount   = "250.55"
 	InterestAmount = "12.34"
 
+	// GroceryCode is the merchant category code of grocery stores.
+	GroceryCode = "5411"
+
 	// DuplicateReference is shared by two distinct entries of the current account.
 	DuplicateReference = "STUB-DUP-1"
 )
@@ -71,16 +74,18 @@ type Entry struct {
 	Counterparty     string
 	CounterpartyIBAN string
 	Purpose          string
-	Pending          bool
+	// MerchantCode is the merchant category code of a card payment, or empty.
+	MerchantCode string
+	Pending      bool
 }
 
 func history() [2][]Entry {
 	return [2][]Entry{
 		CurrentAccount: {
-			{Reference: "STUB-C-0", DaysAgo: 0, Amount: PendingAmount, Counterparty: ShopName, Purpose: ShopPurpose, Pending: true},
+			{Reference: "STUB-C-0", DaysAgo: 0, Amount: PendingAmount, Counterparty: ShopName, Purpose: ShopPurpose, MerchantCode: GroceryCode, Pending: true},
 			{Reference: DuplicateReference, DaysAgo: 2, Amount: CoffeeAmount, Counterparty: CafeName, Purpose: CoffeePurpose},
 			{Reference: DuplicateReference, DaysAgo: 2, Amount: CoffeeAmount, Counterparty: CafeName, Purpose: CoffeePurpose},
-			{DaysAgo: 5, Amount: ShopAmount, Counterparty: ShopName, CounterpartyIBAN: ShopIBAN, Purpose: ShopPurpose},
+			{DaysAgo: 5, Amount: ShopAmount, Counterparty: ShopName, CounterpartyIBAN: ShopIBAN, Purpose: ShopPurpose, MerchantCode: GroceryCode},
 			{Reference: "STUB-C-1", DaysAgo: 12, Amount: RentAmount, Counterparty: LandlordName, CounterpartyIBAN: LandlordIBAN, Purpose: RentPurpose},
 			{Reference: "STUB-C-2", DaysAgo: 24, Amount: SalaryAmount, Counterparty: EmployerName, CounterpartyIBAN: EmployerIBAN, Purpose: SalaryPurpose},
 			{Reference: "STUB-C-3", DaysAgo: 42, Amount: RentAmount, Counterparty: LandlordName, CounterpartyIBAN: LandlordIBAN, Purpose: RentPurpose},

@@ -32,6 +32,10 @@ tags:
     description: "Downloads of the own data."
   - name: "push"
     description: "Notifications on the devices of the signed-in person."
+  - name: "categories"
+    description: "The categories of a space."
+  - name: "category-rules"
+    description: "The rules that sort transactions."
   - name: "auth"
     description: "Sign-in with OpenID Connect."
   - name: "bank-callback"
@@ -1005,6 +1009,21 @@ paths:
             type: "string"
             maxLength: 200
           example: "bakery"
+        - name: "category_id"
+          in: "query"
+          required: false
+          description: "Only this category. A main category includes its subcategories."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+        - name: "unsorted"
+          in: "query"
+          required: false
+          description: "Only transactions without a category. Not together with category_id."
+          schema:
+            type: "boolean"
+          example: true
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -1193,6 +1212,340 @@ paths:
         "404":
           $ref: "#/components/responses/Problem"
         "409":
+          $ref: "#/components/responses/Problem"
+  "/v1/categories":
+    get:
+      operationId: "listCategories"
+      tags: ["categories"]
+      summary: "The categories"
+      description: "The categories of the own spaces, by space, position, name and ID."
+      parameters:
+        - name: "space_id"
+          in: "query"
+          required: false
+          description: "Only this space."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CategoryList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: "createCategory"
+      tags: ["categories"]
+      summary: "Add a category"
+      description: "A main category needs a kind, a subcategory a parent. A space holds at most 200."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/CategoryInput"
+      responses:
+        "201":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Category"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  "/v1/categories/{id}":
+    patch:
+      operationId: "updateCategory"
+      tags: ["categories"]
+      summary: "Rename a category"
+      description: "A null name gives a category of the starting set its translated name back."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/CategoryUpdate"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Category"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: "deleteCategory"
+      tags: ["categories"]
+      summary: "Delete a category"
+      description: "Deletes its subcategories too. A category in use needs a replacement of the same space, which the transactions and rules get."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+        - name: "replacement_id"
+          in: "query"
+          required: false
+          description: "The category that takes over."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      responses:
+        "204":
+          description: "Done."
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  "/v1/category-rules":
+    get:
+      operationId: "listCategoryRules"
+      tags: ["category-rules"]
+      summary: "The rules"
+      description: "In the order they apply: by space, priority, then the newest first."
+      parameters:
+        - name: "space_id"
+          in: "query"
+          required: false
+          description: "Only this space."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CategoryRuleList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: "createCategoryRule"
+      tags: ["category-rules"]
+      summary: "Add a rule"
+      description: "Belongs to the space of its category and sorts that space again. A space holds at most 200."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/CategoryRuleInput"
+      responses:
+        "201":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CategoryRule"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  "/v1/category-rules/preview":
+    post:
+      operationId: "previewCategoryRule"
+      tags: ["category-rules"]
+      summary: "Preview a rule"
+      description: "What the conditions hit and what saving would change. Nothing is stored."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/CategoryRulePreviewInput"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CategoryRulePreview"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  "/v1/category-rules/{id}":
+    put:
+      operationId: "updateCategoryRule"
+      tags: ["category-rules"]
+      summary: "Change a rule"
+      description: "The category must be in the space of the rule."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/CategoryRuleInput"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CategoryRule"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: "deleteCategoryRule"
+      tags: ["category-rules"]
+      summary: "Delete a rule"
+      description: "Sorts the space again."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      responses:
+        "204":
+          description: "Done."
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+  "/v1/transactions/{id}/category":
+    put:
+      operationId: "setTransactionCategory"
+      tags: ["transactions"]
+      summary: "Set the category by hand"
+      description: "Null chooses Unsorted. No rule overwrites the value."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/TransactionCategoryInput"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: "resetTransactionCategory"
+      tags: ["transactions"]
+      summary: "Sort automatically again"
+      description: "Removes the value set by hand and sorts the space."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
           $ref: "#/components/responses/Problem"
   "/v1/exports/accounts":
     get:
@@ -1426,7 +1779,7 @@ paths:
       operationId: "streamEvents"
       tags: ["events"]
       summary: "Changes as server-sent events"
-      description: "Sends the event `accounts` when accounts, transactions, connections or the household of the person changed."
+      description: "Sends the event `accounts` when accounts, transactions, categories, rules, connections or the household of the person changed."
       responses:
         "200":
           description: "The stream."
@@ -1476,7 +1829,7 @@ components:
     ProblemCode:
       type: "string"
       description: "The stable name of an error."
-      enum: ["invalid_request", "unauthenticated", "forbidden", "not_found", "method_not_allowed", "too_large", "rate_limited", "internal", "unavailable", "household_exists", "account_already_in_household", "account_connected", "not_manager", "shares_exceed", "application_exists", "application_in_use", "application_missing", "application_rejected", "connection_not_active", "sync_limit_reached", "bank_unavailable", "bank_rate_limited", "account_exists", "transaction_not_manual", "preview_changed", "import_unreadable", "import_wrong_account", "import_too_many_rows"]
+      enum: ["invalid_request", "unauthenticated", "forbidden", "not_found", "method_not_allowed", "too_large", "rate_limited", "internal", "unavailable", "household_exists", "account_already_in_household", "account_connected", "not_manager", "shares_exceed", "application_exists", "application_in_use", "application_missing", "application_rejected", "connection_not_active", "sync_limit_reached", "bank_unavailable", "bank_rate_limited", "account_exists", "transaction_not_manual", "preview_changed", "import_unreadable", "import_wrong_account", "import_too_many_rows", "category_in_use", "category_fixed", "limit_reached"]
     Problem:
       type: "object"
       description: "An error, as application/problem+json."
@@ -2090,7 +2443,7 @@ components:
     Transaction:
       type: "object"
       description: "A booked transaction."
-      required: ["id", "account_id", "account_name", "space_id", "booking_date", "value_date", "amount", "currency", "counterparty_name", "counterparty_iban", "purpose", "bank_code", "merchant_category_code", "source"]
+      required: ["id", "account_id", "account_name", "space_id", "booking_date", "value_date", "amount", "currency", "counterparty_name", "counterparty_iban", "purpose", "bank_code", "merchant_category_code", "source", "category_id", "category_source"]
       properties:
         id:
           type: "string"
@@ -2152,6 +2505,16 @@ components:
           examples: ["5411"]
         source:
           $ref: "#/components/schemas/TransactionSource"
+        category_id:
+          type: ["string", "null"]
+          description: "The category, or null for Unsorted."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        category_source:
+          oneOf:
+            - $ref: "#/components/schemas/CategorySource"
+            - type: "null"
+          description: "How the category came about, or null when nothing sorted it."
     TransactionList:
       type: "object"
       description: "A page of Transaction entries."
@@ -2650,7 +3013,7 @@ components:
     ExportTransaction:
       type: "object"
       description: "A transaction of a managed account."
-      required: ["id", "booking_date", "value_date", "amount", "currency", "counterparty_name", "counterparty_iban", "purpose", "bank_code", "merchant_category_code", "source"]
+      required: ["id", "booking_date", "value_date", "amount", "currency", "counterparty_name", "counterparty_iban", "purpose", "bank_code", "merchant_category_code", "source", "category_key", "category_name", "category_source"]
       properties:
         id:
           type: "string"
@@ -2698,6 +3061,19 @@ components:
           examples: ["5411"]
         source:
           $ref: "#/components/schemas/TransactionSource"
+        category_key:
+          type: ["string", "null"]
+          description: "The key of a category of the starting set, or null for an own one and for Unsorted."
+          examples: ["living.groceries"]
+        category_name:
+          type: ["string", "null"]
+          description: "The name a person gave the category, or null."
+          examples: ["Garden"]
+        category_source:
+          oneOf:
+            - $ref: "#/components/schemas/CategorySource"
+            - type: "null"
+          description: "How the category came about, or null when nothing sorted it."
     ExportImport:
       type: "object"
       description: "An import, also an undone one."
@@ -2940,5 +3316,259 @@ components:
         id:
           type: "string"
           description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+    CategoryKind:
+      type: "string"
+      description: "How a category counts."
+      enum: ["income", "spending", "saving", "transfer", "contribution"]
+    CategorySource:
+      type: "string"
+      description: "manual: set by a person. rule: set by a rule. transfer: recognized as a transfer."
+      enum: ["manual", "rule", "transfer"]
+    Category:
+      type: "object"
+      description: "A category of a space. Without a parent it is a main category."
+      required: ["id", "space_id", "parent_id", "key", "name", "kind"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        space_id:
+          type: "string"
+          description: "Its space."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        parent_id:
+          type: ["string", "null"]
+          description: "The main category, or null."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        key:
+          type: ["string", "null"]
+          description: "The stable name of a category of the starting set, or null."
+          examples: ["living.groceries"]
+        name:
+          type: ["string", "null"]
+          description: "The name a person gave it, or null for the translated name of the key."
+          examples: ["Garden"]
+        kind:
+          $ref: "#/components/schemas/CategoryKind"
+    CategoryList:
+      type: "object"
+      description: "A page of Category entries."
+      required: ["items", "next_cursor"]
+      properties:
+        items:
+          type: "array"
+          description: "The entries of this page."
+          items:
+            $ref: "#/components/schemas/Category"
+        next_cursor:
+          type: ["string", "null"]
+          description: "The cursor of the next page, or null on the last one."
+          examples: ["01970000-0000-7000-8000-000000000001"]
+    CategoryInput:
+      type: "object"
+      description: "A category to add, with a parent or a kind."
+      required: ["space_id", "name"]
+      properties:
+        space_id:
+          type: "string"
+          description: "The space."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        parent_id:
+          type: ["string", "null"]
+          description: "The main category of a subcategory."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        kind:
+          type: ["string", "null"]
+          description: "The kind of a main category."
+          enum: ["income", "spending", "saving", null]
+          examples: ["spending"]
+        name:
+          type: "string"
+          description: "A name of 1 to 100 characters."
+          minLength: 1
+          maxLength: 100
+          examples: ["Garden"]
+    CategoryUpdate:
+      type: "object"
+      description: "The new name."
+      required: ["name"]
+      properties:
+        name:
+          type: ["string", "null"]
+          description: "A name of 1 to 100 characters, or null for the translated name."
+          maxLength: 100
+          examples: ["Garden"]
+    CategoryRuleInput:
+      type: "object"
+      description: "A rule with at least one condition. All conditions must hold."
+      required: ["category_id", "priority"]
+      properties:
+        category_id:
+          type: "string"
+          description: "The category the rule sets."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        priority:
+          type: "integer"
+          description: "The lowest number wins, at equal numbers the newest rule."
+          minimum: 1
+          maximum: 1000
+          examples: [100]
+        counterparty:
+          type: ["string", "null"]
+          description: "Text in the name of the other side, without regard to case."
+          maxLength: 200
+          examples: ["Bakery"]
+        counterparty_iban:
+          type: ["string", "null"]
+          description: "The IBAN of the other side. Spaces and case do not count."
+          maxLength: 50
+          examples: ["DE02120300000000202051"]
+        purpose:
+          type: ["string", "null"]
+          description: "Text in the purpose, without regard to case."
+          maxLength: 200
+          examples: ["Invoice"]
+        amount_min:
+          type: ["string", "null"]
+          description: "The least amount, without its sign."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["10.00"]
+        amount_max:
+          type: ["string", "null"]
+          description: "The most amount, without its sign."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["10.00"]
+        merchant_category_code:
+          type: ["string", "null"]
+          description: "The merchant category code."
+          pattern: "^[0-9]{4}$"
+          examples: ["5411"]
+    CategoryRulePreviewInput:
+      description: "A rule to try."
+      allOf:
+        - $ref: "#/components/schemas/CategoryRuleInput"
+        - type: "object"
+          properties:
+            rule_id:
+              type: ["string", "null"]
+              description: "The rule being changed, or null for a new one."
+              format: "uuid"
+              examples: ["01970000-0000-7000-8000-000000000001"]
+    CategoryRule:
+      type: "object"
+      description: "A rule of a space."
+      required: ["id", "space_id", "category_id", "priority", "counterparty", "counterparty_iban", "purpose", "amount_min", "amount_max", "merchant_category_code"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        space_id:
+          type: "string"
+          description: "Its space."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        category_id:
+          type: "string"
+          description: "The category the rule sets."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        priority:
+          type: "integer"
+          description: "The lowest number wins, at equal numbers the newest rule."
+          minimum: 1
+          maximum: 1000
+          examples: [100]
+        counterparty:
+          type: ["string", "null"]
+          description: "Text in the name of the other side, without regard to case."
+          maxLength: 200
+          examples: ["Bakery"]
+        counterparty_iban:
+          type: ["string", "null"]
+          description: "The IBAN of the other side. Spaces and case do not count."
+          maxLength: 50
+          examples: ["DE02120300000000202051"]
+        purpose:
+          type: ["string", "null"]
+          description: "Text in the purpose, without regard to case."
+          maxLength: 200
+          examples: ["Invoice"]
+        amount_min:
+          type: ["string", "null"]
+          description: "The least amount, without its sign."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["10.00"]
+        amount_max:
+          type: ["string", "null"]
+          description: "The most amount, without its sign."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["10.00"]
+        merchant_category_code:
+          type: ["string", "null"]
+          description: "The merchant category code."
+          pattern: "^[0-9]{4}$"
+          examples: ["5411"]
+    CategoryRuleList:
+      type: "object"
+      description: "A page of CategoryRule entries."
+      required: ["items", "next_cursor"]
+      properties:
+        items:
+          type: "array"
+          description: "The entries of this page."
+          items:
+            $ref: "#/components/schemas/CategoryRule"
+        next_cursor:
+          type: ["string", "null"]
+          description: "The cursor of the next page, or null on the last one."
+          examples: ["01970000-0000-7000-8000-000000000001"]
+    CategoryRuleMatch:
+      type: "object"
+      description: "A transaction the conditions hit."
+      required: ["transaction", "changed"]
+      properties:
+        transaction:
+          $ref: "#/components/schemas/Transaction"
+        changed:
+          type: "boolean"
+          description: "Whether saving gives it another category or source."
+          examples: [true]
+    CategoryRulePreview:
+      type: "object"
+      description: "What a rule would do."
+      required: ["matched", "changed", "items"]
+      properties:
+        matched:
+          type: "integer"
+          description: "Transactions the conditions hit."
+          examples: [12]
+        changed:
+          type: "integer"
+          description: "Transactions that get another category or source by saving."
+          examples: [3]
+        items:
+          type: "array"
+          description: "The newest 50 transactions the conditions hit, as before saving."
+          items:
+            $ref: "#/components/schemas/CategoryRuleMatch"
+    TransactionCategoryInput:
+      type: "object"
+      description: "The category to set."
+      required: ["category_id"]
+      properties:
+        category_id:
+          type: ["string", "null"]
+          description: "The category, or null for Unsorted."
           format: "uuid"
           examples: ["01970000-0000-7000-8000-000000000001"]

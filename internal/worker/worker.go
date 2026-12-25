@@ -20,7 +20,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/ostendorf-cloud/fintrack/internal/account"
 	"github.com/ostendorf-cloud/fintrack/internal/bank"
+	"github.com/ostendorf-cloud/fintrack/internal/category"
 	"github.com/ostendorf-cloud/fintrack/internal/connection"
 	"github.com/ostendorf-cloud/fintrack/internal/db"
 	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
@@ -127,6 +129,17 @@ func (w *Worker) Once(ctx context.Context) (bool, error) {
 	err = w.sync(ctx, &r)
 	if ctx.Err() != nil {
 		return true, ctx.Err()
+	}
+	// Also after a failed sync: some batches may be stored.
+	sortErr := db.InUserTx(ctx, w.o.Pool, r.userID, func(q *sqlcgen.Queries) error {
+		return category.SortPerson(ctx, q, r.userID)
+	})
+	if sortErr != nil {
+		if err == nil {
+			err = fmt.Errorf("sort the transactions: %w", sortErr)
+		} else {
+			w.o.Logger.WarnContext(ctx, "sorting after a sync failed", "sync_run_id", r.id, "error", sortErr)
+		}
 	}
 	code, state := "", ""
 	switch {
@@ -311,10 +324,14 @@ func replacePending(ctx context.Context, q *sqlcgen.Queries, spaceID, accountID 
 	return nil
 }
 
-// write runs fn in one transaction on the space the account is in now, and extends the lease.
+// write runs fn in one transaction on the space the account is in now, and extends the lease. A
+// batch changes rows that a sort changes too, so it takes the locks of the spaces first.
 func (w *Worker) write(ctx context.Context, r run, accountID uuid.UUID, rows int, fn func(q *sqlcgen.Queries, spaceID uuid.UUID) (int, error)) error {
 	inserted := 0
 	err := db.InUserTx(ctx, w.o.Pool, r.userID, func(q *sqlcgen.Queries) error {
+		if err := account.LockSpaces(ctx, q, r.userID); err != nil {
+			return err
+		}
 		spaceID, err := q.LockAccountSpace(ctx, accountID)
 		if err != nil {
 			return fmt.Errorf("lock the account: %w", err)

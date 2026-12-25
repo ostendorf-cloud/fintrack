@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
 	"github.com/ostendorf-cloud/fintrack/internal/bankstub"
 )
@@ -427,6 +429,14 @@ func TestSecretsAndPersonalDataStayInside(t *testing.T) {
 			t.Errorf("%s = %d", path, rec.Code)
 		}
 	}
+	// What a person writes into a category or a rule stays out of the log too.
+	own := []string{"Zebra enclosure", "zebra feed", "Zebra Supplies Ltd", "DE75512108001245126199", "7777.77"}
+	category := p.addCategory(map[string]any{"space_id": p.me.PersonalSpaceId, "kind": "spending", "name": own[0]}).Id
+	conditions := map[string]any{"purpose": own[1], "counterparty": own[2], "counterparty_iban": own[3], "amount_max": own[4]}
+	p.addRule(category, 1, conditions)
+	p.previewRule(ruleBody(category, 1, conditions))
+	p.setCategory(p.transactions("")[0], &category)
+	p.refused(http.MethodPost, "/v1/categories", map[string]any{"space_id": uuid.New(), "kind": "spending", "name": own[0]}, 404, "not_found")
 
 	var sessionIDs []string
 	rows, err := f.owner.Query(t.Context(), `
@@ -468,7 +478,7 @@ func TestSecretsAndPersonalDataStayInside(t *testing.T) {
 		}
 	}
 	log := searchable(t, f.log.String())
-	for _, secret := range append(append(bankstub.Sensitive(), sessionIDs...), keyLine, "PRIVATE KEY", "Secret Payee", "secret purpose", "7.77", "0000-01-12") {
+	for _, secret := range append(append(append(bankstub.Sensitive(), sessionIDs...), own...), keyLine, "PRIVATE KEY", "Secret Payee", "secret purpose", "7.77", "0000-01-12") {
 		if strings.Contains(log, secret) {
 			t.Errorf("the log holds %q", secret)
 		}

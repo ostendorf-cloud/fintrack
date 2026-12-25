@@ -581,6 +581,9 @@ func transactionJSON(e entry) map[string]any {
 	if e.CounterpartyIBAN != "" {
 		t[party+"_account"] = map[string]any{"iban": e.CounterpartyIBAN}
 	}
+	if e.MerchantCode != "" {
+		t["merchant_category_code"] = e.MerchantCode
+	}
 
 	return t
 }

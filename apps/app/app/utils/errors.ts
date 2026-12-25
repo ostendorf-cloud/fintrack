@@ -33,6 +33,9 @@ const byCode: Record<ErrorCode, string> = {
   import_unreadable: messageKey('errors.code.importUnreadable'),
   import_wrong_account: messageKey('errors.code.importWrongAccount'),
   import_too_many_rows: messageKey('errors.code.importTooManyRows'),
+  category_in_use: messageKey('errors.code.categoryInUse'),
+  category_fixed: messageKey('errors.code.categoryFixed'),
+  limit_reached: messageKey('errors.code.limitReached'),
 }
 
 export interface ErrorMessage {

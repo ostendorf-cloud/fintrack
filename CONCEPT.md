@@ -20,6 +20,7 @@ The people the operator admits by email address: the operator, their partner, a 
 - A person downloads their accounts and transactions as CSV and their data as JSON.
 - The web app installs on a phone or computer.
 - A person switches push on per device. A message goes out when a consent ends within 14 days, or when the last 3 syncs of a connection failed and none succeeded for 24 hours.
+- Every booked transaction has one category or is unsorted. Rules and the detection of transfers set it, and a value a person sets is never overwritten.
 - An account belongs to a person or to the household. A household account has a share in percent per member.
 - Members see the accounts of the household with all transactions, and never the private accounts of each other.
 
@@ -35,6 +36,7 @@ The people the operator admits by email address: the operator, their partner, a 
 ## Basics
 
 - A space holds accounts. Every person has one personal space. A household is a space with several members. Every account is in exactly one space.
+- Every space has its own categories and rules.
 - PostgreSQL row-level security enforces who sees which row, behind the filters of the queries.
 - A bank is reached through a provider interface. Enable Banking is the first provider.
 - Amounts are exact decimals.

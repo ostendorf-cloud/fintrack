@@ -474,7 +474,8 @@ func (q *Queries) ListSharesOfSpaces(ctx context.Context, userID uuid.UUID) ([]L
 const listTransactions = `-- name: ListTransactions :many
 SELECT t.id, t.account_id, a.name AS account_name, t.space_id, t.booking_date::text AS booking_date,
        COALESCE(t.value_date::text, '')::text AS value_date, t.amount::text AS amount, t.currency,
-       t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code, t.source
+       t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code, t.source,
+       t.category_id, COALESCE(t.category_source, '')::text AS category_source
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
 WHERE t.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = $1)
@@ -485,23 +486,30 @@ WHERE t.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = $1
   AND ($6::text IS NULL OR t.booking_date <= CAST(CAST($6 AS text) AS date))
   AND ($7::text IS NULL
        OR t.counterparty_name ILIKE $7 OR t.purpose ILIKE $7)
-  AND ($8::text IS NULL
-       OR (t.booking_date, t.id) < (CAST(CAST($8 AS text) AS date), $9::uuid))
+  AND ($8::uuid[] IS NULL OR t.id = ANY($8::uuid[]))
+  AND ($9::uuid IS NULL OR t.category_id IN (
+       SELECT c.id FROM categories c WHERE c.id = $9 OR c.parent_id = $9))
+  AND (NOT $10::boolean OR t.category_id IS NULL)
+  AND ($11::text IS NULL
+       OR (t.booking_date, t.id) < (CAST(CAST($11 AS text) AS date), $12::uuid))
 ORDER BY t.booking_date DESC, t.id DESC
-LIMIT $10
+LIMIT $13
 `
 
 type ListTransactionsParams struct {
-	UserID    uuid.UUID
-	ID        *uuid.UUID
-	AccountID *uuid.UUID
-	SpaceID   *uuid.UUID
-	FromDate  *string
-	ToDate    *string
-	Search    *string
-	AfterDate *string
-	AfterID   *uuid.UUID
-	MaxRows   int32
+	UserID     uuid.UUID
+	ID         *uuid.UUID
+	AccountID  *uuid.UUID
+	SpaceID    *uuid.UUID
+	FromDate   *string
+	ToDate     *string
+	Search     *string
+	Ids        []uuid.UUID
+	CategoryID *uuid.UUID
+	Unsorted   bool
+	AfterDate  *string
+	AfterID    *uuid.UUID
+	MaxRows    int32
 }
 
 type ListTransactionsRow struct {
@@ -519,6 +527,8 @@ type ListTransactionsRow struct {
 	BankCode             string
 	MerchantCategoryCode string
 	Source               string
+	CategoryID           *uuid.UUID
+	CategorySource       string
 }
 
 func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsParams) ([]ListTransactionsRow, error) {
@@ -530,6 +540,9 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 		arg.FromDate,
 		arg.ToDate,
 		arg.Search,
+		arg.Ids,
+		arg.CategoryID,
+		arg.Unsorted,
 		arg.AfterDate,
 		arg.AfterID,
 		arg.MaxRows,
@@ -556,6 +569,8 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 			&i.BankCode,
 			&i.MerchantCategoryCode,
 			&i.Source,
+			&i.CategoryID,
+			&i.CategorySource,
 		); err != nil {
 			return nil, err
 		}

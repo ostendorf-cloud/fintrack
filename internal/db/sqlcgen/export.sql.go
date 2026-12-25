@@ -132,9 +132,12 @@ const exportTransactions = `-- name: ExportTransactions :many
 
 SELECT t.id, t.account_id, a.name AS account_name, t.booking_date::text AS booking_date,
        COALESCE(t.value_date::text, '')::text AS value_date, t.amount::text AS amount, t.currency,
-       t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code, t.source
+       t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code, t.source,
+       COALESCE(c.key, '')::text AS category_key, COALESCE(c.name, '')::text AS category_name,
+       COALESCE(t.category_source, '')::text AS category_source
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
+LEFT JOIN categories c ON c.space_id = t.space_id AND c.id = t.category_id
 WHERE a.managed_by = $1
   AND ($2::text IS NULL
        OR (t.booking_date, t.id) > (CAST(CAST($2 AS text) AS date), $3::uuid))
@@ -163,6 +166,9 @@ type ExportTransactionsRow struct {
 	BankCode             string
 	MerchantCategoryCode string
 	Source               string
+	CategoryKey          string
+	CategoryName         string
+	CategorySource       string
 }
 
 // SPDX-License-Identifier: Elastic-2.0
@@ -196,6 +202,9 @@ func (q *Queries) ExportTransactions(ctx context.Context, arg ExportTransactions
 			&i.BankCode,
 			&i.MerchantCategoryCode,
 			&i.Source,
+			&i.CategoryKey,
+			&i.CategoryName,
+			&i.CategorySource,
 		); err != nil {
 			return nil, err
 		}

@@ -151,7 +151,157 @@ test.describe('signed in', () => {
     await expect(rows).toHaveCount(50)
     // A change on the server arrives through the events.
     await mock(request, 'new-transaction')
-    await expect(page.getByText('Flower Stall')).toBeVisible()
+    await expect(page.getByText('Flower Stall', { exact: true })).toBeVisible()
+  })
+
+  test('corrects a category and makes a rule of it', async ({ page, request }) => {
+    await page.goto('/en-US/transactions')
+    await page
+      .getByRole('button', { name: /^Category: Unsorted Corner Bakery/ })
+      .first()
+      .click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByRole('combobox', { name: 'Category' })).toHaveAccessibleDescription(
+      'Not sorted: no rule matches.',
+    )
+    await expectAccessible(page)
+    await dialog.getByRole('combobox', { name: 'Category' }).selectOption({ label: 'Living › Groceries' })
+    await dialog.getByRole('button', { name: 'Save category' }).click()
+    await expect(dialog).toContainText('Create a rule too?')
+    await dialog.getByRole('button', { name: 'Create rule' }).click()
+    await expect(dialog.getByLabel('Name of the other side contains')).toHaveValue('Corner Bakery')
+    await dialog.getByRole('button', { name: 'Show preview' }).click()
+    await expect(dialog.getByRole('status')).toContainText('10 transactions match.')
+    await expect(dialog.getByRole('status')).toContainText('Saving changes 9 transactions.')
+    await expectAccessible(page)
+    await dialog.getByLabel('Amount at least').fill('5,50')
+    await expect(dialog.getByRole('status')).toContainText('The preview is outdated.')
+    await dialog.getByRole('button', { name: 'Save rule' }).click()
+    await expect(dialog).toBeHidden()
+    expect(await sent(request)).toMatchObject({
+      counterparty: 'Corner Bakery',
+      amount_min: '5.50',
+      priority: 100,
+    })
+    await expect(
+      page.getByRole('button', { name: /^Category: Living › Groceries Corner Bakery/ }),
+    ).toHaveCount(1)
+  })
+
+  test('ties the missing category of a rule to its select', async ({ page }) => {
+    await page.goto('/en-US/rules')
+    await page.getByRole('button', { name: 'Create rule' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'Save rule' }).click()
+    const select = dialog.getByRole('combobox', { name: 'Sort into' })
+    await expect(select).toHaveAttribute('aria-invalid', 'true')
+    await expect(select).toHaveAccessibleDescription('Choose a category.')
+    await expectAccessible(page)
+  })
+
+  test.describe('when the categories do not load', () => {
+    test.use({ allowStatuses: [401, 500] })
+
+    test('says so on the button of a transaction', async ({ page }) => {
+      await page.route(/\/v1\/categories/, (route) => route.fulfill({ status: 500, json: {} }))
+      await page.goto('/en-US/transactions')
+      await expect(page.getByRole('button', { name: /^Category: Not loaded/ }).first()).toBeVisible()
+    })
+  })
+
+  test('takes a manual value back', async ({ page }) => {
+    await page.goto('/en-US/transactions')
+    await page
+      .getByRole('button', { name: /^Category: Mobility Bike Workshop/ })
+      .first()
+      .click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Sort automatically again' }).click()
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(page.getByRole('button', { name: /^Category: Mobility Bike Workshop/ })).toHaveCount(7)
+  })
+
+  test('filters the transactions by Unsorted and keeps it in the address', async ({ page }) => {
+    await page.goto('/en-US/transactions')
+    const filter = page.getByRole('combobox', { name: 'Category' })
+    await filter.selectOption({ label: 'Unsorted' })
+    await expect(page).toHaveURL('/en-US/transactions?unsorted=true')
+    // A pending entry has no category, so it is not among the unsorted ones.
+    await expect(page.getByText('Night Cinema')).toHaveCount(0)
+    await expect(
+      page.getByRole('main').getByRole('listitem').filter({ hasText: 'Green Grocer' }),
+    ).toHaveCount(0)
+    await page.reload()
+    await expect(filter).toHaveValue('unsorted')
+    await filter.selectOption({ label: 'Home: Living' })
+    await expect(page).toHaveURL(/\?category_id=/)
+    await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(10)
+    // A category of the household stays with its area and goes with another one.
+    const area = page.getByRole('combobox', { name: 'Area' })
+    await area.selectOption({ label: 'Home' })
+    await expect(page).toHaveURL(/category_id=/)
+    await area.selectOption({ label: 'Personal' })
+    await expect(page).not.toHaveURL(/category_id=/)
+    await expect(page).toHaveURL(/space_id=/)
+    await expect(filter).toHaveValue('')
+    await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible()
+  })
+
+  test.describe('a category in use', () => {
+    test.use({ allowStatuses: [401, 409] })
+    test('is deleted only with a replacement', async ({ page }) => {
+      await page.goto('/en-US/categories')
+      await expectAccessible(page)
+      await page.getByRole('button', { name: 'Delete Mobility' }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByRole('button', { name: 'Delete category' }).click()
+      await expect(dialog.getByRole('alert')).toContainText('Choose a category that takes over.')
+      await expectAccessible(page)
+      await dialog
+        .getByRole('combobox', { name: 'Category that takes over' })
+        .selectOption('01970000-0000-7000-8000-000000000205')
+      await dialog.getByRole('button', { name: 'Delete category' }).click()
+      await expect(dialog).toBeHidden()
+      await expect(page.getByRole('heading', { level: 2, name: 'Mobility' })).toHaveCount(0)
+    })
+  })
+
+  test('adds, renames and resets a category of the household', async ({ page }) => {
+    await page.goto('/en-US/categories')
+    await page.getByRole('combobox', { name: 'Area' }).selectOption({ label: 'Home' })
+    await expect(page).toHaveURL(/\?space=/)
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Transfers between household accounts' }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Add subcategory Health' }).click()
+    await page.getByRole('dialog').getByLabel('Name').fill('Pharmacy')
+    await page.getByRole('dialog').getByRole('button', { name: 'Create category' }).click()
+    await expect(page.getByRole('button', { name: 'Rename Pharmacy' })).toBeVisible()
+    await page.getByRole('button', { name: 'Rename Health' }).click()
+    await page.getByRole('dialog').getByLabel('Name').fill('Body')
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+    await page.getByRole('button', { name: 'Rename Body' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Use the standard name' }).click()
+    await expect(page.getByRole('heading', { level: 2, name: 'Health' })).toBeVisible()
+  })
+
+  test('lists, changes and deletes rules', async ({ page, request }) => {
+    await page.goto('/de-DE/rules')
+    await expect(page.getByRole('main')).toContainText('Betrag mindestens 5')
+    await expectAccessible(page)
+    await page.getByRole('button', { name: 'Bearbeiten Leben › Lebensmittel' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel('Betrag mindestens')).toHaveValue('5')
+    await dialog.getByLabel('Priorität').fill('0')
+    await dialog.getByRole('button', { name: 'Regel speichern' }).click()
+    await expect(dialog.getByText('Gib eine ganze Zahl von 1 bis 1000 ein.')).toBeVisible()
+    await expectAccessible(page)
+    await dialog.getByLabel('Priorität').fill('10')
+    await dialog.getByRole('button', { name: 'Regel speichern' }).click()
+    await expect(dialog).toBeHidden()
+    expect((await sent(request)).priority).toBe(10)
+    await page.getByRole('button', { name: 'Löschen Leben › Lebensmittel' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Löschen' }).click()
+    await expect(page.getByText('Noch keine Regeln')).toBeVisible()
   })
 
   test('invites, withdraws and leaves the household', async ({ page }) => {
@@ -261,6 +411,24 @@ test.describe('signed in', () => {
     )
   })
 
+  test('reads the transactions again after a new account', async ({ page }) => {
+    await page.goto('/en-US/transactions')
+    await expect(page.getByText('Corner Bakery', { exact: true }).first()).toBeVisible()
+    await page.getByRole('link', { name: 'Accounts', exact: true }).click()
+    await page.getByRole('button', { name: 'Add account' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name').fill('Cash box')
+    await dialog.getByLabel('Balance today').fill('50')
+    await dialog.getByRole('button', { name: 'Add account' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Cash box' })).toBeVisible()
+    // Without an event of the server, and before the list is old enough to be read again anyway.
+    const read = page.waitForRequest((r) => new URL(r.url()).pathname.endsWith('/v1/transactions'), {
+      timeout: 3000,
+    })
+    await page.getByRole('link', { name: 'Transactions', exact: true }).click()
+    await read
+  })
+
   test('keeps a manual account with an entry', async ({ page, request }) => {
     await mock(request, 'empty')
     await page.goto('/en-US')
@@ -364,6 +532,8 @@ test.describe('signed in', () => {
           `/accounts/${savings}`,
           `/import/${savings}`,
           '/transactions',
+          '/categories',
+          '/rules',
           '/household',
           '/bank-access',
           '/settings',
@@ -374,9 +544,13 @@ test.describe('signed in', () => {
           await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
           await expectNoSidewaysScroll(page)
         }
-        await page.goto(`/${locale}/bank-access`)
-        await expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible()
-        await expectAccessible(page)
+        for (const path of ['/categories', '/rules', '/bank-access']) {
+          await page.goto(`/${locale}${path}`)
+          await expect(
+            page.getByRole('heading', { level: path === '/bank-access' ? 3 : 2 }).first(),
+          ).toBeVisible()
+          await expectAccessible(page)
+        }
       })
     }
 

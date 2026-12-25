@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/ostendorf-cloud/fintrack/internal/category"
 	"github.com/ostendorf-cloud/fintrack/internal/db"
 	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
 	"github.com/ostendorf-cloud/fintrack/internal/events"
@@ -143,8 +144,8 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in NewAccount) (
 		}
 		if iban != nil {
 			// The lock keeps two requests from adding the same account at once.
-			if _, err := q.LockSpace(ctx, personal.ID); err != nil {
-				return fmt.Errorf("lock the personal space: %w", err)
+			if err := LockSpaces(ctx, q, userID); err != nil {
+				return err
 			}
 			_, err := q.FindOwnAccountByIBAN(ctx, sqlcgen.FindOwnAccountByIBANParams{ManagedBy: userID, Iban: iban, Currency: in.Currency})
 			if err == nil {
@@ -162,6 +163,12 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in NewAccount) (
 		}
 		if err := setBalance(ctx, q, personal.ID, id, in.Currency, in.Balance, in.Date); err != nil {
 			return err
+		}
+		// Payments to the new IBAN are transfers from now on, and contributions in the household.
+		if iban != nil {
+			if err := category.SortPerson(ctx, q, userID); err != nil {
+				return err
+			}
 		}
 		if a, err = one(ctx, q, userID, id); err != nil {
 			return err
@@ -242,6 +249,9 @@ func (s *Service) AddTransaction(ctx context.Context, userID, accountID uuid.UUI
 		return out, err
 	}
 	err = db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
+		if err := LockSpaces(ctx, q, userID); err != nil {
+			return err
+		}
 		row, err := disconnected(ctx, q, userID, accountID)
 		if err != nil {
 			return err
@@ -258,6 +268,9 @@ func (s *Service) AddTransaction(ctx context.Context, userID, accountID uuid.UUI
 		}); err != nil {
 			return fmt.Errorf("store the entry: %w", err)
 		}
+		if err := category.Sort(ctx, q, row.SpaceID); err != nil {
+			return err
+		}
 		if out, err = transaction(ctx, q, userID, id); err != nil {
 			return err
 		}
@@ -268,24 +281,24 @@ func (s *Service) AddTransaction(ctx context.Context, userID, accountID uuid.UUI
 
 // manual locks the account of a transaction that was entered by hand, for its manager. It works also
 // after a bank was connected, so that a person can clean up.
-func manual(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) (accountID uuid.UUID, err error) {
+func manual(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) (account sqlcgen.LockAccountRow, err error) {
 	row, err := transaction(ctx, q, userID, id)
 	if err != nil {
-		return uuid.Nil, err
+		return account, err
 	}
-	if _, err := LockManaged(ctx, q, userID, row.AccountID); err != nil {
-		return uuid.Nil, err
+	if account, err = LockManaged(ctx, q, userID, row.AccountID); err != nil {
+		return account, err
 	}
 	source, err := q.GetTransactionOrigin(ctx, sqlcgen.GetTransactionOriginParams{AccountID: row.AccountID, ID: id})
 	switch {
 	case db.IsNoRows(err):
-		return uuid.Nil, fault.NotFound
+		return account, fault.NotFound
 	case err != nil:
-		return uuid.Nil, fmt.Errorf("find the transaction: %w", err)
+		return account, fmt.Errorf("find the transaction: %w", err)
 	case source != "manual":
-		return uuid.Nil, fault.TransactionNotManual
+		return account, fault.TransactionNotManual
 	}
-	return row.AccountID, nil
+	return account, nil
 }
 
 // ChangeTransaction changes a transaction that was entered by hand.
@@ -294,15 +307,21 @@ func (s *Service) ChangeTransaction(ctx context.Context, userID, id uuid.UUID, i
 		return out, err
 	}
 	err = db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
-		accountID, err := manual(ctx, q, userID, id)
+		if err := LockSpaces(ctx, q, userID); err != nil {
+			return err
+		}
+		account, err := manual(ctx, q, userID, id)
 		if err != nil {
 			return err
 		}
 		if err := q.UpdateManualTransaction(ctx, sqlcgen.UpdateManualTransactionParams{
-			AccountID: accountID, ID: id, BookingDate: in.BookingDate, Amount: in.Amount,
+			AccountID: account.ID, ID: id, BookingDate: in.BookingDate, Amount: in.Amount,
 			CounterpartyName: in.CounterpartyName, Purpose: in.Purpose,
 		}); err != nil {
 			return fmt.Errorf("change the entry: %w", err)
+		}
+		if err := category.Sort(ctx, q, account.SpaceID); err != nil {
+			return err
 		}
 		if out, err = transaction(ctx, q, userID, id); err != nil {
 			return err
@@ -315,11 +334,11 @@ func (s *Service) ChangeTransaction(ctx context.Context, userID, id uuid.UUID, i
 // RemoveTransaction deletes a transaction that was entered by hand.
 func (s *Service) RemoveTransaction(ctx context.Context, userID, id uuid.UUID) error {
 	return db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
-		accountID, err := manual(ctx, q, userID, id)
+		account, err := manual(ctx, q, userID, id)
 		if err != nil {
 			return err
 		}
-		if err := q.DeleteManualTransaction(ctx, sqlcgen.DeleteManualTransactionParams{AccountID: accountID, ID: id}); err != nil {
+		if err := q.DeleteManualTransaction(ctx, sqlcgen.DeleteManualTransactionParams{AccountID: account.ID, ID: id}); err != nil {
 			return fmt.Errorf("delete the entry: %w", err)
 		}
 		return events.Announce(ctx, q, userID)

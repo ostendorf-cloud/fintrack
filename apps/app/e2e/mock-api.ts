@@ -5,6 +5,7 @@
 // `POST /__mock/<action>` changes the data: reset, empty, no-household, invitation, limit, ending,
 // fail and new-transaction. `GET /__mock/sent` returns the body of the last writing request.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import type { Schemas } from '../../../packages/api-client/src/index.ts'
 import { alex, householdSpace, id, personalSpace, seed, type State } from './data.ts'
 
 const port = Number(process.env.E2E_API_PORT ?? 0)
@@ -366,6 +367,83 @@ createServer(async (request, response) => {
     return send(response, 200, page(items))
   }
 
+  if (resource === 'categories') {
+    if (!item) {
+      if (method === 'GET') return send(response, 200, page(state.categories))
+      const parent = state.categories.find((entry) => entry.id === body.parent_id)
+      const category = {
+        id: id(counter++),
+        space_id: String(body.space_id),
+        parent_id: parent?.id ?? null,
+        key: null,
+        name: String(body.name),
+        kind: parent?.kind ?? (body.kind as 'spending'),
+      }
+      state.categories.push(category)
+      return send(response, 201, category)
+    }
+    const category = state.categories.find((entry) => entry.id === item)
+    if (!category) return problem(response, 404, 'not_found')
+    if (method === 'PATCH') {
+      category.name = body.name === null ? null : String(body.name)
+      return send(response, 200, category)
+    }
+    const gone = state.categories
+      .filter((entry) => entry.id === item || entry.parent_id === item)
+      .map((entry) => entry.id)
+    const users = [...state.transactions, ...state.rules].filter(
+      (entry) => entry.category_id && gone.includes(entry.category_id),
+    )
+    const replacement = url.searchParams.get('replacement_id')
+    if (users.length > 0 && !replacement) return problem(response, 409, 'category_in_use')
+    for (const entry of users) entry.category_id = replacement!
+    state.categories = state.categories.filter((entry) => !gone.includes(entry.id))
+    return send(response, 204)
+  }
+
+  if (resource === 'category-rules') {
+    const matching = () => {
+      const needle = String(body.counterparty ?? '').toLowerCase()
+      return state.transactions.filter((entry) => entry.counterparty_name.toLowerCase().includes(needle))
+    }
+    if (item === 'preview') {
+      const hit = matching()
+      const changed = hit.filter((entry) => entry.category_id !== body.category_id)
+      return send(response, 200, {
+        matched: hit.length,
+        changed: changed.length,
+        items: hit.slice(0, 50).map((transaction) => ({
+          transaction,
+          changed: transaction.category_id !== body.category_id,
+        })),
+      })
+    }
+    if (method === 'GET') return send(response, 200, page(state.rules))
+    if (method === 'DELETE') {
+      state.rules = state.rules.filter((entry) => entry.id !== item)
+      return send(response, 204)
+    }
+    const category = state.categories.find((entry) => entry.id === body.category_id)
+    if (!category) return problem(response, 404, 'not_found')
+    const rule = {
+      ...(body as unknown as Schemas['CategoryRuleInput']),
+      id: item ?? id(counter++),
+      space_id: category.space_id,
+      category_id: category.id,
+    } as Schemas['CategoryRule']
+    state.rules = [...state.rules.filter((entry) => entry.id !== rule.id), rule]
+    return send(response, item ? 200 : 201, rule)
+  }
+
+  if (resource === 'transactions' && action === 'category') {
+    const entry = state.transactions.find((transaction) => transaction.id === item)
+    if (!entry) return problem(response, 404, 'not_found')
+    const value = method === 'PUT' ? (body.category_id as string | null) : null
+    entry.category_id = value
+    entry.category_source = method === 'PUT' ? 'manual' : null
+    return send(response, 200, entry)
+  }
+
   if (resource === 'transactions' && item) {
     const index = state.transactions.findIndex((entry) => entry.id === item)
     if (index < 0) return problem(response, 404, 'not_found')
@@ -395,6 +473,8 @@ createServer(async (request, response) => {
       bank_code: '',
       merchant_category_code: '',
       source: 'manual' as const,
+      category_id: null,
+      category_source: null,
     }
     state.transactions.unshift(entry)
     return send(response, 201, entry)
@@ -408,6 +488,10 @@ createServer(async (request, response) => {
 
   if (resource === 'transactions') {
     const query = url.searchParams
+    const wanted = query.get('category_id')
+    const categories = state.categories
+      .filter((entry) => entry.id === wanted || entry.parent_id === wanted)
+      .map((entry) => entry.id)
     const text = (query.get('q') ?? '').toLowerCase()
     const items = state.transactions.filter(
       (entry) =>
@@ -415,6 +499,8 @@ createServer(async (request, response) => {
         (!query.get('space_id') || entry.space_id === query.get('space_id')) &&
         (!query.get('from') || entry.booking_date >= query.get('from')!) &&
         (!query.get('to') || entry.booking_date <= query.get('to')!) &&
+        (!wanted || categories.includes(entry.category_id ?? '')) &&
+        (query.get('unsorted') !== 'true' || entry.category_id === null) &&
         `${entry.counterparty_name} ${entry.purpose}`.toLowerCase().includes(text),
     )
     const start = Number(query.get('cursor') ?? 0)
