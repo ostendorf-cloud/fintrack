@@ -5,7 +5,7 @@ icon: lucide:house
 ---
 
 
-fintrack zeigt Bankkonten, Kontostände und gebuchte Umsätze der Menschen, die du hineinlässt. Jede Person verbindet ihre Banken über eine eigene Anwendung bei Enable Banking. In einem Haushalt teilen die Mitglieder ausgewählte Konten und teilen den Kontostand in Prozent auf. Der Quelltext ist unter der Elastic License 2.0 verfügbar (source available).
+fintrack zeigt Bankkonten, Kontostände, gebuchte und vorgemerkte Umsätze der Menschen, die du hineinlässt. Jede Person verbindet ihre Banken über eine eigene Anwendung bei Enable Banking. In einem Haushalt teilen die Mitglieder ausgewählte Konten und teilen den Kontostand in Prozent auf. Der Quelltext ist unter der Elastic License 2.0 verfügbar (source available).
 
 - [fintrack starten](/getting-started/run-fintrack), mit Compose auf deinem Rechner.
 - [Eine Bank verbinden](/guides/connect-a-bank) und [ein Konto teilen](/guides/share-an-account).
