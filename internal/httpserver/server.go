@@ -27,6 +27,7 @@ import (
 	"github.com/ostendorf-cloud/fintrack/internal/importer"
 	"github.com/ostendorf-cloud/fintrack/internal/push"
 	"github.com/ostendorf-cloud/fintrack/internal/statement"
+	"github.com/ostendorf-cloud/fintrack/internal/statistics"
 )
 
 const (
@@ -66,6 +67,7 @@ type Options struct {
 	Exports     *export.Service
 	Push        *push.Service
 	Categories  *category.Service
+	Statistics  *statistics.Service
 	// Events feeds the event stream.
 	Events *events.Bus
 	// Now is the clock, time.Now when nil.
