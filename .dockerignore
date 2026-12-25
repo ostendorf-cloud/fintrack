@@ -9,6 +9,7 @@
 !pnpm-workspace.yaml
 !.npmrc
 !apps
+!docs
 !packages
 !build/*/build.env
 !build/*/static-server.yaml
