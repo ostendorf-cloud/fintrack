@@ -5,7 +5,6 @@ package account
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
 	"regexp"
 	"slices"
@@ -411,25 +410,6 @@ type Filter struct {
 	Cursor   *string
 }
 
-func cursor(row sqlcgen.ListTransactionsRow) string {
-	return base64.RawURLEncoding.EncodeToString([]byte(row.BookingDate + " " + row.ID.String()))
-}
-
-func parseCursor(value string) (date string, id uuid.UUID, err error) {
-	raw, err := base64.RawURLEncoding.DecodeString(value)
-	if err != nil {
-		return "", uuid.Nil, fault.Invalid
-	}
-	date, rest, _ := strings.Cut(string(raw), " ")
-	if _, err := time.Parse(time.DateOnly, date); err != nil {
-		return "", uuid.Nil, fault.Invalid
-	}
-	if id, err = uuid.Parse(rest); err != nil {
-		return "", uuid.Nil, fault.Invalid
-	}
-	return date, id, nil
-}
-
 // pattern turns a search text into a pattern of ILIKE that holds the text as it is.
 func pattern(text string) string {
 	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(text) + "%"
@@ -482,9 +462,9 @@ func (s *Service) Transactions(ctx context.Context, userID uuid.UUID, f Filter) 
 		return nil, nil, err
 	}
 	if f.Cursor != nil && *f.Cursor != "" {
-		date, id, err := parseCursor(*f.Cursor)
+		date, id, err := page.ParseDated(*f.Cursor)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, fault.Invalid
 		}
 		params.AfterDate, params.AfterID = &date, &id
 	}
@@ -497,7 +477,7 @@ func (s *Service) Transactions(ctx context.Context, userID uuid.UUID, f Filter) 
 	}
 	if len(rows) > limit {
 		rows = rows[:limit]
-		c := cursor(rows[limit-1])
+		c := page.Dated(rows[limit-1].BookingDate, rows[limit-1].ID)
 		next = &c
 	}
 	return rows, next, nil
