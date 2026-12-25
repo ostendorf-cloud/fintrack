@@ -38,17 +38,31 @@ const (
 	nearDays       = 3
 	sampleRows     = 20
 	unreadableRows = 50
+	// parallelFiles is how many files are read at once. A file takes many times its size in memory.
+	parallelFiles = 2
 )
 
 // Service imports files.
 type Service struct {
 	pool   *pgxpool.Pool
 	cipher *seal.Cipher
+	// slots has a value for each file that is being read.
+	slots chan struct{}
 }
 
 // New builds a Service.
 func New(pool *pgxpool.Pool, cipher *seal.Cipher) *Service {
-	return &Service{pool: pool, cipher: cipher}
+	return &Service{pool: pool, cipher: cipher, slots: make(chan struct{}, parallelFiles)}
+}
+
+// slot waits until a file may be read, and returns what frees the place again.
+func (s *Service) slot(ctx context.Context) (func(), error) {
+	select {
+	case s.slots <- struct{}{}:
+		return func() { <-s.slots }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("wait to read a file: %w", ctx.Err())
+	}
 }
 
 // Upload is a file with what the person chose.
@@ -208,6 +222,11 @@ func (r *read) classify(ctx context.Context, q *sqlcgen.Queries, accountID uuid.
 
 // Preview says what a file would add. It stores nothing.
 func (s *Service) Preview(ctx context.Context, userID, accountID uuid.UUID, up Upload) (p Preview, err error) {
+	release, err := s.slot(ctx)
+	if err != nil {
+		return p, err
+	}
+	defer release()
 	err = db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
 		row, err := account.LockManaged(ctx, q, userID, accountID)
 		if err != nil {
@@ -241,6 +260,11 @@ func (s *Service) Preview(ctx context.Context, userID, accountID uuid.UUID, up U
 // Import stores the new rows of a file and the doubtful ones the person named. It reads the file and
 // compares it again under the lock of the account, so nothing doubtful is stored unseen.
 func (s *Service) Import(ctx context.Context, userID, accountID uuid.UUID, up Upload) (out Result, err error) {
+	release, err := s.slot(ctx)
+	if err != nil {
+		return out, err
+	}
+	defer release()
 	err = db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
 		row, err := account.LockManaged(ctx, q, userID, accountID)
 		if err != nil {
