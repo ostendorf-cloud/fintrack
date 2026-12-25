@@ -395,7 +395,7 @@ test.describe('signed in', () => {
 test.describe('installable app', () => {
   test('offers a manifest with icons that load', async ({ page, context }) => {
     await signIn(context)
-    await page.goto('/en-US/accounts')
+    await page.goto('/en-US')
     const href = await page.locator('link[rel="manifest"]').getAttribute('href')
     const touch = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href')
     const manifest = await (await page.request.get(href!)).json()
@@ -406,5 +406,58 @@ test.describe('installable app', () => {
       expect(response.headers()['content-type'], src).toBe('image/png')
     }
     expect(await page.evaluate(() => navigator.serviceWorker.getRegistrations())).toEqual([])
+  })
+})
+
+test.describe('a new version', () => {
+  // The reload of the second test meets one page file that is gone.
+  test.use({ allowStatuses: [401, 404] })
+
+  test('leaves the field that somebody types in alone and says so', async ({ page, context }) => {
+    await signIn(context)
+    await page.clock.install()
+    await page.goto('/en-US/transactions')
+    const search = page.getByRole('searchbox')
+    await expect(search).toBeVisible()
+    await page.route('**/_nuxt/builds/latest.json*', (route) =>
+      route.fulfill({ json: { id: 'new', timestamp: 1 } }),
+    )
+    // Two steps: Nuxt starts its hourly timer only when the page is idle.
+    await page.clock.fastForward(5000)
+    await page.clock.fastForward('01:01:00')
+    await expect(page.getByText('A new version is ready.')).toBeVisible()
+    await search.pressSequentially('bread')
+    // The search puts the term into the address. That must not reload the page.
+    await page.clock.fastForward(2000)
+    await expect(page).toHaveURL(/bread/)
+    await expect(search).toBeFocused()
+    await expect(search).toHaveValue('bread')
+    await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible()
+  })
+
+  test('loads the target anew when its page file is gone', async ({ page, context }) => {
+    await signIn(context)
+    await page.goto('/en-US')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await page.evaluate(() => Object.assign(window, { before: true }))
+    // Nuxt has fetched the pages of the visible links already. The settings are behind a menu.
+    // The first file it asks for stays gone until the app loads a document again.
+    let gone: string | undefined
+    let reloaded = false
+    page.on('request', (request) => {
+      if (request.resourceType() === 'document') reloaded = true
+    })
+    await page.route('**/_nuxt/*.js', (route) => {
+      gone ??= route.request().url()
+      return !reloaded && route.request().url() === gone
+        ? route.fulfill({ status: 404 })
+        : route.continue()
+    })
+    await page.getByRole('button', { name: /Open your menu/ }).click()
+    await page.getByRole('menuitem', { name: 'Settings' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+    await expect(page).toHaveURL(/\/en-US\/settings$/)
+    expect(await page.evaluate(() => 'before' in window)).toBe(false)
   })
 })

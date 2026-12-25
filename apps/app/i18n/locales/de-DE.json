@@ -575,5 +575,9 @@
     },
     "submit": "{count} Umsatz importieren | {count} Umsätze importieren",
     "done": "{count} Umsatz ist importiert. | {count} Umsätze sind importiert."
+  },
+  "update": {
+    "text": "Eine neue Version ist da. Speichere deine Eingaben, bevor du neu lädst.",
+    "reload": "Neu laden"
   }
 }

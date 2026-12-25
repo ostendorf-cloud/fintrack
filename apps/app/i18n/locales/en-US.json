@@ -575,5 +575,9 @@
     },
     "submit": "Import {count} transaction | Import {count} transactions",
     "done": "{count} transaction is imported. | {count} transactions are imported."
+  },
+  "update": {
+    "text": "A new version is ready. Save your input before you reload.",
+    "reload": "Reload"
   }
 }

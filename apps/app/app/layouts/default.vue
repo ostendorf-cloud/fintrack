@@ -21,5 +21,6 @@ useLiveEvents()
       </div>
     </UiSidebarInset>
     <UiToaster />
+    <UpdateNotice />
   </UiSidebarProvider>
 </template>
