@@ -9,6 +9,7 @@ useHead({ title: () => t('nav.settings') })
     <h1 tabindex="-1" class="text-xl font-semibold outline-none">{{ t('nav.settings') }}</h1>
     <SettingsAccount />
     <SettingsAppearance />
+    <SettingsExport />
     <SettingsDelete />
   </section>
 </template>

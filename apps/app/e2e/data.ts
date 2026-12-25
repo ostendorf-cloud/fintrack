@@ -22,6 +22,7 @@ export interface State {
   pending: Schemas['PendingTransaction'][]
   applications: Schemas['BankApplication'][]
   connections: Schemas['BankConnection'][]
+  imports: (Schemas['Import'] & { account_id: string })[]
 }
 
 const days = (now: number, n: number) => new Date(now + n * 86_400_000).toISOString()
@@ -167,6 +168,7 @@ export function seed(now: number): State {
       },
     ],
     received: [],
+    imports: [],
     accounts,
     transactions,
     applications: [

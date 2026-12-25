@@ -8,6 +8,7 @@ const localePath = useLocalePath()
 const session = useSessionStore()
 useHead({ title: () => t('accounts.title') })
 
+const addOpen = ref(false)
 const accounts = useAccountsQuery()
 const received = useReceivedInvitationsQuery()
 
@@ -50,6 +51,9 @@ const managerName = (account: Account) =>
     :empty-text="t('accounts.empty.text')"
     @retry="accounts.refetch()"
   >
+    <template v-if="status !== 'empty'" #actions>
+      <UiButton class="max-md:h-11" @click="addOpen = true">{{ t('accounts.add.action') }}</UiButton>
+    </template>
     <template #banner>
       <UiAlert v-if="invitations.length > 0">
         <UserPlus aria-hidden="true" />
@@ -62,9 +66,17 @@ const managerName = (account: Account) =>
       </UiAlert>
     </template>
     <template #empty-action>
-      <UiButton as-child class="max-md:h-11">
-        <NuxtLink :to="localePath('/bank-access')">{{ t('accounts.empty.action') }}</NuxtLink>
-      </UiButton>
+      <div class="flex flex-wrap justify-center gap-2">
+        <UiButton as-child class="max-md:h-11">
+          <NuxtLink :to="localePath('/bank-access')">{{ t('accounts.empty.action') }}</NuxtLink>
+        </UiButton>
+        <UiButton variant="outline" class="max-md:h-11" @click="addOpen = true">
+          {{ t('accounts.add.action') }}
+        </UiButton>
+      </div>
+    </template>
+    <template #dialogs>
+      <AddAccount v-model:open="addOpen" />
     </template>
 
     <div class="flex flex-col gap-8">

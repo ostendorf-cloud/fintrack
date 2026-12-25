@@ -95,7 +95,7 @@
   "accounts": {
     "title": "Accounts",
     "personal": "Personal",
-    "personalEmpty": "You have no personal account. Connect a bank on the page Bank access.",
+    "personalEmpty": "You have no personal account. Add one, or connect a bank on the page Bank access.",
     "householdEmpty": "No account belongs to the household yet. Open one of your accounts to add it.",
     "truncated": "The list shows the first {count} accounts.",
     "managedBy": "managed by {name}",
@@ -111,8 +111,23 @@
     },
     "empty": {
       "title": "No accounts yet",
-      "text": "Your bank accounts and their balances show here. Connect your first bank.",
+      "text": "Your accounts and their balances show here. Connect your first bank, or add an account that you keep by hand.",
       "action": "Connect a bank"
+    },
+    "add": {
+      "action": "Add account",
+      "description": "Keep an account by hand, for example cash. You enter its transactions yourself or import files from your bank.",
+      "name": "Name",
+      "currency": "Currency",
+      "currencyHint": "Three letters, for example EUR.",
+      "currencyInvalid": "Enter three letters, for example EUR.",
+      "iban": "IBAN",
+      "ibanHint": "Optional. With an IBAN, fintrack refuses files of another account.",
+      "ibanInvalid": "This is no valid IBAN. Check it or leave the field empty.",
+      "balance": "Balance today",
+      "balanceHint": "What the account holds now. Put a minus in front of a debt.",
+      "balanceInvalid": "Enter an amount such as 120 or -35.50.",
+      "done": "The account is added."
     }
   },
   "account": {
@@ -133,7 +148,7 @@
       "synced": "Last sync"
     },
     "filter": "Search and filter",
-    "noTransactions": "This account has no transactions yet. They show after the next sync.",
+    "noTransactions": "This account has no transactions yet. They show after the next sync, an import or an entry by hand.",
     "rename": {
       "action": "Rename account",
       "description": "Choose the name under which everyone who sees this account finds it.",
@@ -142,7 +157,7 @@
     },
     "delete": {
       "title": "Delete the account",
-      "text": "Removes this account with its balances and transactions from fintrack. The account at the bank stays.",
+      "text": "Removes this account with its balances and transactions from fintrack. An account at a bank is not touched.",
       "connected": "A bank connection still reads this account. Remove the connection first, then you can delete the account.",
       "toBankAccess": "Go to Bank access",
       "action": "Delete account",
@@ -178,6 +193,24 @@
       "exceeds": "Together {total}. The shares can be 100 percent at most.",
       "save": "Save shares",
       "saved": "The shares are saved."
+    },
+    "import": "Import file",
+    "setBalance": {
+      "action": "Set balance",
+      "description": "Enter what the account holds today. fintrack adds later entries and imported rows to it.",
+      "done": "The balance is saved."
+    },
+    "imports": {
+      "title": "Imports",
+      "empty": "No file is imported. Import a CAMT.053 or CSV file from your bank.",
+      "failed": "The imports did not load.",
+      "rows": "{count} transaction | {count} transactions",
+      "period": "{from} to {to}",
+      "undo": "Undo import",
+      "undoName": "Undo import of {date}",
+      "confirmTitle": "Undo the import of {date}?",
+      "confirmText": "{count} transaction of this import is deleted, and a balance from the file with it. A transaction that the bank has confirmed since then stays. | {count} transactions of this import are deleted, and a balance from the file with them. A transaction that the bank has confirmed since then stays.",
+      "done": "The import is undone."
     }
   },
   "transactions": {
@@ -203,7 +236,7 @@
       },
       "none": {
         "title": "No transactions yet",
-        "text": "Transactions appear here after the first sync of a bank."
+        "text": "Booked transactions show here after the first sync of a bank, an import or an entry by hand."
       }
     },
     "booked": "Booked",
@@ -211,6 +244,30 @@
       "title": "Pending",
       "text": "The bank has not booked these yet. They count in no sum.",
       "failed": "The pending transactions did not load."
+    },
+    "add": "Add transaction",
+    "edit": "Change",
+    "editName": "Change {name}, {date}",
+    "remove": "Delete",
+    "removeName": "Delete {name}, {date}",
+    "confirmTitle": "Delete the transaction of {date}?",
+    "confirmText": "The transaction {name} over {amount} is removed from the account. This cannot be undone.",
+    "removed": "The transaction is deleted.",
+    "dialog": {
+      "editTitle": "Change transaction",
+      "description": "Enter a booking that neither a bank nor a file brings in.",
+      "direction": "Money",
+      "spent": "Spent",
+      "received": "Received",
+      "amount": "Amount",
+      "amountInvalid": "Enter an amount above zero, without a sign, such as 12.50.",
+      "date": "Date",
+      "dateInvalid": "Enter a day up to tomorrow.",
+      "counterparty": "Name",
+      "counterpartyHint": "Who you paid or who paid you.",
+      "purpose": "Purpose",
+      "nameOrPurpose": "Fill in the name or the purpose.",
+      "saved": "The transaction is saved."
     }
   },
   "household": {
@@ -384,6 +441,13 @@
       "action": "Delete account",
       "confirmTitle": "Delete your account?",
       "confirmText": "The account {email} is deleted with its bank connections, accounts and transactions. Bank consents end and you leave your household. This cannot be undone."
+    },
+    "export": {
+      "title": "Export your data",
+      "text": "Download what you see in fintrack. The files hold your IBANs and transactions, so keep them in a safe place.",
+      "accounts": "Download accounts (CSV)",
+      "transactions": "Download transactions (CSV)",
+      "data": "Download all data (JSON)"
     }
   },
   "errors": {
@@ -430,5 +494,85 @@
       "importWrongAccount": "This file belongs to another account or currency. Choose the file of this account.",
       "importTooManyRows": "The file has more than 10,000 rows. Export a shorter period from your bank."
     }
+  },
+  "transactionSource": {
+    "bank": "From the bank",
+    "import": "Imported",
+    "manual": "Entered by hand"
+  },
+  "importFormat": {
+    "csv": "CSV",
+    "camt053": "CAMT.053"
+  },
+  "import": {
+    "title": "Import file",
+    "titleFor": "Import into {name}",
+    "back": "Back to {name}",
+    "notAllowed": {
+      "title": "You cannot import into this account",
+      "text": "Only the person who manages the account imports files."
+    },
+    "file": {
+      "label": "File from your bank",
+      "hint": "CAMT.053 (.xml) or CSV, at most 10 MiB. fintrack does not keep the file.",
+      "tooLarge": "The file is larger than 10 MiB. Export a shorter period from your bank."
+    },
+    "reading": "The file is being read.",
+    "changed": "The account changed since the preview. Check the preview again, then import.",
+    "mapping": {
+      "title": "Columns of the file",
+      "text": "Check which column holds what. fintrack fills in the columns it recognizes.",
+      "headerLine": "Line with the column names",
+      "delimiter": "Separator between columns",
+      "semicolon": "Semicolon",
+      "comma": "Comma",
+      "tab": "Tab",
+      "dateFormat": "Date format",
+      "decimal": "Decimal separator",
+      "decimalComma": "Comma (12,50)",
+      "decimalDot": "Dot (12.50)",
+      "choose": "Choose",
+      "none": "Not in the file",
+      "incomplete": "Choose the booking date, the date format, the decimal separator and the amount column, or both columns for money out and money in.",
+      "edited": "You changed the columns. Update the preview before you import.",
+      "update": "Update preview",
+      "keep": "Use these columns for the next file of this account"
+    },
+    "field": {
+      "booking_date": "Booking date",
+      "value_date": "Value date",
+      "amount": "Amount",
+      "direction": "Debit or credit mark",
+      "debit": "Money out",
+      "credit": "Money in",
+      "currency": "Currency",
+      "counterparty_name": "Name of the other party",
+      "counterparty_iban": "IBAN of the other party",
+      "purpose": "Purpose"
+    },
+    "preview": {
+      "title": "Preview",
+      "new": "New: {count}",
+      "known": "Already stored: {count}",
+      "doubtful": "Doubtful: {count}",
+      "unreadable": "Unreadable: {count}",
+      "sample": "First new rows",
+      "nothing": "The file holds no new row."
+    },
+    "doubt": {
+      "title": "Doubtful rows",
+      "text": "Each of these rows looks like a stored transaction with the same amount a few days apart. Select a row to import it anyway.",
+      "all": "Select all doubtful rows",
+      "select": "Import row {row}",
+      "file": "In the file",
+      "more": "Show more rows"
+    },
+    "unreadable": {
+      "title": "Unreadable rows",
+      "text": "These rows are left out.",
+      "line": "Row {line}: unreadable field {field}"
+    },
+    "submit": "Import {count} transaction | Import {count} transactions",
+    "done": "{count} transaction is imported. | {count} transactions are imported."
   }
 }
