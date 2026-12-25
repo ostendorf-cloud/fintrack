@@ -15,6 +15,7 @@ tasks:
     deps:
       - check:actions-lint
       - check:agents-md
+      - check:api-lint
       - check:commit-signatures
       - check:commit-signoff
       - check:commit-subjects
@@ -125,9 +126,20 @@ tasks:
       - gitignore-sync sync
 
   check:generate:
-    desc: Fails when the generated code of the queries is stale
+    desc: Fails when the generated code of the API or of the queries is stale
+    vars:
+      TMP:
+        sh: mktemp -d -t generate.XXXXXX
     cmds:
+      - defer: rm -rf "{{.TMP}}"
+      - oapi-codegen -config api/oapi-codegen.yaml -o "{{.TMP}}/api.gen.go" api/openapi.yaml
+      - git diff --no-index --exit-code -- internal/api/gen/api.gen.go "{{.TMP}}/api.gen.go"
       - sqlc diff
+
+  check:api-lint:
+    desc: Lint of the OpenAPI file
+    cmds:
+      - vacuum lint --no-banner --details --ruleset api/vacuum.yaml api/openapi.yaml
 
   check:go-lint:
     desc: Lint and format check of the Go code
@@ -155,7 +167,13 @@ tasks:
   generate:
     desc: Run every generator
     cmds:
+      - task: generate:api
       - task: generate:sqlc
+
+  generate:api:
+    desc: Generate the Go server code from api/openapi.yaml into internal/api/gen
+    cmds:
+      - oapi-codegen -config api/oapi-codegen.yaml -o internal/api/gen/api.gen.go api/openapi.yaml
 
   generate:sqlc:
     desc: Generate the typed queries from internal/db into internal/db/sqlcgen
