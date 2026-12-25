@@ -35,6 +35,20 @@ func (q *Queries) DeleteManagedAccounts(ctx context.Context, managedBy uuid.UUID
 	return err
 }
 
+const deleteManualTransaction = `-- name: DeleteManualTransaction :exec
+DELETE FROM transactions WHERE account_id = $1 AND id = $2 AND source = 'manual'
+`
+
+type DeleteManualTransactionParams struct {
+	AccountID uuid.UUID
+	ID        uuid.UUID
+}
+
+func (q *Queries) DeleteManualTransaction(ctx context.Context, arg DeleteManualTransactionParams) error {
+	_, err := q.db.Exec(ctx, deleteManualTransaction, arg.AccountID, arg.ID)
+	return err
+}
+
 const deleteShares = `-- name: DeleteShares :exec
 DELETE FROM account_shares WHERE account_id = $1
 `
@@ -77,6 +91,61 @@ func (q *Queries) FindSameAccount(ctx context.Context, arg FindSameAccountParams
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const getTransactionOrigin = `-- name: GetTransactionOrigin :one
+SELECT source FROM transactions WHERE account_id = $1 AND id = $2
+`
+
+type GetTransactionOriginParams struct {
+	AccountID uuid.UUID
+	ID        uuid.UUID
+}
+
+func (q *Queries) GetTransactionOrigin(ctx context.Context, arg GetTransactionOriginParams) (string, error) {
+	row := q.db.QueryRow(ctx, getTransactionOrigin, arg.AccountID, arg.ID)
+	var source string
+	err := row.Scan(&source)
+	return source, err
+}
+
+const insertManualTransaction = `-- name: InsertManualTransaction :exec
+INSERT INTO transactions (id, space_id, account_id, source, source_key, booking_date, amount, currency,
+    counterparty_name, purpose, raw_payload, key_id)
+VALUES ($1, $2, $3, 'manual', $4,
+    CAST(CAST($5 AS text) AS date), CAST(CAST($6 AS text) AS numeric), $7,
+    $8, $9, $10, $11)
+`
+
+type InsertManualTransactionParams struct {
+	ID               uuid.UUID
+	SpaceID          uuid.UUID
+	AccountID        uuid.UUID
+	SourceKey        string
+	BookingDate      string
+	Amount           string
+	Currency         string
+	CounterpartyName string
+	Purpose          string
+	RawPayload       []byte
+	KeyID            string
+}
+
+func (q *Queries) InsertManualTransaction(ctx context.Context, arg InsertManualTransactionParams) error {
+	_, err := q.db.Exec(ctx, insertManualTransaction,
+		arg.ID,
+		arg.SpaceID,
+		arg.AccountID,
+		arg.SourceKey,
+		arg.BookingDate,
+		arg.Amount,
+		arg.Currency,
+		arg.CounterpartyName,
+		arg.Purpose,
+		arg.RawPayload,
+		arg.KeyID,
+	)
+	return err
 }
 
 const insertShare = `-- name: InsertShare :exec
@@ -164,9 +233,9 @@ const listAccounts = `-- name: ListAccounts :many
 
 SELECT a.id, a.name, a.kind, a.currency, a.iban, a.managed_by, u.name AS manager_name, u.email AS manager_email,
        s.id AS space_id, s.kind AS space_kind, s.name AS space_name,
-       COALESCE(b.amount::text, '')::text AS balance, COALESCE(b.as_of::text, '')::text AS balance_as_of,
+       COALESCE((b.amount + m.total)::text, '')::text AS balance, COALESCE(GREATEST(b.as_of, m.last)::text, '')::text AS balance_as_of,
        (CASE WHEN s.kind = 'personal' THEN 100 ELSE COALESCE(sh.percent, 0) END)::numeric(5, 2)::text AS my_share_percent,
-       COALESCE(round(b.amount * (CASE WHEN s.kind = 'personal' THEN 100 ELSE COALESCE(sh.percent, 0) END) / 100, 2)::text, '')::text AS my_balance
+       COALESCE(round((b.amount + m.total) * (CASE WHEN s.kind = 'personal' THEN 100 ELSE COALESCE(sh.percent, 0) END) / 100, 2)::text, '')::text AS my_balance
 FROM accounts a
 JOIN spaces s ON s.id = a.space_id
 JOIN users u ON u.id = a.managed_by
@@ -174,6 +243,11 @@ LEFT JOIN account_shares sh ON sh.account_id = a.id AND sh.user_id = $1
 LEFT JOIN LATERAL (
     SELECT amount, as_of FROM balances WHERE balances.account_id = a.id ORDER BY as_of DESC LIMIT 1
 ) b ON true
+LEFT JOIN LATERAL (
+    SELECT COALESCE(sum(t.amount), 0) AS total, max(t.booking_date) AS last FROM transactions t
+    WHERE t.account_id = a.id AND t.booking_date > b.as_of AND t.currency = a.currency
+      AND t.source <> 'bank' AND t.matched_key IS NULL
+) m ON true
 WHERE a.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = $1)
   AND ($2::uuid IS NULL OR a.id = $2)
 ORDER BY s.kind DESC, a.name, a.id
@@ -204,8 +278,10 @@ type ListAccountsRow struct {
 }
 
 // SPDX-License-Identifier: Elastic-2.0
-// The accounts of the spaces of a person, each with its latest balance, the own share and the own
-// part of the balance. A personal account counts in full. numeric rounds half away from zero.
+// The accounts of the spaces of a person, each with its balance, the own share and the own part of
+// the balance. The balance is the latest stored one plus the imported and hand entered rows after
+// its day that no bank entry stands for: a bank balance already holds the rows of the bank.
+// A personal account counts in full. numeric rounds half away from zero.
 func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]ListAccountsRow, error) {
 	rows, err := q.db.Query(ctx, listAccounts, arg.UserID, arg.ID)
 	if err != nil {
@@ -398,7 +474,7 @@ func (q *Queries) ListSharesOfSpaces(ctx context.Context, userID uuid.UUID) ([]L
 const listTransactions = `-- name: ListTransactions :many
 SELECT t.id, t.account_id, a.name AS account_name, t.space_id, t.booking_date::text AS booking_date,
        COALESCE(t.value_date::text, '')::text AS value_date, t.amount::text AS amount, t.currency,
-       t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code
+       t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code, t.source
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
 WHERE t.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = $1)
@@ -442,6 +518,7 @@ type ListTransactionsRow struct {
 	Purpose              string
 	BankCode             string
 	MerchantCategoryCode string
+	Source               string
 }
 
 func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsParams) ([]ListTransactionsRow, error) {
@@ -478,6 +555,7 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 			&i.Purpose,
 			&i.BankCode,
 			&i.MerchantCategoryCode,
+			&i.Source,
 		); err != nil {
 			return nil, err
 		}
@@ -553,5 +631,73 @@ type RenameAccountParams struct {
 
 func (q *Queries) RenameAccount(ctx context.Context, arg RenameAccountParams) error {
 	_, err := q.db.Exec(ctx, renameAccount, arg.Name, arg.ID)
+	return err
+}
+
+const setManualBalance = `-- name: SetManualBalance :exec
+WITH day AS (
+    SELECT GREATEST(CAST(CAST($6 AS text) AS date) - 1,
+        (SELECT max(b.as_of) FROM balances b WHERE b.account_id = $3)) AS as_of
+)
+INSERT INTO balances (id, space_id, account_id, as_of, amount, currency)
+SELECT $1::uuid, $2::uuid, $3::uuid, day.as_of,
+    CAST(CAST($4 AS text) AS numeric) - COALESCE((
+        SELECT sum(t.amount) FROM transactions t
+        WHERE t.account_id = $3 AND t.booking_date > day.as_of
+          AND t.currency = $5::text AND t.source <> 'bank' AND t.matched_key IS NULL), 0),
+    $5::text
+FROM day
+ON CONFLICT (account_id, as_of) DO UPDATE
+SET amount = excluded.amount, currency = excluded.currency, import_id = NULL, updated_at = now()
+`
+
+type SetManualBalanceParams struct {
+	ID        uuid.UUID
+	SpaceID   uuid.UUID
+	AccountID uuid.UUID
+	Amount    string
+	Currency  string
+	Date      string
+}
+
+// The balance a person counted is stored for the day before theirs, or for the day of the latest
+// stored balance when that is later, without the rows after that day, so they still change it.
+func (q *Queries) SetManualBalance(ctx context.Context, arg SetManualBalanceParams) error {
+	_, err := q.db.Exec(ctx, setManualBalance,
+		arg.ID,
+		arg.SpaceID,
+		arg.AccountID,
+		arg.Amount,
+		arg.Currency,
+		arg.Date,
+	)
+	return err
+}
+
+const updateManualTransaction = `-- name: UpdateManualTransaction :exec
+UPDATE transactions
+SET booking_date = CAST(CAST($1 AS text) AS date), amount = CAST(CAST($2 AS text) AS numeric),
+    counterparty_name = $3, purpose = $4, updated_at = now()
+WHERE account_id = $5 AND id = $6 AND source = 'manual'
+`
+
+type UpdateManualTransactionParams struct {
+	BookingDate      string
+	Amount           string
+	CounterpartyName string
+	Purpose          string
+	AccountID        uuid.UUID
+	ID               uuid.UUID
+}
+
+func (q *Queries) UpdateManualTransaction(ctx context.Context, arg UpdateManualTransactionParams) error {
+	_, err := q.db.Exec(ctx, updateManualTransaction,
+		arg.BookingDate,
+		arg.Amount,
+		arg.CounterpartyName,
+		arg.Purpose,
+		arg.AccountID,
+		arg.ID,
+	)
 	return err
 }

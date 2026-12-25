@@ -31,7 +31,10 @@ INSERT INTO accounts (id, space_id, managed_by, name, kind, currency) VALUES ('0
 INSERT INTO bank_connections (id, user_id, bank_name, bank_country) VALUES ('01999999-0000-7000-8000-000000000005',
   '01999999-0000-7000-8000-000000000001', 'Bank', 'DE') ON CONFLICT DO NOTHING;
 INSERT INTO sync_runs (id, user_id, bank_connection_id) VALUES ('01999999-0000-7000-8000-000000000006',
-  '01999999-0000-7000-8000-000000000001', '01999999-0000-7000-8000-000000000005') ON CONFLICT DO NOTHING;`
+  '01999999-0000-7000-8000-000000000001', '01999999-0000-7000-8000-000000000005') ON CONFLICT DO NOTHING;
+INSERT INTO transactions (id, space_id, account_id, source_key, booking_date, amount, currency, raw_payload, key_id)
+VALUES ('01999999-0000-7000-8000-000000000005', '01999999-0000-7000-8000-000000000002', '01999999-0000-7000-8000-000000000004',
+  'k', '2026-01-15', 1, 'EUR', 'r', 'k') ON CONFLICT DO NOTHING;`
 
 func roles(t *testing.T) string {
 	t.Helper()

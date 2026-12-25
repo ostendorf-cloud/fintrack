@@ -115,6 +115,8 @@ func seed(t *testing.T, owner *pgxpool.Pool, p person, household uuid.UUID) {
 			VALUES (gen_random_uuid(), $1, $2, 'k', current_date, 1, 'EUR', 'r', 'k')`, space, account)
 		exec(t, owner, `INSERT INTO pending_transactions (id, space_id, account_id, entry_date, amount, currency)
 			VALUES (gen_random_uuid(), $1, $2, current_date, 1, 'EUR')`, space, account)
+		exec(t, owner, `INSERT INTO imports (id, space_id, account_id, format, inserted) VALUES (gen_random_uuid(), $1, $2, 'csv', 0)`, space, account)
+		exec(t, owner, `INSERT INTO csv_mappings (id, space_id, account_id, mapping) VALUES (gen_random_uuid(), $1, $2, '{}')`, space, account)
 	}
 	exec(t, owner, `INSERT INTO account_links (id, user_id, bank_connection_id, account_id, provider_uid)
 		VALUES (gen_random_uuid(), $1, $2, $3, 'uid')`, p.id, p.connection, p.account)
@@ -179,6 +181,8 @@ func TestPolicies(t *testing.T) {
 		"balances":             {anna.id: 3, ben.id: 3, stranger.id: 1},
 		"transactions":         {anna.id: 3, ben.id: 3, stranger.id: 1},
 		"pending_transactions": {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"imports":              {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"csv_mappings":         {anna.id: 3, ben.id: 3, stranger.id: 1},
 	}
 	for _, table := range policyTables(t, owner) {
 		if want[table] == nil {
@@ -232,6 +236,8 @@ func TestPolicies(t *testing.T) {
 			`INSERT INTO balances (id, space_id, account_id, as_of, amount, currency) VALUES (gen_random_uuid(), $1, $2, '2000-01-01', 1, 'EUR')`:                                                            {anna.personal, anna.account},
 			`INSERT INTO pending_transactions (id, space_id, account_id, entry_date, amount, currency) VALUES (gen_random_uuid(), $1, $2, current_date, 1, 'EUR')`:                                           {anna.personal, anna.account},
 			`INSERT INTO transactions (id, space_id, account_id, source_key, booking_date, amount, currency, raw_payload, key_id) VALUES (gen_random_uuid(), $1, $2, 'x', current_date, 1, 'EUR', 'r', 'k')`: {anna.personal, anna.account},
+			`INSERT INTO imports (id, space_id, account_id, format, inserted) VALUES (gen_random_uuid(), $1, $2, 'csv', 0)`:                                                                                  {anna.personal, anna.account},
+			`INSERT INTO csv_mappings (id, space_id, account_id, mapping) VALUES (gen_random_uuid(), $1, $2, '{}')`:                                                                                          {anna.personal, anna.account},
 		}
 		for sql, args := range statements {
 			if _, err := as(t, app, stranger.id, sql, args...); !denied(err) {

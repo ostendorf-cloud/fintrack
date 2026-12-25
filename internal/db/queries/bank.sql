@@ -140,15 +140,20 @@ WHERE user_id = @user_id AND id = @id;
 INSERT INTO balances (id, space_id, account_id, as_of, amount, currency)
 VALUES (@id, @space_id, @account_id, CAST(CAST(@as_of AS text) AS date), CAST(CAST(@amount AS text) AS numeric), @currency)
 ON CONFLICT (account_id, as_of) DO UPDATE
-SET amount = excluded.amount, currency = excluded.currency, updated_at = now();
+SET amount = excluded.amount, currency = excluded.currency, import_id = NULL, updated_at = now();
 
 -- name: InsertTransaction :execrows
--- A key that exists stays as it is.
+-- A key that exists stays as it is, also as the key that an imported row stands for.
 INSERT INTO transactions (id, space_id, account_id, source_key, booking_date, value_date, amount, currency,
     counterparty_name, counterparty_iban, purpose, bank_code, merchant_category_code, raw_payload, key_id)
-VALUES (sqlc.arg(id), sqlc.arg(space_id), sqlc.arg(account_id), sqlc.arg(source_key), CAST(CAST(sqlc.arg(booking_date) AS text) AS date), CAST(CAST(sqlc.narg('value_date') AS text) AS date),
-    CAST(CAST(sqlc.arg(amount) AS text) AS numeric), sqlc.arg(currency), sqlc.arg(counterparty_name), sqlc.arg(counterparty_iban), sqlc.arg(purpose), sqlc.arg(bank_code),
-    sqlc.arg(merchant_category_code), sqlc.arg(raw_payload), sqlc.arg(key_id))
+SELECT sqlc.arg(id)::uuid, sqlc.arg(space_id)::uuid, sqlc.arg(account_id)::uuid, sqlc.arg(source_key)::text,
+    CAST(CAST(sqlc.arg(booking_date) AS text) AS date), CAST(CAST(sqlc.narg('value_date') AS text) AS date),
+    CAST(CAST(sqlc.arg(amount) AS text) AS numeric), sqlc.arg(currency)::text, sqlc.arg(counterparty_name)::text,
+    sqlc.arg(counterparty_iban)::text, sqlc.arg(purpose)::text, sqlc.arg(bank_code)::text,
+    sqlc.arg(merchant_category_code)::text, sqlc.arg(raw_payload)::bytea, sqlc.arg(key_id)::text
+WHERE NOT EXISTS (
+    SELECT 1 FROM transactions t WHERE t.account_id = sqlc.arg(account_id) AND t.matched_key = sqlc.arg(source_key)::text
+)
 ON CONFLICT (account_id, source_key) DO NOTHING;
 
 -- name: LockAccountSpace :one
