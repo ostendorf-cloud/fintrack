@@ -374,6 +374,29 @@ func TestStatisticsCourseOfBalances(t *testing.T) {
 		t.Error(diff)
 	}
 
+	// Of the rows from a bank or a file after the last stored balance, only an imported one without a
+	// bank entry counts: the others are in a bank balance already.
+	batch := uuid.New()
+	f.exec(t, `INSERT INTO imports (id, space_id, account_id, format, inserted)
+		SELECT $2, space_id, id, 'csv', 2 FROM accounts WHERE id = $1`, first.Id, batch)
+	for _, row := range []struct {
+		source, amount  string
+		importID, match any
+	}{
+		{"import", "3", batch, nil},
+		{"import", "100", batch, "matched"},
+		{"bank", "200", nil, nil},
+	} {
+		f.exec(t, `INSERT INTO transactions (id, space_id, account_id, source, source_key, import_id, matched_key,
+				booking_date, amount, currency, raw_payload, key_id)
+			SELECT uuidv7(), space_id, id, $2, uuidv7()::text, $3, $4, '2025-06-20', $5, 'EUR', '', ''
+			FROM accounts WHERE id = $1`, first.Id, row.source, row.importID, row.match, row.amount)
+	}
+	want[len(want)-1] = point("2025-06", "723.00", false, 0)
+	if diff := cmp.Diff(want, p.currency("person", chosen, "EUR").Balances, cmpAmounts()); diff != "" {
+		t.Error(diff)
+	}
+
 	// The newest point is what the accounts say, with the share of a household account.
 	other := f.signIn(t, grace)
 	h := makeHousehold(t, p, other)
