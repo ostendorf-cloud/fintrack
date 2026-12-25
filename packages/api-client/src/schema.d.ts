@@ -438,7 +438,7 @@ export interface paths {
         };
         /**
          * The pending transactions
-         * @description What the banks have announced and not booked, newest first. They count in no balance and no sum, and every sync replaces them.
+         * @description What the banks have announced and not booked, newest first. They count in no sum, and every sync replaces them.
          */
         get: operations["listPendingTransactions"];
         put?: never;

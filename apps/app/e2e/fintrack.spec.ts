@@ -134,7 +134,7 @@ test.describe('signed in', () => {
 
   test('filters the transactions through the address and loads more', async ({ page, request }) => {
     await page.goto('/en-US/transactions')
-    const rows = page.getByRole('main').getByRole('listitem')
+    const rows = page.getByRole('list', { name: 'Booked' }).getByRole('listitem')
     await expect(rows).toHaveCount(50)
     await expectAccessible(page)
     await page.getByRole('button', { name: 'Load more' }).click()
@@ -217,8 +217,48 @@ test.describe('signed in', () => {
       await mock(request, 'limit')
       await page.goto('/en-US/bank-access')
       await page.getByRole('button', { name: 'Sync now' }).click()
-      await expect(page.getByText(/At most 4 syncs in 24 hours/)).toBeVisible()
+      await expect(page.getByText(/The next sync is possible on/)).toBeVisible()
     })
+  })
+
+  test('shows the pending transactions above the booked ones', async ({ page }) => {
+    await page.goto('/en-US/transactions')
+    const section = page.getByRole('region', { name: 'Pending' })
+    await expect(section.getByRole('listitem')).toHaveCount(2)
+    await expect(section).toContainText('They count in no sum.')
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Pending', 'Booked'])
+    await expectAccessible(page)
+
+    await page.goto(`/en-US/accounts/${joint}`)
+    await expect(section.getByRole('listitem')).toHaveText(/Corner Kiosk/)
+    await expectAccessible(page)
+
+    await page.goto(`/en-US/accounts/${savings}`)
+    await expect(page.getByText('This account has no transactions yet.')).toBeVisible()
+    await expect(section).toHaveCount(0)
+  })
+
+  test('warns about an ended consent everywhere but on the bank access', async ({ page }) => {
+    await page.goto('/en-US')
+    const banner = page.getByRole('region', { name: 'Consent of your banks' })
+    await expect(banner).toContainText('Sample Savings Bank: the consent has ended.')
+    await expectAccessible(page)
+    await banner.getByRole('link', { name: 'Open Bank access' }).click()
+    await expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible()
+    await expect(banner).toHaveCount(0)
+  })
+
+  test('names the next run and a consent that ends soon', async ({ page, request }) => {
+    await mock(request, 'ending')
+    await page.goto('/en-US/bank-access')
+    const card = page.getByRole('listitem').filter({ hasText: 'Demo Bank' })
+    await expect(card.getByRole('term').filter({ hasText: 'Next run' })).toBeVisible()
+    await expect(card).toContainText('Renew it now, so that fintrack keeps reading this bank.')
+    await expectAccessible(page)
+    await page.goto('/en-US')
+    await expect(page.getByRole('region', { name: 'Consent of your banks' })).toContainText(
+      'Demo Bank: the consent ends on',
+    )
   })
 
   test('deletes the own account after a confirmation', async ({ page }) => {

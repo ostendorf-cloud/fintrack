@@ -202,8 +202,14 @@
       },
       "none": {
         "title": "Noch keine Umsätze",
-        "text": "Hier stehen gebuchte Umsätze nach dem ersten Abruf einer Bank."
+        "text": "Hier stehen Umsätze nach dem ersten Abruf einer Bank."
       }
+    },
+    "booked": "Gebucht",
+    "pending": {
+      "title": "Vorgemerkt",
+      "text": "Die Bank hat diese Umsätze noch nicht gebucht. Sie zählen in keiner Summe.",
+      "failed": "Die vorgemerkten Umsätze wurden nicht geladen."
     }
   },
   "household": {
@@ -315,22 +321,31 @@
       "inserted": "{count} neuer Umsatz. | {count} neue Umsätze.",
       "sync": "Jetzt abrufen",
       "syncStarted": "Der Abruf bei {bank} ist gestartet.",
-      "limit": "Höchstens 4 Abrufe in 24 Stunden. Der nächste geht am {time}.",
+      "limit": "Die Abrufe sind aufgebraucht, oder die Bank lehnt vorerst weitere ab. Der nächste Abruf geht am {time}.",
       "give": "Zustimmung geben",
       "renew": "Zustimmung erneuern",
       "noAddress": "Die Bank hat keine nutzbare Adresse geschickt. Versuche es erneut.",
       "remove": "Verbindung entfernen",
       "removed": "Die Verbindung zu {bank} ist entfernt.",
       "confirmTitle": "Verbindung zu {bank} entfernen?",
-      "confirmText": "Die Zustimmung endet, und nichts Neues wird abgerufen. Konten und Umsätze bleiben."
+      "confirmText": "Die Zustimmung endet, und nichts Neues wird abgerufen. Konten und Umsätze bleiben.",
+      "nextRun": "Nächster Lauf",
+      "nextRunSoon": "Innerhalb einer Minute",
+      "ending": "Die Zustimmung endet am {time}. Erneuere sie jetzt, damit fintrack diese Bank weiter abruft."
     },
     "syncError": {
       "consentExpired": "Die Zustimmung ist abgelaufen. Erneuere sie.",
       "consentRevoked": "Die Bank hat die Zustimmung beendet. Erneuere sie.",
-      "consentRenewed": "Währenddessen wurde die Zustimmung erneuert. Rufe erneut ab.",
-      "bankRateLimited": "Die Bank lehnt vorerst weitere Abfragen ab. Versuche es später.",
-      "bankUnavailable": "Die Bank hat nicht geantwortet. Versuche es später.",
-      "internal": "In fintrack ist etwas schiefgegangen. Versuche es später."
+      "consentRenewed": "Während dieses Laufs wurde die Zustimmung erneuert. fintrack ruft mit dem nächsten Lauf erneut ab.",
+      "bankRateLimited": "Die Bank lehnt vorerst weitere Abfragen ab. fintrack versucht es 6 Stunden später erneut.",
+      "bankUnavailable": "Die Bank hat nicht geantwortet. fintrack versucht es mit dem nächsten Lauf erneut.",
+      "internal": "In fintrack ist etwas schiefgegangen. fintrack versucht es mit dem nächsten Lauf erneut."
+    },
+    "consent": {
+      "label": "Zustimmung deiner Banken",
+      "ending": "{bank}: Die Zustimmung endet am {time}. Erneuere sie jetzt.",
+      "ended": "{bank}: Die Zustimmung ist beendet. fintrack ruft nichts Neues ab, bis du sie erneuerst.",
+      "action": "Zum Bankzugang"
     }
   },
   "consentResult": {
@@ -404,7 +419,7 @@
       "applicationMissing": "Es gibt noch keine Anwendung. Trage sie auf der Seite Bankzugang ein.",
       "applicationRejected": "Enable Banking hat die Anwendung abgelehnt. Prüfe die ID, die Schlüsseldatei und ob die Anwendung aktiv ist.",
       "connectionNotActive": "Die Verbindung hat keine gültige Zustimmung. Erneuere sie.",
-      "syncLimitReached": "Höchstens 4 Abrufe in 24 Stunden. Der nächste geht am {time}.",
+      "syncLimitReached": "Die Abrufe sind aufgebraucht, oder die Bank lehnt vorerst weitere ab. Der nächste Abruf geht am {time}.",
       "bankUnavailable": "Die Bank antwortet nicht. Versuche es später.",
       "bankRateLimited": "Die Bank lehnt vorerst weitere Abfragen ab. Versuche es später."
     }

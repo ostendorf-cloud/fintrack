@@ -804,7 +804,7 @@ paths:
       operationId: "listPendingTransactions"
       tags: ["transactions"]
       summary: "The pending transactions"
-      description: "What the banks have announced and not booked, newest first. They count in no balance and no sum, and every sync replaces them."
+      description: "What the banks have announced and not booked, newest first. They count in no sum, and every sync replaces them."
       parameters:
         - name: "account_id"
           in: "query"

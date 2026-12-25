@@ -26,6 +26,7 @@ export type SpaceKind = Schemas['SpaceKind']
 export type Share = Schemas['Share']
 export type ShareInput = Schemas['ShareInput']
 export type Transaction = Schemas['Transaction']
+export type PendingTransaction = Schemas['PendingTransaction']
 export type Language = Schemas['Language']
 
 // The values of the enums of the contract. `satisfies` fails the type check when one is wrong.

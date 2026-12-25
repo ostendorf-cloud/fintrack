@@ -16,6 +16,7 @@ useLiveEvents()
         <span class="font-semibold">{{ t('app.name') }}</span>
       </header>
       <div class="w-full max-w-5xl flex-1 p-4 md:p-8">
+        <ConsentBanner />
         <slot />
       </div>
     </UiSidebarInset>

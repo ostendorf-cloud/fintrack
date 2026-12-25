@@ -53,6 +53,23 @@ export function useTransactionsQuery(filters: MaybeRefOrGetter<TransactionFilter
   })
 }
 
+/** The pending transactions, all at once: there are few of them. */
+export function usePendingQuery(filters: MaybeRefOrGetter<TransactionFilters>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['pending', filterQuery(toValue(filters))],
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(
+          await $api.GET('/v1/pending-transactions', {
+            params: { query: { ...filterQuery(toValue(filters)), limit, cursor } },
+            signal,
+          }),
+        ),
+      ),
+  })
+}
+
 export function useHouseholdQuery() {
   const { $api } = useNuxtApp()
   const session = useSessionStore()
