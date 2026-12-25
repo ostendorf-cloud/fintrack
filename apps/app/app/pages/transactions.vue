@@ -17,7 +17,6 @@ function change(part: Partial<TransactionFilters>) {
 const field = (name: keyof TransactionFilters) =>
   computed({ get: () => filters.value[name], set: (value: string) => change({ [name]: value }) })
 const account = field('account_id')
-const space = field('space_id')
 const from = field('from')
 const to = field('to')
 
@@ -66,7 +65,16 @@ const spaceOptions = computed(() => [
   ...(session.me?.household ? [{ value: session.me.household.id, label: session.me.household.name }] : []),
 ])
 
-const { inSpace, label } = useCategories()
+const { items: categories, inSpace, label } = useCategories()
+// A category belongs to one area, so its filter does not survive a change to another one.
+const space = computed({
+  get: () => filters.value.space_id,
+  set: (value: string) => {
+    const chosen = categories.value.find((item) => item.id === filters.value.category_id)
+    const elsewhere = value !== '' && chosen !== undefined && chosen.space_id !== value
+    change(elsewhere ? { space_id: value, category_id: '' } : { space_id: value })
+  },
+})
 const correcting = ref<Transaction | null>(null)
 const category = computed({
   get: () => (filters.value.unsorted ? 'unsorted' : filters.value.category_id),

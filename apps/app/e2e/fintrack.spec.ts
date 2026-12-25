@@ -214,6 +214,15 @@ test.describe('signed in', () => {
     await filter.selectOption({ label: 'Home: Living' })
     await expect(page).toHaveURL(/\?category_id=/)
     await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(10)
+    // A category of the household stays with its area and goes with another one.
+    const area = page.getByRole('combobox', { name: 'Area' })
+    await area.selectOption({ label: 'Home' })
+    await expect(page).toHaveURL(/category_id=/)
+    await area.selectOption({ label: 'Personal' })
+    await expect(page).not.toHaveURL(/category_id=/)
+    await expect(page).toHaveURL(/space_id=/)
+    await expect(filter).toHaveValue('')
+    await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible()
   })
 
   test.describe('a category in use', () => {
