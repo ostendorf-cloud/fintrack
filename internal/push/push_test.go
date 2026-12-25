@@ -122,6 +122,10 @@ func TestAMessageIsSentOnce(t *testing.T) {
 	if len(got) != 1 || got[0].Payload != `{"kind":"consent_ending","locale":"de-DE"}` {
 		t.Fatalf("received %+v, log: %s", got, s.log)
 	}
+	// The library adds mailto: by itself, so it must not be there twice.
+	if got[0].Sender != "mailto:operator@example.com" {
+		t.Errorf("sender %q", got[0].Sender)
+	}
 	s.clean(t)
 }
 

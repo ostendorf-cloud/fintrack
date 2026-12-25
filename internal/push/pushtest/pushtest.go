@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 )
@@ -43,6 +44,8 @@ type Message struct {
 	Locale string
 	// Payload is the whole decrypted text.
 	Payload string
+	// Sender is the subject of the VAPID token.
+	Sender string
 }
 
 // Server is the fake push service. It is safe for concurrent use.
@@ -87,7 +90,7 @@ func New(t *testing.T) *Server {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		message.Path = r.URL.Path
+		message.Path, message.Sender = r.URL.Path, sender(r.Header.Get("Authorization"))
 		s.received = append(s.received, message)
 		w.WriteHeader(http.StatusCreated)
 	}))
@@ -130,6 +133,26 @@ func (s *Server) Requests() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.requests
+}
+
+// sender reads the claim sub of the token in `vapid t=<token>, k=<key>`. It checks no signature.
+func sender(header string) string {
+	token, _, _ := strings.Cut(strings.TrimPrefix(header, "vapid t="), ",")
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return ""
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return ""
+	}
+	var claims struct {
+		Sub string `json:"sub"`
+	}
+	if err := json.Unmarshal(raw, &claims); err != nil {
+		return ""
+	}
+	return claims.Sub
 }
 
 // decrypt reads one aes128gcm record of web push.
