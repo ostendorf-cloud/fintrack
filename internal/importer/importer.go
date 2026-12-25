@@ -118,6 +118,17 @@ func setKeys(rows []Row) {
 	}
 }
 
+// encodeRecord writes a record as JSON. It leaves <, > and & as they are: escaped, each would take
+// six bytes.
+func encodeRecord(values map[string]string) []byte {
+	var out bytes.Buffer
+	encoder := json.NewEncoder(&out)
+	encoder.SetEscapeHTML(false)
+	// A map of strings always encodes.
+	_ = encoder.Encode(values)
+	return bytes.Clone(bytes.TrimSuffix(out.Bytes(), []byte("\n")))
+}
+
 // Normalize writes a decimal string with a point in one form: no leading zeros, no zeros at the end
 // of the fraction and no negative zero.
 func Normalize(amount string) string {

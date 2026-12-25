@@ -5,7 +5,6 @@ package importer
 import (
 	"bytes"
 	"encoding/csv"
-	"encoding/json"
 	"errors"
 	"io"
 	"slices"
@@ -25,6 +24,12 @@ const (
 	headerLines = 30
 	// maxColumns bounds the work per row. No bank export comes near it.
 	maxColumns = 200
+	// maxHeaderBytes bounds the names of a header together, since the record of each row holds them.
+	maxHeaderBytes = 4 << 10
+	// maxAmount is far above the longest amount that fits, and bounds the work on a cell.
+	maxAmount = 64
+	// maxRecordBytes bounds the records of a file together, which are all in memory at once.
+	maxRecordBytes = 8 * MaxBytes
 )
 
 // Mapping says how a CSV file is read. An empty field is not chosen.
@@ -107,6 +112,65 @@ func splitLine(line, delimiter string) []string {
 	return fields
 }
 
+// firstCells cuts a line after one cell more than a header can have, so that splitting it never
+// makes millions of cells.
+func firstCells(line, delimiter string) string {
+	cells := strings.SplitN(line, delimiter, maxColumns+2)
+	if len(cells) <= maxColumns+1 {
+		return line
+	}
+	return strings.Join(cells[:maxColumns+1], delimiter)
+}
+
+// tooWide says whether a record has more than maxColumns cells, before the reader builds it. It
+// takes quotes as the reader does: a quoted cell can hold delimiters and lines, and a quote out of
+// place ends the record with its line.
+func tooWide(content string, delimiter byte) bool {
+	ends := string([]byte{delimiter, '\n'})
+	cells := 1
+	for i := 0; i < len(content); {
+		quoted := content[i] == '"'
+		if quoted {
+			i++
+			for {
+				quote := strings.IndexByte(content[i:], '"')
+				if quote < 0 {
+					return false
+				}
+				i += quote + 1
+				if i == len(content) || content[i] != '"' {
+					break
+				}
+				i++
+			}
+		}
+		end := strings.IndexAny(content[i:], ends)
+		if end < 0 {
+			return false
+		}
+		rest := content[i : i+end]
+		i += end + 1
+		switch {
+		case (quoted && rest != "") || (!quoted && strings.Contains(rest, `"`)):
+			if content[i-1] != '\n' {
+				line := strings.IndexByte(content[i:], '\n')
+				if line < 0 {
+					return false
+				}
+				i += line + 1
+			}
+			cells = 1
+		case content[i-1] == '\n':
+			cells = 1
+		default:
+			if cells++; cells > maxColumns {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // findHeader picks the line and the delimiter that give the most known names. Without a known name
 // the first line with the most fields is the header. A given delimiter or line stays.
 func findHeader(lines []string, delimiter string, headerLine int) (string, int) {
@@ -120,7 +184,7 @@ func findHeader(lines []string, delimiter string, headerLine int) (string, int) 
 			if headerLine != 0 && i+1 != headerLine {
 				continue
 			}
-			fields := splitLine(lines[i], d)
+			fields := splitLine(firstCells(lines[i], d), d)
 			if len(fields) < 2 {
 				continue
 			}
@@ -173,7 +237,12 @@ func records(lines []string, m Mapping) (header []string, rows []record, err err
 	if m.HeaderLine < 1 || m.HeaderLine > len(lines) {
 		return nil, nil, fault.ImportUnreadable
 	}
-	r := csv.NewReader(strings.NewReader(strings.Join(lines[m.HeaderLine-1:], "\n")))
+	content := strings.Join(lines[m.HeaderLine-1:], "\n")
+	// A delimiter is one of delimiters, so it is one byte.
+	if tooWide(content, m.Delimiter[0]) {
+		return nil, nil, fault.ImportUnreadable
+	}
+	r := csv.NewReader(strings.NewReader(content))
 	r.Comma, _ = utf8.DecodeRuneInString(m.Delimiter)
 	r.FieldsPerRecord = -1
 	for {
@@ -189,10 +258,14 @@ func records(lines []string, m Mapping) (header []string, rows []record, err err
 			return nil, nil, fault.ImportUnreadable
 		}
 		if header == nil {
-			if len(fields) > maxColumns {
+			header = uniqueNames(fields)
+			size := 0
+			for _, name := range header {
+				size += len(name)
+			}
+			if size > maxHeaderBytes {
 				return nil, nil, fault.ImportUnreadable
 			}
-			header = uniqueNames(fields)
 			continue
 		}
 		if !stray && !slices.ContainsFunc(fields, func(f string) bool { return strings.TrimSpace(f) != "" }) {
@@ -365,6 +438,9 @@ func detectSeparator(rows []record, header []string, currency string, columns ..
 // parseAmount reads an amount with the given decimal separator. The other one groups thousands.
 func parseAmount(value, decimal, currency string) (string, bool) {
 	body, negative := bare(value, currency)
+	if len(body) > maxAmount {
+		return "", false
+	}
 	group := "."
 	if decimal == "." {
 		group = ","
@@ -526,6 +602,7 @@ func parseCSV(data []byte, account Account, requested, kept *Mapping) (File, err
 	if !file.Complete {
 		return file, nil
 	}
+	size := 0
 	for _, r := range rows {
 		if r.stray {
 			file.Unreadable = append(file.Unreadable, Unreadable{Line: r.line, Field: "quote"})
@@ -535,6 +612,9 @@ func parseCSV(data []byte, account Account, requested, kept *Mapping) (File, err
 		if field != "" {
 			file.Unreadable = append(file.Unreadable, Unreadable{Line: r.line, Field: field})
 			continue
+		}
+		if size += len(row.Raw); size > maxRecordBytes {
+			return File{}, fault.ImportUnreadable
 		}
 		file.Rows = append(file.Rows, row)
 	}
@@ -559,14 +639,14 @@ func csvRow(r record, header []string, m Mapping, currency string) (Row, string)
 	if field != "" {
 		return Row{}, field
 	}
+	// Empty cells are left out: their names alone would make a record far larger than its line.
 	values := map[string]string{}
 	for i, f := range r.fields {
-		if i < len(header) {
+		if i < len(header) && f != "" {
 			values[header[i]] = f
 		}
 	}
-	// A map of strings always encodes.
-	raw, _ := json.Marshal(values)
+	raw := encodeRecord(values)
 	return Row{
 		Number: r.line, BookingDate: booking, ValueDate: value, Amount: amount, Currency: currency,
 		CounterpartyName: text(cell(r, header, m.CounterpartyName)), CounterpartyIBAN: iban(cell(r, header, m.CounterpartyIBAN)),

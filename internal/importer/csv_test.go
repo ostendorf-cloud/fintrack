@@ -4,6 +4,7 @@ package importer_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -194,6 +195,50 @@ func TestCSVLimits(t *testing.T) {
 	long := parse(t, "Date,Amount,Purpose\n2026-01-15,1,"+strings.Repeat("ä", 1001)+"\n", nil)
 	if long.Rows[0].Purpose != strings.Repeat("ä", 1000) {
 		t.Error("a long text is not cut")
+	}
+}
+
+// The record of each row holds the header names, so they must not make it far larger than its line.
+func TestCSVRecordsStaySmall(t *testing.T) {
+	t.Parallel()
+	names := []string{"Date", "Amount"}
+	for i := range 198 {
+		names = append(names, fmt.Sprintf("<<<<<<<<<<<<<<%03d", i))
+	}
+	content := strings.Join(names, ";") + "\n" + strings.Repeat("2026-01-15;1"+strings.Repeat(";", 198)+"\n", importer.MaxRows)
+	got := parse(t, content, nil)
+	size := 0
+	for _, r := range got.Rows {
+		size += len(r.Raw)
+	}
+	if len(got.Rows) != importer.MaxRows || size > 2*len(content) {
+		t.Errorf("%d rows, records of %d bytes for a file of %d", len(got.Rows), size, len(content))
+	}
+}
+
+func TestCSVOversized(t *testing.T) {
+	t.Parallel()
+	wide := strings.Repeat(";", 200)
+	long := strings.Repeat("n", 999)
+	// Every row fills four columns whose names take six bytes in a record for each of their own.
+	control := strings.Repeat("\x01", 999)
+	escaped := "Date;Amount;" + strings.Join([]string{control, control, control, control}, ";") + "\n" +
+		strings.Repeat("2026-01-15;1;x;x;x;x\n", importer.MaxRows)
+	for name, content := range map[string]string{
+		"long header names":       "Date;Amount;" + strings.Join([]string{long, long, long, long, long}, ";") + "\n",
+		"records too large":       escaped,
+		"a row of many cells":     "Date;Amount\n2026-01-15;1" + wide + "\n",
+		"cells over two lines":    "Date;Amount\n\"a\nb\"" + wide + "\n",
+		"cells after a bad quote": "Date;Amount\na\"b\n" + wide + "\n",
+	} {
+		if _, err := importer.Parse([]byte(content), euro, nil, nil); !errors.Is(err, fault.ImportUnreadable) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// Delimiters inside a quoted cell and after a quote out of place make no cells.
+	got := parse(t, "Date;Amount;Purpose\n2026-01-15;1;\""+wide+"\"\n2026-01-15;2;a\"b"+wide+"\n2026-01-15;3;\"a\"\"\n"+wide+"\"\n", nil)
+	if diff := cmp.Diff([]string{"1", "3"}, amounts(got)); diff != "" {
+		t.Error(diff)
 	}
 }
 
