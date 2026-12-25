@@ -344,7 +344,7 @@ func (s *Service) store(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUI
 // List returns the imports of an account that are not undone, newest first.
 func (s *Service) List(ctx context.Context, userID, accountID uuid.UUID) (out []sqlcgen.ListImportsRow, err error) {
 	err = db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
-		if _, err := account.LockManaged(ctx, q, userID, accountID); err != nil {
+		if err := account.CheckManaged(ctx, q, userID, accountID); err != nil {
 			return err
 		}
 		out, err = q.ListImports(ctx, accountID)

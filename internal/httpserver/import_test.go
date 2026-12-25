@@ -439,6 +439,34 @@ func TestAConnectedAccountTakesNoHandEntry(t *testing.T) {
 	p.do(http.MethodDelete, "/v1/transactions/"+typed.Id.String(), nil, http.StatusNoContent, nil)
 }
 
+func TestTheListOfImportsDoesNotWaitForTheAccount(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	p := f.signIn(t, ada)
+	id := p.manualAccount("Card", "card", "10").Id.String()
+	// An import holds this lock while it runs.
+	tx, err := f.owner.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(t.Context(), "SELECT id FROM accounts FOR UPDATE"); err != nil {
+		t.Fatal(err)
+	}
+	code := make(chan int, 1)
+	go func() { code <- p.send(http.MethodGet, "/v1/accounts/"+id+"/imports", nil).Code }()
+	select {
+	case got := <-code:
+		if got != http.StatusOK {
+			t.Errorf("list = %d", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the list waits for the lock")
+	}
+	if err := tx.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestMembersOnlyReadAHouseholdAccount(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)

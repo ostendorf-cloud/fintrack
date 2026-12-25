@@ -184,6 +184,15 @@ func lock(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) (sqlcge
 	return row, nil
 }
 
+// CheckManaged is LockManaged for a read, which takes no lock.
+func CheckManaged(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) error {
+	a, err := one(ctx, q, userID, id)
+	if err == nil && a.ManagedBy != userID {
+		err = fault.NotManager
+	}
+	return err
+}
+
 // LockManaged locks an account for a change that only its manager may make. An account that is not
 // visible is not found.
 func LockManaged(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) (sqlcgen.LockAccountRow, error) {
