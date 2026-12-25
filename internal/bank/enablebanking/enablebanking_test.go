@@ -389,3 +389,26 @@ func TestServiceNameOverHTTP(t *testing.T) {
 		t.Error("plain http to a public host passed")
 	}
 }
+
+// The text of a transport error names the address, which holds the id of a session or an account.
+func TestNetworkErrorsHoldNoIdentifier(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.NotFoundHandler())
+	server.Close()
+	c, err := enablebanking.New(server.URL, nil).Client(bank.Credentials{ApplicationID: "app", PrivateKey: testKey()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, balance := c.Balance(t.Context(), "account-uid-1")
+	for name, err := range map[string]error{
+		"end session": c.EndSession(t.Context(), "session-id-1"),
+		"balance":     balance,
+		"transactions": c.Transactions(t.Context(), "account-uid-1", "", func([]bank.Transaction) error {
+			return nil
+		}),
+	} {
+		if err == nil || strings.Contains(err.Error(), "session-id-1") || strings.Contains(err.Error(), "account-uid-1") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
