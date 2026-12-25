@@ -94,7 +94,7 @@ func run(args []string, getenv config.Getenv, stdout, stderr io.Writer) int {
 // left after the drain delay and the shutdown of the server.
 const flushTimeout = 3 * time.Second
 
-// healthcheckWait is how long `healthcheck` tries again, from API_HEALTHCHECK_WAIT, for example
+// healthcheckWait is how long `healthcheck` tries again, from FINTRACK_HEALTHCHECK_WAIT, for example
 // 15s. A missing or invalid value means no wait.
 func healthcheckWait(getenv config.Getenv) time.Duration {
 	value, _ := getenv(config.Prefix + "HEALTHCHECK_WAIT")

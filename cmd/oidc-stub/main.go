@@ -39,7 +39,7 @@ func main() {
 		ClientSecret: env("STUB_CLIENT_SECRET", "fintrack-local-secret"),
 		RedirectURLs: strings.Split(env("STUB_REDIRECT_URLS", "http://localhost:8080/v1/auth/callback"), ","),
 		Claims: map[string]any{
-			"sub": "local-user", "email": env("STUB_EMAIL", "user@example.com"),
+			"sub": env("STUB_EMAIL", "user@example.com"), "email": env("STUB_EMAIL", "user@example.com"),
 			"email_verified": true, "name": env("STUB_NAME", "Local User"),
 		},
 	})
