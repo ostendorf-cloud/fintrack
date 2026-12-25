@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-// A labeled select with a hint and the error of its field. The error is a message key. It is the native select, because the other one writes a style
-// element at run time, which the policy of the app forbids.
+// A labeled select with a hint and the error of its field. The error is a message key. It is the
+// native select, because the other one writes a style element at run time, which the policy of the
+// app forbids.
 const props = defineProps<{
   label: string
   options: { value: string; label: string }[]
