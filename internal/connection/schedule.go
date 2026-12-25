@@ -11,9 +11,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ostendorf-cloud/fintrack/internal/db"
-	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
-	"github.com/ostendorf-cloud/fintrack/internal/events"
+	"github.com/ostendorf-cloud/cashflut/internal/db"
+	"github.com/ostendorf-cloud/cashflut/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/cashflut/internal/events"
 )
 
 const (

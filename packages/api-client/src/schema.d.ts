@@ -1427,7 +1427,7 @@ export interface components {
             next_cursor: string | null;
         };
         /**
-         * @description pending: no consent yet. active: fintrack can read. expired: the consent ended. revoked: the bank closed it.
+         * @description pending: no consent yet. active: Cashflut can read. expired: the consent ended. revoked: the bank closed it.
          * @enum {string}
          */
         ConnectionState: "pending" | "active" | "expired" | "revoked";

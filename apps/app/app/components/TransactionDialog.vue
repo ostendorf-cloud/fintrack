@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Transaction } from '@fintrack/api-client'
+import type { Transaction } from '@cashflut/api-client'
 
 // Enters a transaction by hand, or changes one that was entered so. The person chooses whether the
 // money was spent or received instead of typing a sign.

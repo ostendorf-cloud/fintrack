@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import { ApiError, type ErrorCode } from '@fintrack/api-client'
+import { ApiError, type ErrorCode } from '@cashflut/api-client'
 import { messageKey } from './message-key'
 
 // The keys are declared with messageKey, so that the i18n check can see them.

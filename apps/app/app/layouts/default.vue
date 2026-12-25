@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Language } from '@fintrack/api-client'
+import type { Language } from '@cashflut/api-client'
 
 const { t, locale } = useI18n()
 const { $api } = useNuxtApp()

@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/cashflut/internal/db/sqlcgen"
 )
 
 // Move moves an account to another space with its transactions. A value set by hand gets the

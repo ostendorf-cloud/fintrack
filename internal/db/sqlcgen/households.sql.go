@@ -13,7 +13,7 @@ import (
 )
 
 const acceptInvitation = `-- name: AcceptInvitation :one
-SELECT fintrack_accept_invitation($1::uuid, $2::uuid) AS space_id
+SELECT cashflut_accept_invitation($1::uuid, $2::uuid) AS space_id
 `
 
 type AcceptInvitationParams struct {
@@ -41,7 +41,7 @@ func (q *Queries) CountOpenInvitations(ctx context.Context, spaceID uuid.UUID) (
 
 const createSpace = `-- name: CreateSpace :exec
 
-SELECT fintrack_create_space($1::uuid, $2::uuid, $3::text, $4::text)
+SELECT cashflut_create_space($1::uuid, $2::uuid, $3::text, $4::text)
 `
 
 type CreateSpaceParams struct {
@@ -63,7 +63,7 @@ func (q *Queries) CreateSpace(ctx context.Context, arg CreateSpaceParams) error 
 }
 
 const declineInvitation = `-- name: DeclineInvitation :one
-SELECT fintrack_decline_invitation($1::uuid) AS declined
+SELECT cashflut_decline_invitation($1::uuid) AS declined
 `
 
 func (q *Queries) DeclineInvitation(ctx context.Context, invitationID uuid.UUID) (bool, error) {
@@ -74,7 +74,7 @@ func (q *Queries) DeclineInvitation(ctx context.Context, invitationID uuid.UUID)
 }
 
 const forgetInvitations = `-- name: ForgetInvitations :exec
-SELECT fintrack_forget_invitations()
+SELECT cashflut_forget_invitations()
 `
 
 func (q *Queries) ForgetInvitations(ctx context.Context) error {
@@ -188,7 +188,7 @@ func (q *Queries) InsertInvitation(ctx context.Context, arg InsertInvitationPara
 }
 
 const leaveSpace = `-- name: LeaveSpace :exec
-SELECT fintrack_leave_space($1::uuid)
+SELECT cashflut_leave_space($1::uuid)
 `
 
 func (q *Queries) LeaveSpace(ctx context.Context, spaceID uuid.UUID) error {
@@ -279,7 +279,7 @@ const listReceivedInvitations = `-- name: ListReceivedInvitations :many
 SELECT id::uuid AS id, space_id::uuid AS space_id, space_name::text AS space_name,
        invited_by_name::text AS invited_by_name, invited_by_email::text AS invited_by_email,
        expires_at::timestamptz AS expires_at
-FROM fintrack_open_invitations()
+FROM cashflut_open_invitations()
 `
 
 type ListReceivedInvitationsRow struct {

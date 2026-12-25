@@ -3,7 +3,7 @@
 // The pure parts of web push: the key, the body of a subscription, the state of the switch and what
 // this device stored.
 
-import type { PushSubscriptionInput, Language } from '@fintrack/api-client'
+import type { PushSubscriptionInput, Language } from '@cashflut/api-client'
 
 /** The VAPID key of the API, base64url, as the bytes the browser wants. */
 export function keyToBytes(key: string): Uint8Array<ArrayBuffer> {
@@ -70,7 +70,7 @@ export function pushState(env: PushEnvironment, key: string | null, subscribed: 
   return subscribed ? 'on' : 'off'
 }
 
-export const storageKey = 'fintrack-push-subscription'
+export const storageKey = 'cashflut-push-subscription'
 
 /** The subscription of this device: its id on the server, the person and the language it has. */
 export interface StoredSubscription {

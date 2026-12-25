@@ -54,7 +54,7 @@ export default defineNuxtConfig({
     // First visit: the path, then the stored choice, then the browser, then the default.
     detectBrowserLanguage: {
       useCookie: true,
-      cookieKey: 'fintrack_locale',
+      cookieKey: 'cashflut_locale',
       // Secure outside development. The development server runs on plain http.
       cookieSecure: !import.meta.dev,
       redirectOn: 'root',

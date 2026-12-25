@@ -4,7 +4,7 @@
 import unittest
 from pathlib import Path
 
-README = Path(__file__).resolve().parent.parent / "charts" / "fintrack" / "README.md"
+README = Path(__file__).resolve().parent.parent / "charts" / "cashflut" / "README.md"
 
 
 class Values(unittest.TestCase):

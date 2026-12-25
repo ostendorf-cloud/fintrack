@@ -753,7 +753,7 @@ type BankConnection struct {
 	// Examples: 2026-01-15T08:00:00Z
 	NextSyncPossibleAt *time.Time `json:"next_sync_possible_at"`
 
-	// State pending: no consent yet. active: fintrack can read. expired: the consent ended. revoked: the bank closed it.
+	// State pending: no consent yet. active: Cashflut can read. expired: the consent ended. revoked: the bank closed it.
 	State ConnectionState `json:"state"`
 }
 
@@ -1058,7 +1058,7 @@ type CategoryUpdate struct {
 	Name *string `json:"name"`
 }
 
-// ConnectionState pending: no consent yet. active: fintrack can read. expired: the consent ended. revoked: the bank closed it.
+// ConnectionState pending: no consent yet. active: Cashflut can read. expired: the consent ended. revoked: the bank closed it.
 type ConnectionState string
 
 // Contract A contract with its current amount and due date.
@@ -1633,7 +1633,7 @@ type ExportConnection struct {
 	// Examples: 2026-01-15T08:00:00Z
 	LastSyncedAt *time.Time `json:"last_synced_at"`
 
-	// State pending: no consent yet. active: fintrack can read. expired: the consent ended. revoked: the bank closed it.
+	// State pending: no consent yet. active: Cashflut can read. expired: the consent ended. revoked: the bank closed it.
 	State ConnectionState `json:"state"`
 }
 

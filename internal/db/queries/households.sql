@@ -1,10 +1,10 @@
 -- SPDX-License-Identifier: Elastic-2.0
 
 -- name: CreateSpace :exec
-SELECT fintrack_create_space(@space_id::uuid, @member_id::uuid, @kind::text, @name::text);
+SELECT cashflut_create_space(@space_id::uuid, @member_id::uuid, @kind::text, @name::text);
 
 -- name: LeaveSpace :exec
-SELECT fintrack_leave_space(@space_id::uuid);
+SELECT cashflut_leave_space(@space_id::uuid);
 
 -- name: GetSpaceOfUser :one
 SELECT s.id, s.name, s.kind FROM spaces s
@@ -59,13 +59,13 @@ WHERE id = @id AND space_id = @space_id AND state = 'open';
 SELECT id::uuid AS id, space_id::uuid AS space_id, space_name::text AS space_name,
        invited_by_name::text AS invited_by_name, invited_by_email::text AS invited_by_email,
        expires_at::timestamptz AS expires_at
-FROM fintrack_open_invitations();
+FROM cashflut_open_invitations();
 
 -- name: AcceptInvitation :one
-SELECT fintrack_accept_invitation(@invitation_id::uuid, @member_id::uuid) AS space_id;
+SELECT cashflut_accept_invitation(@invitation_id::uuid, @member_id::uuid) AS space_id;
 
 -- name: DeclineInvitation :one
-SELECT fintrack_decline_invitation(@invitation_id::uuid) AS declined;
+SELECT cashflut_decline_invitation(@invitation_id::uuid) AS declined;
 
 -- name: ForgetInvitations :exec
-SELECT fintrack_forget_invitations();
+SELECT cashflut_forget_invitations();

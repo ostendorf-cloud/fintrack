@@ -11,8 +11,8 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 
-	"github.com/ostendorf-cloud/fintrack/internal/fault"
-	"github.com/ostendorf-cloud/fintrack/internal/importer"
+	"github.com/ostendorf-cloud/cashflut/internal/fault"
+	"github.com/ostendorf-cloud/cashflut/internal/importer"
 )
 
 const iban = "DE89370400440532013000"

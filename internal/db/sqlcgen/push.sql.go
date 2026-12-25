@@ -136,7 +136,7 @@ func (q *Queries) DeletePushSubscriptionsOfUser(ctx context.Context, userID uuid
 }
 
 const listPeopleWithDevices = `-- name: ListPeopleWithDevices :many
-SELECT id::uuid AS id FROM fintrack_people_with_devices() AS id
+SELECT id::uuid AS id FROM cashflut_people_with_devices() AS id
 `
 
 // Without a person: who has a device that takes notifications.

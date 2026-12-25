@@ -29,7 +29,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PROGRAM = "fintrack"
+PROGRAM = "cashflut"
 IMAGE = f"localhost/{PROGRAM}-api:check"
 HTTP_PORT = 8080
 METRICS_PORT = 9090
@@ -52,16 +52,16 @@ DATABASE_IMAGE = (
 ROLES = ROOT / "build" / "postgres" / "roles.sql"
 # The settings the server needs to start. The values are made up: the check signs nobody in.
 SETTINGS = {
-    "FINTRACK_DATABASE_URL": f"postgres://fintrack_app:fintrack_app@{DATABASE}:5432/fintrack?sslmode=disable",
-    "FINTRACK_MIGRATE_DATABASE_URL": f"postgres://fintrack:fintrack@{DATABASE}:5432/fintrack?sslmode=disable",
-    "FINTRACK_PUBLIC_URL": "http://localhost:8080",
-    "FINTRACK_APP_URL": "http://localhost:3000",
-    "FINTRACK_ALLOWED_HOSTS": "127.0.0.1",
-    "FINTRACK_OIDC_ISSUER": "http://localhost:1",
-    "FINTRACK_OIDC_CLIENT_ID": "check",
-    "FINTRACK_OIDC_CLIENT_SECRET": "check",
-    "FINTRACK_ALLOWED_EMAILS": "user@example.com",
-    "FINTRACK_SECRETS_ENCRYPTION_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "CASHFLUT_DATABASE_URL": f"postgres://cashflut_app:cashflut_app@{DATABASE}:5432/cashflut?sslmode=disable",
+    "CASHFLUT_MIGRATE_DATABASE_URL": f"postgres://cashflut:cashflut@{DATABASE}:5432/cashflut?sslmode=disable",
+    "CASHFLUT_PUBLIC_URL": "http://localhost:8080",
+    "CASHFLUT_APP_URL": "http://localhost:3000",
+    "CASHFLUT_ALLOWED_HOSTS": "127.0.0.1",
+    "CASHFLUT_OIDC_ISSUER": "http://localhost:1",
+    "CASHFLUT_OIDC_CLIENT_ID": "check",
+    "CASHFLUT_OIDC_CLIENT_SECRET": "check",
+    "CASHFLUT_ALLOWED_EMAILS": "user@example.com",
+    "CASHFLUT_SECRETS_ENCRYPTION_KEY": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 }
 
 
@@ -100,8 +100,8 @@ def hardened_run_command(
 def database_command(engine: str) -> list[str]:
     return [
         engine, "run", "--detach", "--name", DATABASE, "--network", NETWORK,
-        "--env", "POSTGRES_USER=fintrack", "--env", "POSTGRES_PASSWORD=fintrack",
-        "--env", "POSTGRES_DB=fintrack",
+        "--env", "POSTGRES_USER=cashflut", "--env", "POSTGRES_PASSWORD=cashflut",
+        "--env", "POSTGRES_DB=cashflut",
         "--volume", f"{ROLES}:/docker-entrypoint-initdb.d/roles.sql:ro", DATABASE_IMAGE,
     ]  # fmt: skip
 

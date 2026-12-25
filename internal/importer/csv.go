@@ -16,7 +16,7 @@ import (
 
 	"golang.org/x/text/encoding/charmap"
 
-	"github.com/ostendorf-cloud/fintrack/internal/fault"
+	"github.com/ostendorf-cloud/cashflut/internal/fault"
 )
 
 const (

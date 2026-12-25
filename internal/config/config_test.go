@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/ostendorf-cloud/fintrack/internal/config"
+	"github.com/ostendorf-cloud/cashflut/internal/config"
 )
 
 func env(values map[string]string) config.Getenv {
@@ -40,11 +40,11 @@ func TestLoad(t *testing.T) {
 		{
 			name: "every setting",
 			env: map[string]string{
-				"FINTRACK_LISTEN_ADDR":          "127.0.0.1:8081",
-				"FINTRACK_METRICS_ADDR":         "127.0.0.1:9091",
-				"FINTRACK_LOG_LEVEL":            "DEBUG",
-				"FINTRACK_SHUTDOWN_TIMEOUT":     "3s",
-				"FINTRACK_SHUTDOWN_DRAIN_DELAY": "500ms",
+				"CASHFLUT_LISTEN_ADDR":          "127.0.0.1:8081",
+				"CASHFLUT_METRICS_ADDR":         "127.0.0.1:9091",
+				"CASHFLUT_LOG_LEVEL":            "DEBUG",
+				"CASHFLUT_SHUTDOWN_TIMEOUT":     "3s",
+				"CASHFLUT_SHUTDOWN_DRAIN_DELAY": "500ms",
 			},
 			want: config.Config{
 				ListenAddr:         "127.0.0.1:8081",
@@ -56,7 +56,7 @@ func TestLoad(t *testing.T) {
 		},
 		{
 			name: "empty values use the defaults",
-			env:  map[string]string{"FINTRACK_LISTEN_ADDR": "", "FINTRACK_LOG_LEVEL": ""},
+			env:  map[string]string{"CASHFLUT_LISTEN_ADDR": "", "CASHFLUT_LOG_LEVEL": ""},
 			want: config.Config{
 				ListenAddr:      ":8080",
 				MetricsAddr:     ":9090",
@@ -87,14 +87,14 @@ func TestLoadRejects(t *testing.T) {
 		env  map[string]string
 		want string
 	}{
-		{"listen address without a port", map[string]string{"FINTRACK_LISTEN_ADDR": "localhost"}, "FINTRACK_LISTEN_ADDR"},
-		{"metrics address without a port", map[string]string{"FINTRACK_METRICS_ADDR": "9090"}, "FINTRACK_METRICS_ADDR"},
-		{"same address twice", map[string]string{"FINTRACK_LISTEN_ADDR": ":7000", "FINTRACK_METRICS_ADDR": ":7000"}, "must differ"},
-		{"unknown level", map[string]string{"FINTRACK_LOG_LEVEL": "loud"}, "FINTRACK_LOG_LEVEL"},
-		{"timeout that is no duration", map[string]string{"FINTRACK_SHUTDOWN_TIMEOUT": "soon"}, "FINTRACK_SHUTDOWN_TIMEOUT"},
-		{"timeout of zero", map[string]string{"FINTRACK_SHUTDOWN_TIMEOUT": "0s"}, "FINTRACK_SHUTDOWN_TIMEOUT"},
-		{"drain delay below zero", map[string]string{"FINTRACK_SHUTDOWN_DRAIN_DELAY": "-1s"}, "FINTRACK_SHUTDOWN_DRAIN_DELAY"},
-		{"drain delay too long", map[string]string{"FINTRACK_SHUTDOWN_DRAIN_DELAY": "2h"}, "FINTRACK_SHUTDOWN_DRAIN_DELAY"},
+		{"listen address without a port", map[string]string{"CASHFLUT_LISTEN_ADDR": "localhost"}, "CASHFLUT_LISTEN_ADDR"},
+		{"metrics address without a port", map[string]string{"CASHFLUT_METRICS_ADDR": "9090"}, "CASHFLUT_METRICS_ADDR"},
+		{"same address twice", map[string]string{"CASHFLUT_LISTEN_ADDR": ":7000", "CASHFLUT_METRICS_ADDR": ":7000"}, "must differ"},
+		{"unknown level", map[string]string{"CASHFLUT_LOG_LEVEL": "loud"}, "CASHFLUT_LOG_LEVEL"},
+		{"timeout that is no duration", map[string]string{"CASHFLUT_SHUTDOWN_TIMEOUT": "soon"}, "CASHFLUT_SHUTDOWN_TIMEOUT"},
+		{"timeout of zero", map[string]string{"CASHFLUT_SHUTDOWN_TIMEOUT": "0s"}, "CASHFLUT_SHUTDOWN_TIMEOUT"},
+		{"drain delay below zero", map[string]string{"CASHFLUT_SHUTDOWN_DRAIN_DELAY": "-1s"}, "CASHFLUT_SHUTDOWN_DRAIN_DELAY"},
+		{"drain delay too long", map[string]string{"CASHFLUT_SHUTDOWN_DRAIN_DELAY": "2h"}, "CASHFLUT_SHUTDOWN_DRAIN_DELAY"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -109,8 +109,8 @@ func TestLoadRejects(t *testing.T) {
 
 func TestLoadReportsEveryProblem(t *testing.T) {
 	t.Parallel()
-	_, err := config.Load(env(map[string]string{"FINTRACK_LOG_LEVEL": "loud", "FINTRACK_SHUTDOWN_TIMEOUT": "soon"}))
-	if err == nil || !strings.Contains(err.Error(), "FINTRACK_LOG_LEVEL") || !strings.Contains(err.Error(), "FINTRACK_SHUTDOWN_TIMEOUT") {
+	_, err := config.Load(env(map[string]string{"CASHFLUT_LOG_LEVEL": "loud", "CASHFLUT_SHUTDOWN_TIMEOUT": "soon"}))
+	if err == nil || !strings.Contains(err.Error(), "CASHFLUT_LOG_LEVEL") || !strings.Contains(err.Error(), "CASHFLUT_SHUTDOWN_TIMEOUT") {
 		t.Errorf("Load() error = %v, want both settings named", err)
 	}
 }

@@ -14,7 +14,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/uuid"
 
-	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
+	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
 )
 
 const (

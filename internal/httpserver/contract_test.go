@@ -13,7 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
+	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
 )
 
 // pay enters a payment by hand.

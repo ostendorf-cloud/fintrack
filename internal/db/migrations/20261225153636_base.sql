@@ -2,7 +2,7 @@
 
 -- +goose Up
 
--- The server reads and writes through the role fintrack_app, which owns nothing and does not bypass
+-- The server reads and writes through the role cashflut_app, which owns nothing and does not bypass
 -- row-level security. The role is made by the operator. The role that runs this migration owns the
 -- tables and the SECURITY DEFINER functions, which therefore have to bypass the policies.
 -- +goose StatementBegin
@@ -11,8 +11,8 @@ BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = current_user AND (rolsuper OR rolbypassrls)) THEN
         RAISE EXCEPTION 'the migration role % needs SUPERUSER or BYPASSRLS', current_user;
     END IF;
-    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'fintrack_app') THEN
-        RAISE EXCEPTION 'the role fintrack_app does not exist: create it first';
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'cashflut_app') THEN
+        RAISE EXCEPTION 'the role cashflut_app does not exist: create it first';
     END IF;
 END
 $$;
@@ -227,29 +227,29 @@ CREATE INDEX sync_runs_queue_idx ON sync_runs (created_at) WHERE state IN ('queu
 
 -- The person of the transaction. NULLIF matters: after a transaction that set the value, a pooled
 -- connection answers '' and not NULL, and ''::uuid fails. With NULL no row matches.
-CREATE FUNCTION fintrack_current_user() RETURNS uuid
+CREATE FUNCTION cashflut_current_user() RETURNS uuid
 LANGUAGE sql STABLE
 AS $$ SELECT NULLIF(current_setting('app.user_id', true), '')::uuid $$;
 
 -- The spaces of that person. It reads space_members with the rights of the owner, so the policy of
 -- space_members can use it.
-CREATE FUNCTION fintrack_current_spaces() RETURNS SETOF uuid
+CREATE FUNCTION cashflut_current_spaces() RETURNS SETOF uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
-AS $$ SELECT m.space_id FROM public.space_members m WHERE m.user_id = public.fintrack_current_user() $$;
+AS $$ SELECT m.space_id FROM public.space_members m WHERE m.user_id = public.cashflut_current_user() $$;
 
--- The only ways into and out of a space. fintrack_app has no INSERT and no DELETE on spaces and
+-- The only ways into and out of a space. cashflut_app has no INSERT and no DELETE on spaces and
 -- space_members, so nobody joins a space by its id and nobody removes another member.
 -- +goose StatementBegin
-CREATE FUNCTION fintrack_create_space(p_space_id uuid, p_member_id uuid, p_kind text, p_name text) RETURNS void
+CREATE FUNCTION cashflut_create_space(p_space_id uuid, p_member_id uuid, p_kind text, p_name text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
 BEGIN
-    IF public.fintrack_current_user() IS NULL THEN
+    IF public.cashflut_current_user() IS NULL THEN
         RAISE EXCEPTION 'no current user';
     END IF;
     INSERT INTO public.spaces (id, kind, name) VALUES (p_space_id, p_kind, p_name);
     INSERT INTO public.space_members (id, space_id, kind, user_id)
-    VALUES (p_member_id, p_space_id, p_kind, public.fintrack_current_user());
+    VALUES (p_member_id, p_space_id, p_kind, public.cashflut_current_user());
 END
 $$;
 -- +goose StatementEnd
@@ -257,12 +257,12 @@ $$;
 -- Removes the current person from a space, and the space with its invitations when nobody is left.
 -- The foreign keys refuse it while the person still manages an account or holds a share there.
 -- +goose StatementBegin
-CREATE FUNCTION fintrack_leave_space(p_space_id uuid) RETURNS void
+CREATE FUNCTION cashflut_leave_space(p_space_id uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
 BEGIN
     PERFORM 1 FROM public.spaces WHERE id = p_space_id FOR UPDATE;
-    DELETE FROM public.space_members WHERE space_id = p_space_id AND user_id = public.fintrack_current_user();
+    DELETE FROM public.space_members WHERE space_id = p_space_id AND user_id = public.cashflut_current_user();
     IF FOUND AND NOT EXISTS (SELECT FROM public.space_members WHERE space_id = p_space_id) THEN
         DELETE FROM public.spaces WHERE id = p_space_id;
     END IF;
@@ -270,11 +270,11 @@ END
 $$;
 -- +goose StatementEnd
 
-CREATE FUNCTION fintrack_current_email() RETURNS text
+CREATE FUNCTION cashflut_current_email() RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
-AS $$ SELECT lower(u.email) FROM public.users u WHERE u.id = public.fintrack_current_user() $$;
+AS $$ SELECT lower(u.email) FROM public.users u WHERE u.id = public.cashflut_current_user() $$;
 
-CREATE FUNCTION fintrack_open_invitations()
+CREATE FUNCTION cashflut_open_invitations()
 RETURNS TABLE (id uuid, space_id uuid, space_name text, invited_by_name text, invited_by_email text, expires_at timestamptz)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
@@ -282,14 +282,14 @@ AS $$
     FROM public.household_invitations i
     JOIN public.spaces s ON s.id = i.space_id
     JOIN public.users u ON u.id = i.invited_by
-    WHERE i.email = public.fintrack_current_email() AND i.state = 'open' AND i.expires_at > now()
+    WHERE i.email = public.cashflut_current_email() AND i.state = 'open' AND i.expires_at > now()
     ORDER BY i.created_at, i.id
     LIMIT 50
 $$;
 
 -- Returns the joined space, or NULL when there is no open invitation for the current person.
 -- +goose StatementBegin
-CREATE FUNCTION fintrack_accept_invitation(p_invitation_id uuid, p_member_id uuid) RETURNS uuid
+CREATE FUNCTION cashflut_accept_invitation(p_invitation_id uuid, p_member_id uuid) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
 DECLARE
@@ -302,11 +302,11 @@ BEGIN
     FOR UPDATE OF s;
     UPDATE public.household_invitations SET state = 'accepted', updated_at = now()
     WHERE id = p_invitation_id AND state = 'open' AND expires_at > now()
-      AND email = public.fintrack_current_email()
+      AND email = public.cashflut_current_email()
     RETURNING space_id INTO joined;
     IF joined IS NOT NULL THEN
         INSERT INTO public.space_members (id, space_id, kind, user_id)
-        VALUES (p_member_id, joined, 'household', public.fintrack_current_user());
+        VALUES (p_member_id, joined, 'household', public.cashflut_current_user());
     END IF;
     RETURN joined;
 END
@@ -314,29 +314,29 @@ $$;
 -- +goose StatementEnd
 
 -- +goose StatementBegin
-CREATE FUNCTION fintrack_decline_invitation(p_invitation_id uuid) RETURNS boolean
+CREATE FUNCTION cashflut_decline_invitation(p_invitation_id uuid) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
 BEGIN
     UPDATE public.household_invitations SET state = 'declined', updated_at = now()
     WHERE id = p_invitation_id AND state = 'open' AND expires_at > now()
-      AND email = public.fintrack_current_email();
+      AND email = public.cashflut_current_email();
     RETURN FOUND;
 END
 $$;
 -- +goose StatementEnd
 
 -- For the deletion of an account: the invitations to the own address and the ones the person sent.
-CREATE FUNCTION fintrack_forget_invitations() RETURNS void
+CREATE FUNCTION cashflut_forget_invitations() RETURNS void
 LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
     DELETE FROM public.household_invitations
-    WHERE email = public.fintrack_current_email() OR invited_by = public.fintrack_current_user()
+    WHERE email = public.cashflut_current_email() OR invited_by = public.cashflut_current_user()
 $$;
 
 -- The worker knows no person before it has a run. It learns only the run and its person, and does
 -- the rest under row-level security.
-CREATE FUNCTION fintrack_claim_sync_run(p_lease_seconds integer)
+CREATE FUNCTION cashflut_claim_sync_run(p_lease_seconds integer)
 RETURNS TABLE (id uuid, user_id uuid)
 LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
@@ -362,14 +362,14 @@ BEGIN
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
         EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
         EXECUTE format(
-            'CREATE POLICY owner ON %I USING (user_id = fintrack_current_user()) WITH CHECK (user_id = fintrack_current_user())',
+            'CREATE POLICY owner ON %I USING (user_id = cashflut_current_user()) WITH CHECK (user_id = cashflut_current_user())',
             t);
     END LOOP;
     FOREACH t IN ARRAY ARRAY['space_members', 'household_invitations', 'accounts', 'account_shares', 'balances', 'transactions'] LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
         EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
         EXECUTE format(
-            'CREATE POLICY member ON %I USING (space_id IN (SELECT fintrack_current_spaces())) WITH CHECK (space_id IN (SELECT fintrack_current_spaces()))',
+            'CREATE POLICY member ON %I USING (space_id IN (SELECT cashflut_current_spaces())) WITH CHECK (space_id IN (SELECT cashflut_current_spaces()))',
             t);
     END LOOP;
 END
@@ -379,15 +379,15 @@ $$;
 ALTER TABLE spaces ENABLE ROW LEVEL SECURITY;
 ALTER TABLE spaces FORCE ROW LEVEL SECURITY;
 CREATE POLICY member ON spaces
-    USING (id IN (SELECT fintrack_current_spaces())) WITH CHECK (id IN (SELECT fintrack_current_spaces()));
+    USING (id IN (SELECT cashflut_current_spaces())) WITH CHECK (id IN (SELECT cashflut_current_spaces()));
 
 -- A later migration needs no grant: the default privileges cover the tables it adds.
-GRANT USAGE ON SCHEMA public TO fintrack_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO fintrack_app;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO fintrack_app;
-REVOKE INSERT, UPDATE, DELETE ON goose_db_version FROM fintrack_app;
-REVOKE INSERT, UPDATE, DELETE ON spaces, space_members FROM fintrack_app;
-GRANT UPDATE (name, updated_at) ON spaces TO fintrack_app;
+GRANT USAGE ON SCHEMA public TO cashflut_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO cashflut_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO cashflut_app;
+REVOKE INSERT, UPDATE, DELETE ON goose_db_version FROM cashflut_app;
+REVOKE INSERT, UPDATE, DELETE ON spaces, space_members FROM cashflut_app;
+GRANT UPDATE (name, updated_at) ON spaces TO cashflut_app;
 
 -- +goose StatementBegin
 DO $$
@@ -395,13 +395,13 @@ DECLARE
     f text;
 BEGIN
     FOREACH f IN ARRAY ARRAY[
-        'fintrack_current_user()', 'fintrack_current_spaces()', 'fintrack_create_space(uuid, uuid, text, text)',
-        'fintrack_leave_space(uuid)', 'fintrack_current_email()', 'fintrack_open_invitations()',
-        'fintrack_accept_invitation(uuid, uuid)', 'fintrack_decline_invitation(uuid)', 'fintrack_forget_invitations()',
-        'fintrack_claim_sync_run(integer)'
+        'cashflut_current_user()', 'cashflut_current_spaces()', 'cashflut_create_space(uuid, uuid, text, text)',
+        'cashflut_leave_space(uuid)', 'cashflut_current_email()', 'cashflut_open_invitations()',
+        'cashflut_accept_invitation(uuid, uuid)', 'cashflut_decline_invitation(uuid)', 'cashflut_forget_invitations()',
+        'cashflut_claim_sync_run(integer)'
     ] LOOP
         EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
-        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO fintrack_app', f);
+        EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO cashflut_app', f);
     END LOOP;
 END
 $$;
@@ -409,20 +409,20 @@ $$;
 
 -- +goose Down
 
-ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLES FROM fintrack_app;
-REVOKE ALL ON ALL TABLES IN SCHEMA public FROM fintrack_app;
-REVOKE USAGE ON SCHEMA public FROM fintrack_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE SELECT, INSERT, UPDATE, DELETE ON TABLES FROM cashflut_app;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM cashflut_app;
+REVOKE USAGE ON SCHEMA public FROM cashflut_app;
 
 DROP TABLE sync_runs, transactions, balances, account_shares, account_links, accounts, bank_connections,
     bank_applications, household_invitations, space_members, spaces, login_attempts, web_sessions, users;
 
-DROP FUNCTION fintrack_claim_sync_run(integer);
-DROP FUNCTION fintrack_forget_invitations();
-DROP FUNCTION fintrack_decline_invitation(uuid);
-DROP FUNCTION fintrack_accept_invitation(uuid, uuid);
-DROP FUNCTION fintrack_open_invitations();
-DROP FUNCTION fintrack_current_email();
-DROP FUNCTION fintrack_leave_space(uuid);
-DROP FUNCTION fintrack_create_space(uuid, uuid, text, text);
-DROP FUNCTION fintrack_current_spaces();
-DROP FUNCTION fintrack_current_user();
+DROP FUNCTION cashflut_claim_sync_run(integer);
+DROP FUNCTION cashflut_forget_invitations();
+DROP FUNCTION cashflut_decline_invitation(uuid);
+DROP FUNCTION cashflut_accept_invitation(uuid, uuid);
+DROP FUNCTION cashflut_open_invitations();
+DROP FUNCTION cashflut_current_email();
+DROP FUNCTION cashflut_leave_space(uuid);
+DROP FUNCTION cashflut_create_space(uuid, uuid, text, text);
+DROP FUNCTION cashflut_current_spaces();
+DROP FUNCTION cashflut_current_user();

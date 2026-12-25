@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-// A small stand-in for the fintrack API, for the browser tests. It answers the calls of the web app
+// A small stand-in for the Cashflut API, for the browser tests. It answers the calls of the web app
 // and keeps the changes in memory. It is not a server.
 // `POST /__mock/<action>` changes the data: reset, empty, no-household, invitation, limit, ending,
 // fail and new-transaction. `GET /__mock/sent` returns the body of the last writing request.

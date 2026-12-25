@@ -5,8 +5,8 @@ package worker_test
 import (
 	"testing"
 
-	"github.com/ostendorf-cloud/fintrack/internal/bank"
-	"github.com/ostendorf-cloud/fintrack/internal/worker"
+	"github.com/ostendorf-cloud/cashflut/internal/bank"
+	"github.com/ostendorf-cloud/cashflut/internal/worker"
 )
 
 func TestSourceKey(t *testing.T) {

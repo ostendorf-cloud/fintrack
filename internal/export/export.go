@@ -15,9 +15,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/ostendorf-cloud/fintrack/internal/db"
-	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
-	"github.com/ostendorf-cloud/fintrack/internal/importer"
+	"github.com/ostendorf-cloud/cashflut/internal/db"
+	"github.com/ostendorf-cloud/cashflut/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/cashflut/internal/importer"
 )
 
 // pageRows is how many transactions one query reads.

@@ -21,10 +21,10 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/ostendorf-cloud/fintrack/internal/bank"
-	"github.com/ostendorf-cloud/fintrack/internal/bank/enablebanking"
-	"github.com/ostendorf-cloud/fintrack/internal/bankstub"
-	"github.com/ostendorf-cloud/fintrack/internal/secret"
+	"github.com/ostendorf-cloud/cashflut/internal/bank"
+	"github.com/ostendorf-cloud/cashflut/internal/bank/enablebanking"
+	"github.com/ostendorf-cloud/cashflut/internal/bankstub"
+	"github.com/ostendorf-cloud/cashflut/internal/secret"
 )
 
 var testKey = sync.OnceValue(func() secret.String {

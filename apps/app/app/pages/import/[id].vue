@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { ArrowLeft, CircleAlert } from '@lucide/vue'
-import { ApiError, type CsvMapping, type ImportPreview } from '@fintrack/api-client'
+import { ApiError, type CsvMapping, type ImportPreview } from '@cashflut/api-client'
 
 // Imports a bank file into an account: choose the file, check the columns, look at the preview,
 // import. The file stays in the browser until the import, and the server does not keep it.

@@ -17,25 +17,25 @@ ARG REVISION=unknown
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath \
     -ldflags="-s -w -X main.version=${VERSION} -X main.revision=${REVISION}" \
-    -o /out/fintrack ./cmd/fintrack
+    -o /out/cashflut ./cmd/cashflut
 
 FROM scratch
 
 ARG VERSION=dev
 ARG REVISION=unknown
 
-LABEL org.opencontainers.image.title="fintrack api" \
-      org.opencontainers.image.description="The fintrack API server" \
-      org.opencontainers.image.source="https://github.com/ostendorf-cloud/fintrack" \
+LABEL org.opencontainers.image.title="Cashflut API" \
+      org.opencontainers.image.description="The Cashflut API server" \
+      org.opencontainers.image.source="https://github.com/ostendorf-cloud/cashflut" \
       org.opencontainers.image.licenses="Elastic-2.0" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
 
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=build /usr/share/zoneinfo /usr/share/zoneinfo
-COPY --from=build /out/fintrack /fintrack
+COPY --from=build /out/cashflut /cashflut
 
 USER 65532:65532
 EXPOSE 8080 9090
-ENTRYPOINT ["/fintrack"]
+ENTRYPOINT ["/cashflut"]
 CMD ["serve"]

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { BankConnection } from '@fintrack/api-client'
+import type { BankConnection } from '@cashflut/api-client'
 import { describe, expect, it } from 'vitest'
 import {
   consentNotice,

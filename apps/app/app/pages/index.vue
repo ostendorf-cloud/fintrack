@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { UserPlus } from '@lucide/vue'
-import type { Account } from '@fintrack/api-client'
+import type { Account } from '@cashflut/api-client'
 
 const { t } = useI18n()
 const localePath = useLocalePath()

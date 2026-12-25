@@ -5,9 +5,9 @@ package httpserver
 import (
 	"context"
 
-	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
-	"github.com/ostendorf-cloud/fintrack/internal/fault"
-	"github.com/ostendorf-cloud/fintrack/internal/push"
+	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
+	"github.com/ostendorf-cloud/cashflut/internal/fault"
+	"github.com/ostendorf-cloud/cashflut/internal/push"
 )
 
 func (a *api) GetPushConfig(context.Context, gen.GetPushConfigRequestObject) (gen.GetPushConfigResponseObject, error) {

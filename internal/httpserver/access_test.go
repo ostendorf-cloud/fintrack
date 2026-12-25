@@ -11,9 +11,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
-	"github.com/ostendorf-cloud/fintrack/internal/bankstub"
-	"github.com/ostendorf-cloud/fintrack/internal/connection"
+	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
+	"github.com/ostendorf-cloud/cashflut/internal/bankstub"
+	"github.com/ostendorf-cloud/cashflut/internal/connection"
 )
 
 type route struct{ method, path string }

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import { accountKinds, type AccountKind } from '@fintrack/api-client'
+import { accountKinds, type AccountKind } from '@cashflut/api-client'
 
 // The dialog that adds an account kept by hand, and then opens it.
 const open = defineModel<boolean>('open', { required: true })

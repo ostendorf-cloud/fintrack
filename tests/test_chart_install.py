@@ -99,7 +99,7 @@ class ClusterTest(unittest.TestCase):
 class InstallArgumentsTest(unittest.TestCase):
     def test_points_the_chart_at_the_local_image_and_never_pulls(self) -> None:
         joined = " ".join(chart_install.install_arguments())
-        self.assertIn("api.imageRepository=localhost/fintrack-api", joined)
+        self.assertIn("api.imageRepository=localhost/cashflut-api", joined)
         self.assertIn("app.imageTag=local", joined)
         self.assertIn("api.imagePullPolicy=Never", joined)
 
@@ -193,7 +193,7 @@ class PolicyTest(unittest.TestCase):
         flat = run.flat()
         allowed = next(c for c in flat if "policy-allowed" in c)
         blocked = next(c for c in flat if "policy-blocked" in c)
-        self.assertIn("--namespace fintrack", allowed)
+        self.assertIn("--namespace cashflut", allowed)
         self.assertIn("--namespace default", blocked)
         self.assertIn("healthcheck", blocked)
 
@@ -203,11 +203,11 @@ class PolicyTest(unittest.TestCase):
         flat = run.flat()
         allowed = next(c for c in flat if "database-allowed" in c)
         blocked = next(c for c in flat if "database-blocked" in c)
-        self.assertIn("--namespace fintrack --rm", allowed)
+        self.assertIn("--namespace cashflut --rm", allowed)
         self.assertIn("--namespace default --rm", blocked)
         # Both try for the same bounded time.
         self.assertEqual(allowed.split("sh -c ")[1], blocked.split("sh -c ")[1])
-        self.assertIn("pg_isready -h postgres.fintrack-backing", allowed)
+        self.assertIn("pg_isready -h postgres.cashflut-backing", allowed)
 
     def test_a_database_that_admits_everyone_fails_the_check(self) -> None:
         class Open(Recorder):
@@ -275,10 +275,10 @@ class BackingTest(unittest.TestCase):
         run.go()
         secrets = [c for c in run.flat() if "create secret generic" in c]
         self.assertEqual(len(secrets), 4)
-        server = next(c for c in secrets if "generic fintrack-database " in c)
-        owner = next(c for c in secrets if "generic fintrack-database-owner " in c)
-        self.assertIn("//fintrack_app:", server)
-        self.assertIn("//fintrack:", owner)
+        server = next(c for c in secrets if "generic cashflut-database " in c)
+        owner = next(c for c in secrets if "generic cashflut-database-owner " in c)
+        self.assertIn("//cashflut_app:", server)
+        self.assertIn("//cashflut:", owner)
 
     def test_the_roles_exist_before_the_database_starts(self) -> None:
         run = Recorder()
@@ -287,7 +287,7 @@ class BackingTest(unittest.TestCase):
         roles = next(i for i, c in enumerate(flat) if "create configmap postgres-roles" in c)
         apply = next(i for i, c in enumerate(flat) if "backing-fixture.yaml" in c)
         self.assertLess(roles, apply)
-        self.assertIn("--namespace fintrack-backing", flat[apply])
+        self.assertIn("--namespace cashflut-backing", flat[apply])
         self.assertTrue(chart_install.ROLES_FILE.is_file())
 
 

@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
+	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
 )
 
 // healthz says the process lives. It checks nothing else.

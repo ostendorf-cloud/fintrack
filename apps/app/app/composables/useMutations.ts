@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 import { useMutation, useQueryCache } from '@pinia/colada'
-import type { CsvMapping, Language, Schemas } from '@fintrack/api-client'
+import type { CsvMapping, Language, Schemas } from '@cashflut/api-client'
 
 /** Every change the app makes. A change refreshes the reads it touches. */
 export function useMutations() {

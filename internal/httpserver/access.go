@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
-	"github.com/ostendorf-cloud/fintrack/internal/auth"
-	"github.com/ostendorf-cloud/fintrack/internal/connection"
+	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
+	"github.com/ostendorf-cloud/cashflut/internal/auth"
+	"github.com/ostendorf-cloud/cashflut/internal/connection"
 )
 
 // publicRoutes need no session before they run. Every route that is not listed here needs one.

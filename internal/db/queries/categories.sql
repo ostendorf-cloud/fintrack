@@ -5,11 +5,11 @@
 -- transfers. A manual value stays, and so does a transfer that was recognized once: the other
 -- account may be gone. Run it as a member of the space.
 WITH own AS (
-    SELECT DISTINCT fintrack_iban(a.iban) AS iban FROM accounts a
+    SELECT DISTINCT cashflut_iban(a.iban) AS iban FROM accounts a
     WHERE a.iban <> '' AND (a.space_id = @space_id
         OR EXISTS (SELECT 1 FROM spaces s WHERE s.id = @space_id AND s.kind = 'personal'))
 ), contributions AS (
-    SELECT c.id FROM fintrack_household_contributions(@space_id) AS c (id)
+    SELECT c.id FROM cashflut_household_contributions(@space_id) AS c (id)
 ), sorted AS (
     SELECT t.id, COALESCE(r.category_id, k.id) AS category_id,
            CASE WHEN r.category_id IS NOT NULL THEN 'rule' WHEN k.id IS NOT NULL THEN 'transfer' END AS source
@@ -19,7 +19,7 @@ WITH own AS (
         SELECT cr.category_id FROM category_rules cr
         WHERE cr.space_id = t.space_id
           AND (cr.counterparty IS NULL OR strpos(lower(t.counterparty_name), lower(cr.counterparty)) > 0)
-          AND (cr.counterparty_iban IS NULL OR fintrack_iban(t.counterparty_iban) = cr.counterparty_iban)
+          AND (cr.counterparty_iban IS NULL OR cashflut_iban(t.counterparty_iban) = cr.counterparty_iban)
           AND (cr.purpose IS NULL OR strpos(lower(t.purpose), lower(cr.purpose)) > 0)
           AND (cr.amount_min IS NULL OR abs(t.amount) >= cr.amount_min)
           AND (cr.amount_max IS NULL OR abs(t.amount) <= cr.amount_max)
@@ -28,8 +28,8 @@ WITH own AS (
         LIMIT 1
     ) r ON true
     LEFT JOIN categories k ON k.space_id = t.space_id AND k.key = CASE
-        WHEN t.counterparty_iban = '' OR fintrack_iban(t.counterparty_iban) = fintrack_iban(COALESCE(a.iban, '')) THEN NULL
-        WHEN fintrack_iban(t.counterparty_iban) IN (SELECT own.iban FROM own) THEN 'transfers'
+        WHEN t.counterparty_iban = '' OR cashflut_iban(t.counterparty_iban) = cashflut_iban(COALESCE(a.iban, '')) THEN NULL
+        WHEN cashflut_iban(t.counterparty_iban) IN (SELECT own.iban FROM own) THEN 'transfers'
         WHEN t.id IN (SELECT contributions.id FROM contributions) THEN 'contributions'
     END
     WHERE t.space_id = @space_id AND t.category_source IS DISTINCT FROM 'manual'
@@ -148,7 +148,7 @@ FROM transactions t
 JOIN category_rules cr ON cr.space_id = t.space_id AND cr.id = @rule_id
 WHERE t.space_id = @space_id
   AND (cr.counterparty IS NULL OR strpos(lower(t.counterparty_name), lower(cr.counterparty)) > 0)
-  AND (cr.counterparty_iban IS NULL OR fintrack_iban(t.counterparty_iban) = cr.counterparty_iban)
+  AND (cr.counterparty_iban IS NULL OR cashflut_iban(t.counterparty_iban) = cr.counterparty_iban)
   AND (cr.purpose IS NULL OR strpos(lower(t.purpose), lower(cr.purpose)) > 0)
   AND (cr.amount_min IS NULL OR abs(t.amount) >= cr.amount_min)
   AND (cr.amount_max IS NULL OR abs(t.amount) <= cr.amount_max)

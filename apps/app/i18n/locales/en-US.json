@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "fintrack"
+    "name": "Cashflut"
   },
   "a11y": {
     "skip": "Skip to the content"
@@ -126,7 +126,7 @@
       "currencyHint": "Three letters, for example EUR.",
       "currencyInvalid": "Enter three letters, for example EUR.",
       "iban": "IBAN",
-      "ibanHint": "Optional. With an IBAN, fintrack refuses files of another account.",
+      "ibanHint": "Optional. With an IBAN, Cashflut refuses files of another account.",
       "ibanInvalid": "This is no valid IBAN. Check it or leave the field empty.",
       "balance": "Balance today",
       "balanceHint": "What the account holds now. Put a minus in front of a debt.",
@@ -161,7 +161,7 @@
     },
     "delete": {
       "title": "Delete the account",
-      "text": "Removes this account with its balances and transactions from fintrack. An account at a bank is not touched.",
+      "text": "Removes this account with its balances and transactions from Cashflut. An account at a bank is not touched.",
       "connected": "A bank connection still reads this account. Remove the connection first, then you can delete the account.",
       "toBankAccess": "Go to Bank access",
       "action": "Delete account",
@@ -300,7 +300,7 @@
     },
     "invite": {
       "title": "Invite a person",
-      "text": "Enter the address the person signs in with. fintrack sends no email, so tell them yourself. They see the invitation after signing in. It is valid for 14 days.",
+      "text": "Enter the address the person signs in with. Cashflut sends no email, so tell them yourself. They see the invitation after signing in. It is valid for 14 days.",
       "field": "Email address",
       "invalid": "Enter an email address such as alex{'@'}example.com.",
       "action": "Invite",
@@ -337,7 +337,7 @@
   },
   "banks": {
     "title": "Bank access",
-    "description": "fintrack reads your accounts through your own application at Enable Banking. It can only read, never pay.",
+    "description": "Cashflut reads your accounts through your own application at Enable Banking. It can only read, never pay.",
     "steps": {
       "register": "Register a production application at Enable Banking with this redirect address.",
       "site": "Open Enable Banking",
@@ -351,7 +351,7 @@
       "id": "Application ID",
       "added": "Added",
       "key": "Private key file",
-      "keyHint": "The .pem file you got when you registered the application. fintrack stores the key encrypted and never shows it.",
+      "keyHint": "The .pem file you got when you registered the application. Cashflut stores the key encrypted and never shows it.",
       "keyMissing": "Choose the file with the private key.",
       "keyInvalid": "This file holds no private key. Choose the .pem file of the application.",
       "save": "Save application",
@@ -359,7 +359,7 @@
       "delete": "Delete application",
       "deleted": "The application is deleted.",
       "confirmTitle": "Delete the application?",
-      "confirmText": "fintrack deletes the stored key. To connect a bank again, you enter the application once more."
+      "confirmText": "Cashflut deletes the stored key. To connect a bank again, you enter the application once more."
     },
     "add": {
       "title": "Add a connection",
@@ -395,20 +395,20 @@
       "confirmText": "The consent ends and nothing new is read. Accounts and transactions stay.",
       "nextRun": "Next run",
       "nextRunSoon": "Within a minute",
-      "ending": "The consent ends on {time}. Renew it now, so that fintrack keeps reading this bank."
+      "ending": "The consent ends on {time}. Renew it now, so that Cashflut keeps reading this bank."
     },
     "syncError": {
       "consentExpired": "The consent has expired. Renew it.",
       "consentRevoked": "The bank closed the consent. Renew it.",
-      "consentRenewed": "The consent was renewed during this run. fintrack reads again with the next run.",
-      "bankRateLimited": "The bank refuses more requests for now. fintrack tries again 6 hours later.",
-      "bankUnavailable": "The bank did not answer. fintrack tries again with the next run.",
-      "internal": "Something went wrong in fintrack. It tries again with the next run."
+      "consentRenewed": "The consent was renewed during this run. Cashflut reads again with the next run.",
+      "bankRateLimited": "The bank refuses more requests for now. Cashflut tries again 6 hours later.",
+      "bankUnavailable": "The bank did not answer. Cashflut tries again with the next run.",
+      "internal": "Something went wrong in Cashflut. It tries again with the next run."
     },
     "consent": {
       "label": "Consent of your banks",
       "ending": "{bank}: the consent ends on {time}. Renew it now.",
-      "ended": "{bank}: the consent has ended. fintrack reads nothing new until you renew it.",
+      "ended": "{bank}: the consent has ended. Cashflut reads nothing new until you renew it.",
       "action": "Open Bank access"
     }
   },
@@ -443,7 +443,7 @@
     },
     "delete": {
       "title": "Delete your account",
-      "text": "Deletes everything fintrack holds about you.",
+      "text": "Deletes everything Cashflut holds about you.",
       "action": "Delete account",
       "confirmTitle": "Delete your account?",
       "confirmText": "The account {email} is deleted with its bank connections, accounts and transactions. Bank consents end and you leave your household. This cannot be undone."
@@ -459,10 +459,10 @@
       "title": "Notifications",
       "label": "Notify me on this device",
       "text": "Shows a message here when a bank consent ends soon or a sync keeps failing. It names no bank and no amount.",
-      "install": "On an iPhone or iPad, add fintrack to the Home Screen and open it from there. Then you can switch this on.",
+      "install": "On an iPhone or iPad, add Cashflut to the Home Screen and open it from there. Then you can switch this on.",
       "unconfigured": "This installation sends no notifications. Its operator has to set them up.",
-      "unsupported": "This browser cannot show notifications from fintrack. Use another browser or device.",
-      "denied": "Your browser blocks notifications from fintrack. Allow them in the settings of the browser, then switch this on.",
+      "unsupported": "This browser cannot show notifications from Cashflut. Use another browser or device.",
+      "denied": "Your browser blocks notifications from Cashflut. Allow them in the settings of the browser, then switch this on.",
       "failed": "The notifications of this device could not be read or changed. Check your connection and reload the page."
     }
   },
@@ -470,7 +470,7 @@
     "network": "The server cannot be reached. Check your connection and try again.",
     "toStart": "Go to the start page",
     "settings": {
-      "title": "fintrack cannot start",
+      "title": "Cashflut cannot start",
       "text": "The settings of this installation did not load. Try again, and tell the operator if it stays."
     },
     "unreachable": {
@@ -488,7 +488,7 @@
       "notFound": "This is no longer there. Reload the page.",
       "tooLarge": "The input or the file is too large. A file can have 10 MiB at most.",
       "rateLimited": "Too many requests. Wait a moment and try again.",
-      "unavailable": "fintrack is not available right now. Try again in a few minutes.",
+      "unavailable": "Cashflut is not available right now. Try again in a few minutes.",
       "server": "Something went wrong on the server. Try again later.",
       "householdExists": "You are already in a household. Leave it first.",
       "accountAlreadyInHousehold": "This account already belongs to a household.",
@@ -701,14 +701,14 @@
     },
     "file": {
       "label": "File from your bank",
-      "hint": "CAMT.053 (.xml) or CSV, at most 10 MiB. fintrack does not keep the file.",
+      "hint": "CAMT.053 (.xml) or CSV, at most 10 MiB. Cashflut does not keep the file.",
       "tooLarge": "The file is larger than 10 MiB. Export a shorter period from your bank."
     },
     "reading": "The file is being read.",
     "changed": "The account changed since the preview. Check the preview again, then import.",
     "mapping": {
       "title": "Columns of the file",
-      "text": "Check which column holds what. fintrack fills in the columns it recognizes.",
+      "text": "Check which column holds what. Cashflut fills in the columns it recognizes.",
       "headerLine": "Line with the column names",
       "delimiter": "Separator between columns",
       "semicolon": "Semicolon",
@@ -769,8 +769,8 @@
   },
   "push": {
     "message": {
-      "consent_ending": "A bank consent ends soon. Renew it in fintrack.",
-      "sync_failing": "A bank sync keeps failing. See what is wrong in fintrack."
+      "consent_ending": "A bank consent ends soon. Renew it in Cashflut.",
+      "sync_failing": "A bank sync keeps failing. See what is wrong in Cashflut."
     }
   },
   "statistics": {
@@ -865,7 +865,7 @@
     },
     "empty": {
       "title": "No contracts yet",
-      "text": "fintrack suggests a contract after three payments to the same recipient at a regular interval, or two a year apart. You can also add one by hand."
+      "text": "Cashflut suggests a contract after three payments to the same recipient at a regular interval, or two a year apart. You can also add one by hand."
     },
     "sums": {
       "title": "Costs",
@@ -885,7 +885,7 @@
       "reject": "Reject",
       "unconfirmed": "Rests on 2 payments only",
       "rejectTitle": "Reject the suggestion {name}?",
-      "rejectText": "fintrack does not suggest it again unless you bring it back from the list of rejected suggestions. You can still add the contract by hand.",
+      "rejectText": "Cashflut does not suggest it again unless you bring it back from the list of rejected suggestions. You can still add the contract by hand.",
       "rejected": "The suggestion is rejected."
     },
     "list": {
@@ -902,7 +902,7 @@
     "delete": {
       "action": "Delete",
       "title": "Delete the contract {name}?",
-      "text": "Its notes, notice period and end date are lost. fintrack can suggest the payments again. For a contract that is over, set an end date instead.",
+      "text": "Its notes, notice period and end date are lost. Cashflut can suggest the payments again. For a contract that is over, set an end date instead.",
       "done": "The contract is deleted."
     },
     "interval": {
@@ -916,7 +916,7 @@
       "month": "Months"
     },
     "dialog": {
-      "description": "fintrack follows the payments from the next due date and takes over a changed amount.",
+      "description": "Cashflut follows the payments from the next due date and takes over a changed amount.",
       "chooseAccount": "Choose an account",
       "editTitle": "Change {name}",
       "confirmTitle": "Confirm {name}",

@@ -14,11 +14,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/ostendorf-cloud/fintrack/internal/db"
-	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/cashflut/internal/db"
+	"github.com/ostendorf-cloud/cashflut/internal/db/sqlcgen"
 )
 
-const channel = "fintrack_events"
+const channel = "cashflut_events"
 
 // Announce tells a person and the members of their household that something changed. It reaches the
 // listeners when the transaction of q commits. q must be a transaction of that person.

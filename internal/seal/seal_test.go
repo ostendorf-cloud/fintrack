@@ -7,7 +7,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/ostendorf-cloud/fintrack/internal/seal"
+	"github.com/ostendorf-cloud/cashflut/internal/seal"
 )
 
 func TestSealAndOpen(t *testing.T) {

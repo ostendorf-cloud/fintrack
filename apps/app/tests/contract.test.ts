@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 import { describe, expect, it } from 'vitest'
-import type { Contract, ContractSuggestion } from '@fintrack/api-client'
+import type { Contract, ContractSuggestion } from '@cashflut/api-client'
 import { contractForm, contractInput, emptyContract, suggestionForm } from '../app/utils/contract'
 
 const accounts = [

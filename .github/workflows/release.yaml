@@ -20,8 +20,8 @@
 # and issues. Set them on the organization, or on this repository to override the organization.
 # Without the variable the job release is skipped, not failed. The publish jobs use GITHUB_TOKEN.
 #
-# After the first release the packages fintrack-api, fintrack-app, fintrack-docs and
-# charts/fintrack must be made public in the settings of GitHub, so that the images and the chart
+# After the first release the packages cashflut-api, cashflut-app, cashflut-docs and
+# charts/cashflut must be made public in the settings of GitHub, so that the images and the chart
 # can be pulled without a pull secret.
 name: release
 

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Invitation } from '@fintrack/api-client'
+import type { Invitation } from '@cashflut/api-client'
 
 const { t } = useI18n()
 const session = useSessionStore()

@@ -67,19 +67,19 @@ BEGIN
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
         EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
         EXECUTE format(
-            'CREATE POLICY member ON %I USING (space_id IN (SELECT fintrack_current_spaces())) WITH CHECK (space_id IN (SELECT fintrack_current_spaces()))',
+            'CREATE POLICY member ON %I USING (space_id IN (SELECT cashflut_current_spaces())) WITH CHECK (space_id IN (SELECT cashflut_current_spaces()))',
             t);
     END LOOP;
 END
 $$;
 -- +goose StatementEnd
 
-CREATE FUNCTION fintrack_iban(p_text text) RETURNS text
+CREATE FUNCTION cashflut_iban(p_text text) RETURNS text
 LANGUAGE sql IMMUTABLE
 AS $$ SELECT upper(replace(p_text, ' ', '')) $$;
 
 -- The starting set of a space. Only the owner of the schema may call it.
-CREATE FUNCTION fintrack_add_default_categories(p_space_id uuid, p_kind text) RETURNS void
+CREATE FUNCTION cashflut_add_default_categories(p_space_id uuid, p_kind text) RETURNS void
 LANGUAGE sql SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
     WITH defaults (position, key, kind) AS (VALUES
@@ -106,61 +106,61 @@ AS $$
 $$;
 
 -- +goose StatementBegin
-CREATE OR REPLACE FUNCTION fintrack_create_space(p_space_id uuid, p_member_id uuid, p_kind text, p_name text) RETURNS void
+CREATE OR REPLACE FUNCTION cashflut_create_space(p_space_id uuid, p_member_id uuid, p_kind text, p_name text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
 BEGIN
-    IF public.fintrack_current_user() IS NULL THEN
+    IF public.cashflut_current_user() IS NULL THEN
         RAISE EXCEPTION 'no current user';
     END IF;
     INSERT INTO public.spaces (id, kind, name) VALUES (p_space_id, p_kind, p_name);
     INSERT INTO public.space_members (id, space_id, kind, user_id)
-    VALUES (p_member_id, p_space_id, p_kind, public.fintrack_current_user());
-    PERFORM public.fintrack_add_default_categories(p_space_id, p_kind);
+    VALUES (p_member_id, p_space_id, p_kind, public.cashflut_current_user());
+    PERFORM public.cashflut_add_default_categories(p_space_id, p_kind);
 END
 $$;
 -- +goose StatementEnd
 
-SELECT fintrack_add_default_categories(id, kind) FROM spaces;
+SELECT cashflut_add_default_categories(id, kind) FROM spaces;
 
 -- The transactions of a household whose other side is a private account of a member. The caller sees
 -- these transactions anyway, and learns nothing of the private account but that it is one.
-CREATE FUNCTION fintrack_household_contributions(p_space_id uuid) RETURNS SETOF uuid
+CREATE FUNCTION cashflut_household_contributions(p_space_id uuid) RETURNS SETOF uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
     SELECT t.id FROM public.transactions t
     WHERE t.space_id = p_space_id
-      AND p_space_id IN (SELECT public.fintrack_current_spaces())
-      AND public.fintrack_iban(t.counterparty_iban) IN (
-          SELECT public.fintrack_iban(a.iban)
+      AND p_space_id IN (SELECT public.cashflut_current_spaces())
+      AND public.cashflut_iban(t.counterparty_iban) IN (
+          SELECT public.cashflut_iban(a.iban)
           FROM public.space_members h
           JOIN public.space_members p ON p.user_id = h.user_id AND p.kind = 'personal'
           JOIN public.accounts a ON a.space_id = p.space_id
           WHERE h.space_id = p_space_id AND h.kind = 'household' AND a.iban <> '')
 $$;
 
-REVOKE ALL ON FUNCTION fintrack_iban(text), fintrack_add_default_categories(uuid, text),
-    fintrack_household_contributions(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION fintrack_iban(text), fintrack_household_contributions(uuid) TO fintrack_app;
+REVOKE ALL ON FUNCTION cashflut_iban(text), cashflut_add_default_categories(uuid, text),
+    cashflut_household_contributions(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION cashflut_iban(text), cashflut_household_contributions(uuid) TO cashflut_app;
 
 -- +goose Down
 
 -- +goose StatementBegin
-CREATE OR REPLACE FUNCTION fintrack_create_space(p_space_id uuid, p_member_id uuid, p_kind text, p_name text) RETURNS void
+CREATE OR REPLACE FUNCTION cashflut_create_space(p_space_id uuid, p_member_id uuid, p_kind text, p_name text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
 BEGIN
-    IF public.fintrack_current_user() IS NULL THEN
+    IF public.cashflut_current_user() IS NULL THEN
         RAISE EXCEPTION 'no current user';
     END IF;
     INSERT INTO public.spaces (id, kind, name) VALUES (p_space_id, p_kind, p_name);
     INSERT INTO public.space_members (id, space_id, kind, user_id)
-    VALUES (p_member_id, p_space_id, p_kind, public.fintrack_current_user());
+    VALUES (p_member_id, p_space_id, p_kind, public.cashflut_current_user());
 END
 $$;
 -- +goose StatementEnd
-DROP FUNCTION fintrack_household_contributions(uuid);
-DROP FUNCTION fintrack_add_default_categories(uuid, text);
+DROP FUNCTION cashflut_household_contributions(uuid);
+DROP FUNCTION cashflut_add_default_categories(uuid, text);
 ALTER TABLE transactions DROP COLUMN category_source, DROP COLUMN category_id;
 DROP TABLE category_rules, categories;
-DROP FUNCTION fintrack_iban(text);
+DROP FUNCTION cashflut_iban(text);

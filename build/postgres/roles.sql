@@ -8,7 +8,7 @@
 -- The role of the requests and of the jobs. It owns nothing and row-level security binds it.
 DO $$
 BEGIN
-    CREATE ROLE fintrack_app LOGIN PASSWORD 'fintrack_app' NOSUPERUSER NOBYPASSRLS;
+    CREATE ROLE cashflut_app LOGIN PASSWORD 'cashflut_app' NOSUPERUSER NOBYPASSRLS;
 EXCEPTION
     -- Two test binaries may create it at the same time on a server they share.
     WHEN duplicate_object OR unique_violation THEN NULL;

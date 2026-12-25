@@ -13,7 +13,7 @@ import (
 )
 
 // Prefix starts the name of every setting.
-const Prefix = "FINTRACK_"
+const Prefix = "CASHFLUT_"
 
 // The defaults. The listen address is above 1024, so the process needs no privilege.
 const (

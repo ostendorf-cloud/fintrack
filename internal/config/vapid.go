@@ -8,7 +8,7 @@ import (
 	"encoding/base64"
 	"strings"
 
-	"github.com/ostendorf-cloud/fintrack/internal/secret"
+	"github.com/ostendorf-cloud/cashflut/internal/secret"
 )
 
 // VAPID is the key pair and the sender of web push.

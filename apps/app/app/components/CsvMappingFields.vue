@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { CsvMapping } from '@fintrack/api-client'
+import type { CsvMapping } from '@cashflut/api-client'
 
 // How a CSV file is read: its form and the column of each field.
 const props = defineProps<{ columns: string[] }>()

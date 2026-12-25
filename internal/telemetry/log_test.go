@@ -11,7 +11,7 @@ import (
 
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/ostendorf-cloud/fintrack/internal/telemetry"
+	"github.com/ostendorf-cloud/cashflut/internal/telemetry"
 )
 
 func TestLogHandler(t *testing.T) {

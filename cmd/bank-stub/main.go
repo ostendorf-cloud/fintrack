@@ -16,7 +16,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/ostendorf-cloud/fintrack/internal/bankstub"
+	"github.com/ostendorf-cloud/cashflut/internal/bankstub"
 )
 
 func env(name, fallback string) string {

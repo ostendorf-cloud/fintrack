@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { CategoryRuleInput } from '@fintrack/api-client'
+import type { CategoryRuleInput } from '@cashflut/api-client'
 import { messageKey } from './message-key'
 
 /** The fields of the form of a rule, as the person typed them. */

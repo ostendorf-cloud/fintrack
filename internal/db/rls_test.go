@@ -15,8 +15,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/ostendorf-cloud/fintrack/internal/db"
-	"github.com/ostendorf-cloud/fintrack/internal/db/dbtest"
+	"github.com/ostendorf-cloud/cashflut/internal/db"
+	"github.com/ostendorf-cloud/cashflut/internal/db/dbtest"
 )
 
 func TestMain(m *testing.M) { os.Exit(dbtest.Run(m)) }
@@ -302,13 +302,13 @@ func TestPolicies(t *testing.T) {
 	})
 
 	t.Run("the functions of the categories", func(t *testing.T) {
-		if _, err := as(t, app, anna.id, `SELECT fintrack_add_default_categories($1, 'personal')`, anna.personal); !denied(err) {
+		if _, err := as(t, app, anna.id, `SELECT cashflut_add_default_categories($1, 'personal')`, anna.personal); !denied(err) {
 			t.Errorf("the server may add the starting set: %v", err)
 		}
 		exec(t, owner, `UPDATE accounts SET iban = 'DE89 3704 0044 0532 0130 00' WHERE id = $1`, anna.account)
 		exec(t, owner, `UPDATE transactions SET counterparty_iban = 'de89370400440532013000' WHERE account_id = $1`, anna.shared)
 		for user, want := range map[uuid.UUID]int64{anna.id: 1, ben.id: 1, stranger.id: 0, uuid.Nil: 0} {
-			n, err := as(t, app, user, `SELECT fintrack_household_contributions($1)`, household)
+			n, err := as(t, app, user, `SELECT cashflut_household_contributions($1)`, household)
 			if err != nil || n != want {
 				t.Errorf("contributions seen: %d, want %d, %v", n, want, err)
 			}

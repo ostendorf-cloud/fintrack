@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { TriangleAlert } from '@lucide/vue'
-import type { Account } from '@fintrack/api-client'
+import type { Account } from '@cashflut/api-client'
 
 // One account in the list: its balance and, for a household account, the own part of it.
 const props = defineProps<{ account: Account; to: string; manager: string | null }>()

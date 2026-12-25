@@ -10,11 +10,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
-	"github.com/ostendorf-cloud/fintrack/internal/auth"
-	"github.com/ostendorf-cloud/fintrack/internal/contract"
-	"github.com/ostendorf-cloud/fintrack/internal/fault"
-	"github.com/ostendorf-cloud/fintrack/internal/page"
+	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
+	"github.com/ostendorf-cloud/cashflut/internal/auth"
+	"github.com/ostendorf-cloud/cashflut/internal/contract"
+	"github.com/ostendorf-cloud/cashflut/internal/fault"
+	"github.com/ostendorf-cloud/cashflut/internal/page"
 )
 
 // compute admits a request that computes from all transactions of a person: it counts against the

@@ -16,15 +16,15 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/ostendorf-cloud/fintrack/internal/account"
-	"github.com/ostendorf-cloud/fintrack/internal/category"
-	"github.com/ostendorf-cloud/fintrack/internal/db"
-	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
-	"github.com/ostendorf-cloud/fintrack/internal/events"
-	"github.com/ostendorf-cloud/fintrack/internal/fault"
-	"github.com/ostendorf-cloud/fintrack/internal/importer"
-	"github.com/ostendorf-cloud/fintrack/internal/seal"
-	"github.com/ostendorf-cloud/fintrack/internal/secret"
+	"github.com/ostendorf-cloud/cashflut/internal/account"
+	"github.com/ostendorf-cloud/cashflut/internal/category"
+	"github.com/ostendorf-cloud/cashflut/internal/db"
+	"github.com/ostendorf-cloud/cashflut/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/cashflut/internal/events"
+	"github.com/ostendorf-cloud/cashflut/internal/fault"
+	"github.com/ostendorf-cloud/cashflut/internal/importer"
+	"github.com/ostendorf-cloud/cashflut/internal/seal"
+	"github.com/ostendorf-cloud/cashflut/internal/secret"
 )
 
 // The states of a row of a file.

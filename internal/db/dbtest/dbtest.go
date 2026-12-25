@@ -3,7 +3,7 @@
 // Package dbtest gives tests a real PostgreSQL. It comes from the first of
 // these that is there:
 //
-//   - the server at FINTRACK_TEST_DATABASE_URL, whose user needs CREATEDB,
+//   - the server at CASHFLUT_TEST_DATABASE_URL, whose user needs CREATEDB,
 //   - Compose, when the program named first in COMPOSE (default podman) is on
 //     the PATH,
 //   - a private server, started with initdb and pg_ctl from the PATH in a
@@ -39,18 +39,18 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/ostendorf-cloud/fintrack/internal/db"
+	"github.com/ostendorf-cloud/cashflut/internal/db"
 )
 
 const (
 	startTimeout = 90 * time.Second
 	stopTimeout  = 60 * time.Second
 
-	projectPrefix  = "fintrack-test-"
-	templatePrefix = "fintrack_template_"
+	projectPrefix  = "cashflut-test-"
+	templatePrefix = "cashflut_template_"
 
 	// urlVariable names a server from outside.
-	urlVariable = "FINTRACK_TEST_DATABASE_URL"
+	urlVariable = "CASHFLUT_TEST_DATABASE_URL"
 )
 
 // source says where the PostgreSQL of the tests comes from.
@@ -206,9 +206,9 @@ func startCompose(ctx context.Context, compose []string) (*instance, error) {
 	inst := &instance{
 		admin: &url.URL{
 			Scheme:   "postgres",
-			User:     url.UserPassword("fintrack", "fintrack"),
+			User:     url.UserPassword("cashflut", "cashflut"),
 			Host:     "127.0.0.1:" + strconv.Itoa(port),
-			Path:     "/fintrack",
+			Path:     "/cashflut",
 			RawQuery: "sslmode=disable",
 		},
 		stopper: p.down,
@@ -403,7 +403,7 @@ func AppURL(t *testing.T, raw string) string {
 	if err != nil {
 		t.Fatalf("parse the database URL: %v", err)
 	}
-	u.User = url.UserPassword("fintrack_app", "fintrack_app")
+	u.User = url.UserPassword("cashflut_app", "cashflut_app")
 	return u.String()
 }
 

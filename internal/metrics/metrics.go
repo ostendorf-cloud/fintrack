@@ -18,12 +18,12 @@ type Metrics struct {
 
 // New registers the counters.
 func New(provider metric.MeterProvider) (*Metrics, error) {
-	meter := provider.Meter("github.com/ostendorf-cloud/fintrack")
-	runs, err := meter.Int64Counter("fintrack.sync.runs", metric.WithDescription("Finished bank syncs by result."))
+	meter := provider.Meter("github.com/ostendorf-cloud/cashflut")
+	runs, err := meter.Int64Counter("cashflut.sync.runs", metric.WithDescription("Finished bank syncs by result."))
 	if err != nil {
 		return nil, fmt.Errorf("register a counter: %w", err)
 	}
-	inserted, err := meter.Int64Counter("fintrack.transactions.inserted", metric.WithDescription("New transactions from banks."))
+	inserted, err := meter.Int64Counter("cashflut.transactions.inserted", metric.WithDescription("New transactions from banks."))
 	if err != nil {
 		return nil, fmt.Errorf("register a counter: %w", err)
 	}

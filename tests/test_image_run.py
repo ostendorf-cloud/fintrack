@@ -12,7 +12,7 @@ import image_run  # noqa: E402
 
 GOOD_CONFIG = {
     "User": "65532:65532",
-    "Entrypoint": ["/fintrack"],
+    "Entrypoint": ["/cashflut"],
     "Labels": {name: "x" for name in image_run.REQUIRED_LABELS},
 }
 GOOD_ANSWERS = {

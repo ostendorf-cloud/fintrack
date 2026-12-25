@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/cashflut/internal/db/sqlcgen"
 )
 
 var start = time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)

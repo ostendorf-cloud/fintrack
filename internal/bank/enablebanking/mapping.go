@@ -10,7 +10,7 @@ import (
 
 	eb "github.com/ostendorf-cloud/enablebanking-go"
 
-	"github.com/ostendorf-cloud/fintrack/internal/bank"
+	"github.com/ostendorf-cloud/cashflut/internal/bank"
 )
 
 var (

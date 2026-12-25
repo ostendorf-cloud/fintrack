@@ -17,7 +17,7 @@ A person sees their own accounts and the accounts of their household, and never 
 
 ## Decision
 
-Spaces. `db.InUserTx` sets `app.user_id` for one transaction. Tables with data of a space have the policy `space_id IN (SELECT fintrack_current_spaces())`, tables of a person compare `user_id`. Both check reads and writes. The server connects as `fintrack_app`, which owns nothing and cannot bypass the policies. Joining and leaving a space goes through `SECURITY DEFINER` functions.
+Spaces. `db.InUserTx` sets `app.user_id` for one transaction. Tables with data of a space have the policy `space_id IN (SELECT cashflut_current_spaces())`, tables of a person compare `user_id`. Both check reads and writes. The server connects as `cashflut_app`, which owns nothing and cannot bypass the policies. Joining and leaving a space goes through `SECURITY DEFINER` functions.
 
 ## Consequences
 

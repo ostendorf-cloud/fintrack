@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Schemas } from '@fintrack/api-client'
+import type { Schemas } from '@cashflut/api-client'
 import { VisAxis, VisLine, VisScatter, VisXYContainer } from '@unovis/vue'
 import {
   ChartContainer,

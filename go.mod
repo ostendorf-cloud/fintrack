@@ -1,4 +1,4 @@
-module github.com/ostendorf-cloud/fintrack
+module github.com/ostendorf-cloud/cashflut
 
 go 1.27.5
 

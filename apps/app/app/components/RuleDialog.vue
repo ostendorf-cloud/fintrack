@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { CategoryRule, CategoryRulePreview } from '@fintrack/api-client'
+import type { CategoryRule, CategoryRulePreview } from '@cashflut/api-client'
 import { emptyRule, ruleInput, type RuleErrors, type RuleForm } from '~/utils/rule'
 
 // Creates or changes a rule of one space, with a preview of what saving it does.

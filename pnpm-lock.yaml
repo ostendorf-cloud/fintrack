@@ -15,7 +15,7 @@ importers:
 
   apps/app:
     dependencies:
-      '@fintrack/api-client':
+      '@cashflut/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
       '@lucide/vue':

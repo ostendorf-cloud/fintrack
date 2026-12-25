@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ostendorf-cloud/fintrack/internal/auth"
-	"github.com/ostendorf-cloud/fintrack/internal/connection"
+	"github.com/ostendorf-cloud/cashflut/internal/auth"
+	"github.com/ostendorf-cloud/cashflut/internal/connection"
 )
 
 // mountByHand registers the routes the generator leaves out: redirects, cookies and a stream.

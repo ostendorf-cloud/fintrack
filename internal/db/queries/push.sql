@@ -26,7 +26,7 @@ DELETE FROM push_subscriptions WHERE user_id = @user_id;
 
 -- name: ListPeopleWithDevices :many
 -- Without a person: who has a device that takes notifications.
-SELECT id::uuid AS id FROM fintrack_people_with_devices() AS id;
+SELECT id::uuid AS id FROM cashflut_people_with_devices() AS id;
 
 -- name: ClaimConsentNotices :many
 UPDATE bank_connections SET consent_notified_for = consent_expires_at, updated_at = now()

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Account, Contract, ContractSuggestion } from '@fintrack/api-client'
+import type { Account, Contract, ContractSuggestion } from '@cashflut/api-client'
 import {
   contractForm,
   contractInput,

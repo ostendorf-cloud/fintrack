@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { Category, Transaction } from '@fintrack/api-client'
+import type { Category, Transaction } from '@cashflut/api-client'
 
 type Translate = (key: string) => string
 

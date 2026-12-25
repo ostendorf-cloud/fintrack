@@ -7,7 +7,7 @@
 // script.
 const localeLink = useDuxtLink()
 
-await navigateTo(localeLink('/getting-started/run-fintrack'), { redirectCode: 301 })
+await navigateTo(localeLink('/getting-started/run-cashflut'), { redirectCode: 301 })
 </script>
 
 <template>

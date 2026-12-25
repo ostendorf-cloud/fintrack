@@ -152,7 +152,7 @@
   ],
   "scripts-test": [
     "**/*.py",
-    "charts/fintrack/README.md"
+    "charts/cashflut/README.md"
   ],
   "spelling": [
     "**/*.md",

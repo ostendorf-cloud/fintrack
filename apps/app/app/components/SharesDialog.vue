@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Account, Person } from '@fintrack/api-client'
+import type { Account, Person } from '@cashflut/api-client'
 
 // The shares of a household account: one field for each member, with the sum and what is left.
 const props = defineProps<{ account: Account; householdId: string; members: Person[] }>()

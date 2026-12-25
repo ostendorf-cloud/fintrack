@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 import { describe, expect, it, vi } from 'vitest'
-import { ApiError, createApiClient, toApiError } from '@fintrack/api-client'
+import { ApiError, createApiClient, toApiError } from '@cashflut/api-client'
 
 describe('toApiError', () => {
   it('keeps the problem of an answer', () => {

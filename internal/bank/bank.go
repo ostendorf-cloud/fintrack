@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-// Package bank is what fintrack needs from a provider of bank data. A provider maps its own types
+// Package bank is what Cashflut needs from a provider of bank data. A provider maps its own types
 // to these, and none of its types leaves its package. No error of a provider holds a key, a code, a
 // session id or anything about an account.
 package bank
@@ -11,7 +11,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/ostendorf-cloud/fintrack/internal/secret"
+	"github.com/ostendorf-cloud/cashflut/internal/secret"
 )
 
 // ProviderEnableBanking names Enable Banking in the database and in the API.

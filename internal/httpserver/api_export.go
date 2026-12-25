@@ -7,8 +7,8 @@ import (
 	"context"
 	"mime"
 
-	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
-	"github.com/ostendorf-cloud/fintrack/internal/export"
+	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
+	"github.com/ostendorf-cloud/cashflut/internal/export"
 )
 
 // attachment tells the browser to save the answer under this name.

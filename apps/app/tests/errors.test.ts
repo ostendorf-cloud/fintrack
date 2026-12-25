@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import { ApiError, toApiError } from '@fintrack/api-client'
+import { ApiError, toApiError } from '@cashflut/api-client'
 import { describe, expect, it } from 'vitest'
 import { errorMessage, isNotFound, syncErrorKey } from '../app/utils/errors'
 

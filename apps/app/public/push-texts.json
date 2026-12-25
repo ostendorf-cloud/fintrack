@@ -1,10 +1,10 @@
 {
   "de-DE": {
-    "consent_ending": "Eine Bank-Zustimmung endet bald. Erneuere sie in fintrack.",
-    "sync_failing": "Ein Bankabruf schlägt wiederholt fehl. Sieh in fintrack nach."
+    "consent_ending": "Eine Bank-Zustimmung endet bald. Erneuere sie in Cashflut.",
+    "sync_failing": "Ein Bankabruf schlägt wiederholt fehl. Sieh in Cashflut nach."
   },
   "en-US": {
-    "consent_ending": "A bank consent ends soon. Renew it in fintrack.",
-    "sync_failing": "A bank sync keeps failing. See what is wrong in fintrack."
+    "consent_ending": "A bank consent ends soon. Renew it in Cashflut.",
+    "sync_failing": "A bank sync keeps failing. See what is wrong in Cashflut."
   }
 }

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import { CircleCheck, CircleDashed, CircleX, Clock, TriangleAlert } from '@lucide/vue'
-import type { BankConnection } from '@fintrack/api-client'
+import type { BankConnection } from '@cashflut/api-client'
 
 // One connection with its consent, its last sync and what can be done with it.
 const props = defineProps<{ connection: BankConnection; now: number }>()

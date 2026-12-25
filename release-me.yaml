@@ -7,8 +7,8 @@ github-release-draft-until-assets-attach: true
 # The only file that holds the version. The images take it from the tag, so the chart is the
 # one place a release rewrites.
 files:
-  - path: charts/fintrack/Chart.yaml
+  - path: charts/cashflut/Chart.yaml
     updater: helm
-  - path: charts/fintrack/Chart.yaml
+  - path: charts/cashflut/Chart.yaml
     updater: yaml
     key: appVersion

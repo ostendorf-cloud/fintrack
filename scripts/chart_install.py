@@ -75,15 +75,15 @@ CURL_SOURCE = (
 CURL_IMAGE = f"localhost/{PROJECT}-ci-curl:local"
 # The database as the pods of the chart reach it.
 DATABASE_HOST = f"postgres.{BACKING_NAMESPACE}"
-DATABASE = f"{DATABASE_HOST}:5432/fintrack?sslmode=disable"
+DATABASE = f"{DATABASE_HOST}:5432/cashflut?sslmode=disable"
 # The script that creates the role of the server, with the password of a throwaway setup.
 ROLES_FILE = ROOT / "build" / "postgres" / "roles.sql"
 # Made up values of the throwaway installation. The server connects as the role that row-level
 # security binds, the migration as the owner.
 SECRETS = {
-    f"{PROJECT}-database": f"url=postgres://fintrack_app:fintrack_app@{DATABASE}",
-    f"{PROJECT}-database-owner": f"url=postgres://fintrack:fintrack@{DATABASE}",
-    f"{PROJECT}-oidc": "clientSecret=fintrack-local-secret",
+    f"{PROJECT}-database": f"url=postgres://cashflut_app:cashflut_app@{DATABASE}",
+    f"{PROJECT}-database-owner": f"url=postgres://cashflut:cashflut@{DATABASE}",
+    f"{PROJECT}-oidc": "clientSecret=cashflut-local-secret",
     f"{PROJECT}-key": "key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 }
 # How long a pod of a policy proof tries, allowed and blocked alike.
@@ -174,7 +174,7 @@ def install_arguments() -> list[str]:
         "api.ingressEnabled": "true",
         "api.ingressHost": "api.example.test",
         "api.oidcIssuer": f"http://oidc-stub.{BACKING_NAMESPACE}:8090",
-        "api.oidcClientId": "fintrack-local",
+        "api.oidcClientId": "cashflut-local",
         "api.allowedEmails[0]": "user@example.com",
         "api.databaseUrlSecretName": f"{PROJECT}-database",
         "api.oidcClientSecretName": f"{PROJECT}-oidc",
@@ -212,9 +212,9 @@ def probe_command(kubeconfig: str, name: str, namespace: str) -> list[str]:
     return [
         "kubectl", "--kubeconfig", kubeconfig, "run", name, "--namespace", namespace,
         "--rm", "--stdin", "--restart=Never", "--image", IMAGE, "--image-pull-policy=Never",
-        "--env", f"FINTRACK_LISTEN_ADDR={API}.{NAMESPACE}:8080",
+        "--env", f"CASHFLUT_LISTEN_ADDR={API}.{NAMESPACE}:8080",
         # A new pod waits a moment before the policy lets it through, so the check tries again.
-        "--env", f"FINTRACK_HEALTHCHECK_WAIT={PROBE_SECONDS}s", "--", "healthcheck",
+        "--env", f"CASHFLUT_HEALTHCHECK_WAIT={PROBE_SECONDS}s", "--", "healthcheck",
     ]  # fmt: skip
 
 

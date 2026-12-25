@@ -18,27 +18,27 @@ x-api-build: &api-build
 
 x-api-environment: &api-environment
   # The server connects as a role that row-level security binds, the migration as the owner.
-  FINTRACK_DATABASE_URL: postgres://fintrack_app:fintrack_app@postgres:5432/fintrack?sslmode=disable
-  FINTRACK_MIGRATE_DATABASE_URL: postgres://fintrack:fintrack@postgres:5432/fintrack?sslmode=disable
-  FINTRACK_LISTEN_ADDR: ":8080"
-  FINTRACK_METRICS_ADDR: ":9090"
-  FINTRACK_LOG_LEVEL: info
-  FINTRACK_PUBLIC_URL: http://localhost:${HTTP_PORT:-8080}
-  FINTRACK_APP_URL: http://localhost:${WEB_PORT:-3000}
-  FINTRACK_ALLOWED_HOSTS: 127.0.0.1
+  CASHFLUT_DATABASE_URL: postgres://cashflut_app:cashflut_app@postgres:5432/cashflut?sslmode=disable
+  CASHFLUT_MIGRATE_DATABASE_URL: postgres://cashflut:cashflut@postgres:5432/cashflut?sslmode=disable
+  CASHFLUT_LISTEN_ADDR: ":8080"
+  CASHFLUT_METRICS_ADDR: ":9090"
+  CASHFLUT_LOG_LEVEL: info
+  CASHFLUT_PUBLIC_URL: http://localhost:${HTTP_PORT:-8080}
+  CASHFLUT_APP_URL: http://localhost:${WEB_PORT:-3000}
+  CASHFLUT_ALLOWED_HOSTS: 127.0.0.1
   # The server reads this address, the browser is sent to STUB_BROWSER_URL.
-  FINTRACK_OIDC_ISSUER: http://oidc-stub:8090
-  FINTRACK_OIDC_CLIENT_ID: fintrack-local
-  FINTRACK_OIDC_CLIENT_SECRET: fintrack-local-secret
+  CASHFLUT_OIDC_ISSUER: http://oidc-stub:8090
+  CASHFLUT_OIDC_CLIENT_ID: cashflut-local
+  CASHFLUT_OIDC_CLIENT_SECRET: cashflut-local-secret
   # The stub signs in the first address. Set STUB_EMAIL to sign in as the second person.
-  FINTRACK_ALLOWED_EMAILS: user@example.com,second@example.com
+  CASHFLUT_ALLOWED_EMAILS: user@example.com,second@example.com
   # 32 zero bytes. A real installation makes its own with `openssl rand -base64 32`.
-  FINTRACK_SECRETS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-  FINTRACK_ENABLEBANKING_URL: http://bank-stub:8091
+  CASHFLUT_SECRETS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  CASHFLUT_ENABLEBANKING_URL: http://bank-stub:8091
   # Notifications are off unless the shell brings a VAPID pair. No key belongs in this file.
-  FINTRACK_VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
-  FINTRACK_VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
-  FINTRACK_VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+  CASHFLUT_VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  CASHFLUT_VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+  CASHFLUT_VAPID_SUBJECT: ${VAPID_SUBJECT:-}
 
 x-hardening: &hardening
   read_only: true
@@ -49,9 +49,9 @@ services:
   postgres:
     image: postgres:18.7-alpine3.25@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
     environment:
-      POSTGRES_USER: fintrack
-      POSTGRES_PASSWORD: fintrack
-      POSTGRES_DB: fintrack
+      POSTGRES_USER: cashflut
+      POSTGRES_PASSWORD: cashflut
+      POSTGRES_DB: cashflut
     ports:
       - "127.0.0.1:${POSTGRES_PORT-5432}:5432"
     volumes:
@@ -59,14 +59,14 @@ services:
       # The role of the server. An operator creates it with a password of its own.
       - ./build/postgres/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fintrack -d fintrack"]
+      test: ["CMD-SHELL", "pg_isready -U cashflut -d cashflut"]
       interval: 2s
       timeout: 3s
       retries: 30
 
   migrate:
     <<: *hardening
-    image: fintrack-api:local
+    image: cashflut-api:local
     build: *api-build
     command: ["migrate"]
     environment: *api-environment
@@ -76,7 +76,7 @@ services:
 
   oidc-stub:
     <<: *hardening
-    image: fintrack-oidc-stub:local
+    image: cashflut-oidc-stub:local
     build:
       context: .
       dockerfile: build/oidc-stub/Containerfile
@@ -96,7 +96,7 @@ services:
 
   bank-stub:
     <<: *hardening
-    image: fintrack-bank-stub:local
+    image: cashflut-bank-stub:local
     build:
       context: .
       dockerfile: build/bank-stub/Containerfile
@@ -113,14 +113,14 @@ services:
   api:
     <<: *hardening
     profiles: [app]
-    image: fintrack-api:local
+    image: cashflut-api:local
     build: *api-build
     environment: *api-environment
     ports:
       - "127.0.0.1:${HTTP_PORT:-8080}:8080"
       - "127.0.0.1:${METRICS_PORT:-9090}:9090"
     healthcheck:
-      test: ["CMD", "/fintrack", "healthcheck"]
+      test: ["CMD", "/cashflut", "healthcheck"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -135,7 +135,7 @@ services:
   app:
     <<: *hardening
     profiles: [app]
-    image: fintrack-app:local
+    image: cashflut-app:local
     build:
       context: .
       dockerfile: build/app/Containerfile
@@ -158,7 +158,7 @@ services:
   docs:
     <<: *hardening
     profiles: [app]
-    image: fintrack-docs:local
+    image: cashflut-docs:local
     build:
       context: .
       dockerfile: build/docs/Containerfile

@@ -1,6 +1,6 @@
 {
-  "name": "fintrack",
-  "short_name": "fintrack",
+  "name": "Cashflut",
+  "short_name": "Cashflut",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
