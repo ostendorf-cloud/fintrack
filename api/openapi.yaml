@@ -3074,7 +3074,6 @@ components:
             - $ref: "#/components/schemas/CategorySource"
             - type: "null"
           description: "How the category came about, or null when nothing sorted it."
-
     ExportImport:
       type: "object"
       description: "An import, also an undone one."
