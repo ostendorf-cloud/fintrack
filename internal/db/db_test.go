@@ -118,6 +118,11 @@ func TestMigrationsUpDownUp(t *testing.T) {
 			t.Errorf("up again %d differs:\n%s", source.Version, diff)
 		}
 	}
+	// A space that existed before the categories has the starting set.
+	var categories int
+	if err := conn.QueryRowContext(t.Context(), "SELECT count(*) FROM categories").Scan(&categories); err != nil || categories == 0 {
+		t.Errorf("categories of an existing space: %d, %v", categories, err)
+	}
 	// Migrate on a database that is up to date changes nothing.
 	if err := db.Migrate(t.Context(), url, slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatal(err)

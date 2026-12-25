@@ -88,6 +88,35 @@ type BankConnection struct {
 	FailureNotifiedAt  *time.Time
 }
 
+type Category struct {
+	ID           uuid.UUID
+	SpaceID      uuid.UUID
+	ParentID     *uuid.UUID
+	Key          *string
+	Name         *string
+	Kind         string
+	Position     int32
+	IsMain       bool
+	ParentIsMain *bool
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+type CategoryRule struct {
+	ID                   uuid.UUID
+	SpaceID              uuid.UUID
+	CategoryID           uuid.UUID
+	Priority             int32
+	Counterparty         *string
+	CounterpartyIban     *string
+	Purpose              *string
+	AmountMin            pgtype.Numeric
+	AmountMax            pgtype.Numeric
+	MerchantCategoryCode *string
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+}
+
 type CsvMapping struct {
 	ID        uuid.UUID
 	SpaceID   uuid.UUID
@@ -209,6 +238,8 @@ type Transaction struct {
 	Source               string
 	ImportID             *uuid.UUID
 	MatchedKey           *string
+	CategoryID           *uuid.UUID
+	CategorySource       *string
 }
 
 type User struct {

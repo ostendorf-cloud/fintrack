@@ -90,7 +90,8 @@ LIMIT 500;
 -- name: ListTransactions :many
 SELECT t.id, t.account_id, a.name AS account_name, t.space_id, t.booking_date::text AS booking_date,
        COALESCE(t.value_date::text, '')::text AS value_date, t.amount::text AS amount, t.currency,
-       t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code, t.source
+       t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code, t.source,
+       t.category_id, COALESCE(t.category_source, '')::text AS category_source
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
 WHERE t.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = sqlc.arg(user_id))
@@ -101,6 +102,10 @@ WHERE t.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = sq
   AND (sqlc.narg('to_date')::text IS NULL OR t.booking_date <= CAST(CAST(sqlc.narg('to_date') AS text) AS date))
   AND (sqlc.narg('search')::text IS NULL
        OR t.counterparty_name ILIKE sqlc.narg('search') OR t.purpose ILIKE sqlc.narg('search'))
+  AND (sqlc.narg('ids')::uuid[] IS NULL OR t.id = ANY(sqlc.narg('ids')::uuid[]))
+  AND (sqlc.narg('category_id')::uuid IS NULL OR t.category_id IN (
+       SELECT c.id FROM categories c WHERE c.id = sqlc.narg('category_id') OR c.parent_id = sqlc.narg('category_id')))
+  AND (NOT sqlc.arg(unsorted)::boolean OR t.category_id IS NULL)
   AND (sqlc.narg('after_date')::text IS NULL
        OR (t.booking_date, t.id) < (CAST(CAST(sqlc.narg('after_date') AS text) AS date), sqlc.narg('after_id')::uuid))
 ORDER BY t.booking_date DESC, t.id DESC

@@ -71,13 +71,13 @@ func TestEveryTableHasRowLevelSecurity(t *testing.T) {
 }
 
 type person struct {
-	id, personal, application, connection, account, shared, invitation uuid.UUID
+	id, personal, application, connection, account, shared, invitation, category uuid.UUID
 }
 
 func newPerson() person {
 	return person{
 		id: uuid.New(), personal: uuid.New(), application: uuid.New(), connection: uuid.New(),
-		account: uuid.New(), shared: uuid.New(), invitation: uuid.New(),
+		account: uuid.New(), shared: uuid.New(), invitation: uuid.New(), category: uuid.New(),
 	}
 }
 
@@ -119,6 +119,13 @@ func seed(t *testing.T, owner *pgxpool.Pool, p person, household uuid.UUID) {
 			VALUES (gen_random_uuid(), $1, $2, current_date, 1, 'EUR')`, space, account)
 		exec(t, owner, `INSERT INTO imports (id, space_id, account_id, format, inserted) VALUES (gen_random_uuid(), $1, $2, 'csv', 0)`, space, account)
 		exec(t, owner, `INSERT INTO csv_mappings (id, space_id, account_id, mapping) VALUES (gen_random_uuid(), $1, $2, '{}')`, space, account)
+		category := uuid.New()
+		if space == p.personal {
+			category = p.category
+		}
+		exec(t, owner, `INSERT INTO categories (id, space_id, name, kind) VALUES ($1, $2, 'c', 'spending')`, category, space)
+		exec(t, owner, `INSERT INTO category_rules (id, space_id, category_id, priority, purpose)
+			VALUES (gen_random_uuid(), $1, $2, 1, 'x')`, space, category)
 	}
 	exec(t, owner, `INSERT INTO account_links (id, user_id, bank_connection_id, account_id, provider_uid)
 		VALUES (gen_random_uuid(), $1, $2, $3, 'uid')`, p.id, p.connection, p.account)
@@ -186,6 +193,9 @@ func TestPolicies(t *testing.T) {
 		"pending_transactions": {anna.id: 3, ben.id: 3, stranger.id: 1},
 		"imports":              {anna.id: 3, ben.id: 3, stranger.id: 1},
 		"csv_mappings":         {anna.id: 3, ben.id: 3, stranger.id: 1},
+		// One per account of the seed.
+		"categories":     {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"category_rules": {anna.id: 3, ben.id: 3, stranger.id: 1},
 	}
 	for _, table := range policyTables(t, owner) {
 		if want[table] == nil {
@@ -242,6 +252,8 @@ func TestPolicies(t *testing.T) {
 			`INSERT INTO imports (id, space_id, account_id, format, inserted) VALUES (gen_random_uuid(), $1, $2, 'csv', 0)`:                                                                                  {anna.personal, anna.account},
 			`INSERT INTO csv_mappings (id, space_id, account_id, mapping) VALUES (gen_random_uuid(), $1, $2, '{}')`:                                                                                          {anna.personal, anna.account},
 			`INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, locale) VALUES (gen_random_uuid(), $1, 'https://push.example.com/x', 'k', 'a', 'en-US')`:                                   {anna.id},
+			`INSERT INTO categories (id, space_id, name, kind) VALUES (gen_random_uuid(), $1, 'x', 'spending')`:                                                                                              {anna.personal},
+			`INSERT INTO category_rules (id, space_id, category_id, priority, purpose) VALUES (gen_random_uuid(), $1, $2, 1, 'x')`:                                                                           {anna.personal, anna.category},
 		}
 		for sql, args := range statements {
 			if _, err := as(t, app, stranger.id, sql, args...); !denied(err) {
@@ -276,6 +288,20 @@ func TestPolicies(t *testing.T) {
 		} {
 			if _, err := as(t, app, stranger.id, sql); !denied(err) {
 				t.Errorf("%s: got %v, want a refusal", sql, err)
+			}
+		}
+	})
+
+	t.Run("the functions of the categories", func(t *testing.T) {
+		if _, err := as(t, app, anna.id, `SELECT fintrack_add_default_categories($1, 'personal')`, anna.personal); !denied(err) {
+			t.Errorf("the server may add the starting set: %v", err)
+		}
+		exec(t, owner, `UPDATE accounts SET iban = 'DE89 3704 0044 0532 0130 00' WHERE id = $1`, anna.account)
+		exec(t, owner, `UPDATE transactions SET counterparty_iban = 'de89370400440532013000' WHERE account_id = $1`, anna.shared)
+		for user, want := range map[uuid.UUID]int64{anna.id: 1, ben.id: 1, stranger.id: 0, uuid.Nil: 0} {
+			n, err := as(t, app, user, `SELECT fintrack_household_contributions($1)`, household)
+			if err != nil || n != want {
+				t.Errorf("contributions seen: %d, want %d, %v", n, want, err)
 			}
 		}
 	})
