@@ -40,6 +40,12 @@ export function formatAmount(
   }
 }
 
+/** A decimal string as a person of the language types it, without trailing zeros or grouping. */
+export function formatDecimal(locale: string, value: string): string {
+  if (!decimal.test(value)) return value
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 4, useGrouping: false }).format(exact(value))
+}
+
 /** A percentage given as a decimal string, for example `33.33`. */
 export function formatPercent(locale: string, value: string): string {
   if (!decimal.test(value)) return value

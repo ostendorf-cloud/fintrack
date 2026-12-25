@@ -62,7 +62,7 @@ export function useTransactionsQuery(filters: MaybeRefOrGetter<TransactionFilter
       body(
         await $api.GET('/v1/transactions', {
           params: {
-            query: { ...filterQuery(toValue(filters)), limit: 50, cursor: pageParam || undefined },
+            query: { ...apiFilters(toValue(filters)), limit: 50, cursor: pageParam || undefined },
           },
           signal,
         }),
@@ -74,16 +74,42 @@ export function useTransactionsQuery(filters: MaybeRefOrGetter<TransactionFilter
 /** The pending transactions, all at once: there are few of them. */
 export function usePendingQuery(filters: MaybeRefOrGetter<TransactionFilters>) {
   const { $api } = useNuxtApp()
+  // Pending entries have no category, so the list knows no filter by category.
+  const query = () => filterQuery({ ...toValue(filters), category_id: '', unsorted: '' })
   return useQuery({
-    key: () => ['pending', filterQuery(toValue(filters))],
+    key: () => ['pending', query()],
     query: ({ signal }) =>
       collect(async (cursor) =>
         body(
           await $api.GET('/v1/pending-transactions', {
-            params: { query: { ...filterQuery(toValue(filters)), limit, cursor } },
+            params: { query: { ...query(), limit, cursor } },
             signal,
           }),
         ),
+      ),
+  })
+}
+
+/** The categories of every space of the person. */
+export function useCategoriesQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['categories'],
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(await $api.GET('/v1/categories', { params: { query: { limit, cursor } }, signal })),
+      ),
+  })
+}
+
+/** The rules of every space of the person, in the order they apply. */
+export function useRulesQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['rules'],
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(await $api.GET('/v1/category-rules', { params: { query: { limit, cursor } }, signal })),
       ),
   })
 }

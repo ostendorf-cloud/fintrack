@@ -8,6 +8,7 @@ export function useFormat() {
   const signedMoney = (value: string, currency: string) =>
     formatAmount(locale.value, value, currency, { signed: true })
   const percent = (value: string) => formatPercent(locale.value, value)
+  const decimal = (value: string) => formatDecimal(locale.value, value)
 
   /** A day without a time, such as a booking date. It is the same day in every time zone. */
   function day(value: string): string {
@@ -30,7 +31,7 @@ export function useFormat() {
     }
   }
 
-  return { money, signedMoney, percent, day, dateTime, country }
+  return { money, signedMoney, percent, decimal, day, dateTime, country }
 }
 
 /** The current time, renewed every 15 seconds, so that a limit ends on the screen too. */

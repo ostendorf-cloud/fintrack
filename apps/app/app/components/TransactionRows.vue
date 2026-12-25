@@ -6,14 +6,15 @@
     Row extends Pick<
       Transaction,
       'id' | 'account_name' | 'booking_date' | 'amount' | 'currency' | 'counterparty_name' | 'purpose'
-    > & { source?: Transaction['source'] }
+    > & { source?: Transaction['source']; category_id?: Transaction['category_id'] }
   "
 >
 import type { Transaction } from '@fintrack/api-client'
 
 // Transactions, newest first, with the button that loads the next page. The label names the list. A
 // row that did not come from a bank says so. With `editable`, a row entered by hand can be changed
-// and deleted. A pending row has no source.
+// and deleted. A booked transaction has a category, which is a button. A pending row has no source
+// and no category.
 defineProps<{
   items: Row[]
   label: string
@@ -22,8 +23,9 @@ defineProps<{
   showAccount?: boolean
   editable?: boolean
 }>()
-const emit = defineEmits<{ more: []; edit: [item: Row]; remove: [item: Row] }>()
+const emit = defineEmits<{ more: []; edit: [item: Row]; remove: [item: Row]; categorize: [id: string] }>()
 const { t } = useI18n()
+const { name } = useCategories()
 const { day, signedMoney } = useFormat()
 </script>
 
@@ -40,6 +42,19 @@ const { day, signedMoney } = useFormat()
             <time :datetime="item.booking_date">{{ day(item.booking_date) }}</time>
             <template v-if="showAccount"> · {{ item.account_name }}</template>
           </p>
+          <UiButton
+            v-if="item.category_id !== undefined"
+            variant="outline"
+            size="sm"
+            class="mt-1.5 h-auto max-w-full self-start py-1 text-left whitespace-normal max-md:min-h-11"
+            @click="emit('categorize', item.id)"
+          >
+            <span class="sr-only">{{ t('category.of') }}</span>
+            {{ name(item.category_id) }}
+            <span class="sr-only">
+              {{ item.counterparty_name || t('transactions.noCounterparty') }}, {{ day(item.booking_date) }}
+            </span>
+          </UiButton>
           <p v-if="item.source && item.source !== 'bank'">
             <UiBadge variant="secondary">{{ t(`transactionSource.${item.source}`) }}</UiBadge>
           </p>

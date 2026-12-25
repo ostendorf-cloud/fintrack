@@ -11,8 +11,10 @@ const props = withDefaults(
     submitLabel: string
     busy?: boolean
     failure?: unknown
+    /** The submit takes something away. */
+    destructive?: boolean
   }>(),
-  { busy: false, failure: undefined },
+  { busy: false, failure: undefined, destructive: false },
 )
 const emit = defineEmits<{ submit: [] }>()
 const open = defineModel<boolean>('open', { required: true })
@@ -44,7 +46,14 @@ function submit() {
         <slot />
       </form>
       <CustomDialogFooter :close-label="t('dialog.cancel')">
-        <UiButton type="submit" :form="formId" :disabled="busy">{{ submitLabel }}</UiButton>
+        <UiButton
+          type="submit"
+          :form="formId"
+          :variant="destructive ? 'destructive' : 'default'"
+          :disabled="busy"
+        >
+          {{ submitLabel }}
+        </UiButton>
       </CustomDialogFooter>
     </CustomDialogContent>
   </UiDialog>

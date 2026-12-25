@@ -6,7 +6,13 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { accountKinds, connectionStates, invitationStates } from '../../../packages/api-client/src/index.ts'
+import {
+  accountKinds,
+  categoryKinds,
+  categorySources,
+  connectionStates,
+  invitationStates,
+} from '../../../packages/api-client/src/index.ts'
 import {
   checkFamilies,
   compareLocales,
@@ -64,6 +70,8 @@ const findings: Finding[] = [
   // Every value of an enum of the contract has a text.
   ...checkFamilies(sourceKeys, [
     { prefix: 'accountKind', values: accountKinds },
+    { prefix: 'categoryKind', values: categoryKinds },
+    { prefix: 'categorySource', values: categorySources },
     { prefix: 'connectionState', values: connectionStates },
     { prefix: 'invitationState', values: invitationStates },
     { prefix: 'syncState', values: ['queued', 'running', 'succeeded', 'failed'] },

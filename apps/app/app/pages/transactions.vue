@@ -1,5 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
+import type { Transaction } from '@fintrack/api-client'
+
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
@@ -36,14 +38,17 @@ const transactions = useTransactionsQuery(filters)
 const accounts = useAccountsQuery()
 const rows = computed(() => transactions.data.value?.pages.flatMap((page) => page.items) ?? [])
 const pending = usePendingQuery(filters)
-const pendingRows = computed(() => pending.data.value?.items ?? [])
+// Pending entries have no category, so a filter by category leaves them out.
+const byCategory = computed(() => !!(filters.value.category_id || filters.value.unsorted))
+const pendingRows = computed(() => (byCategory.value ? [] : (pending.data.value?.items ?? [])))
+const pendingFailed = computed(() => !byCategory.value && !!pending.error.value)
 const status = computed(() =>
   pickTransactionsStatus(
     { status: transactions.status.value, count: rows.value.length },
     { status: pending.status.value, count: pendingRows.value.length },
   ),
 )
-const hasPending = computed(() => pendingRows.value.length > 0 || !!pending.error.value)
+const hasPending = computed(() => pendingRows.value.length > 0 || pendingFailed.value)
 function retry() {
   void transactions.refetch()
   void pending.refetch()
@@ -60,6 +65,31 @@ const spaceOptions = computed(() => [
   // A household has the id of its space.
   ...(session.me?.household ? [{ value: session.me.household.id, label: session.me.household.name }] : []),
 ])
+
+const { inSpace, label } = useCategories()
+const correcting = ref<Transaction | null>(null)
+const category = computed({
+  get: () => (filters.value.unsorted ? 'unsorted' : filters.value.category_id),
+  set: (value: string) =>
+    change(
+      value === 'unsorted' ? { unsorted: 'true', category_id: '' } : { unsorted: '', category_id: value },
+    ),
+})
+// With a household, two spaces have categories of the same name, so each one names its space.
+const categoryChoices = computed(() => {
+  const spaces = spaceOptions.value.filter((option) => option.value !== '')
+  const shown = spaces.filter((option) => !filters.value.space_id || option.value === filters.value.space_id)
+  return [
+    { value: '', label: t('transactions.filter.allCategories') },
+    { value: 'unsorted', label: t('category.unsorted') },
+    ...shown.flatMap((space) =>
+      categoryOptions(inSpace(space.value), label).map((option) => ({
+        value: option.value,
+        label: session.me?.household ? `${space.label}: ${option.label}` : option.label,
+      })),
+    ),
+  ]
+})
 
 function reset() {
   search.value = ''
@@ -102,6 +132,12 @@ function reset() {
           :label="t('transactions.filter.space')"
           :options="spaceOptions"
         />
+        <SelectField
+          v-model="category"
+          class="col-span-2"
+          :label="t('transactions.filter.category')"
+          :options="categoryChoices"
+        />
         <TextField v-model="from" type="date" :label="t('transactions.filter.from')" />
         <TextField v-model="to" type="date" :label="t('transactions.filter.to')" />
         <div v-if="filtered" class="col-span-2 flex items-end">
@@ -120,12 +156,7 @@ function reset() {
       </UiButton>
     </template>
 
-    <PendingRows
-      :items="pendingRows"
-      :failed="!!pending.error.value"
-      show-account
-      @retry="pending.refetch()"
-    />
+    <PendingRows :items="pendingRows" :failed="pendingFailed" show-account @retry="pending.refetch()" />
     <section v-if="rows.length > 0" class="flex flex-col gap-3">
       <h2 v-if="hasPending" class="font-semibold">{{ t('transactions.booked') }}</h2>
       <TransactionRows
@@ -135,7 +166,12 @@ function reset() {
         :busy="transactions.asyncStatus.value === 'loading'"
         show-account
         @more="transactions.loadNextPage()"
+        @categorize="correcting = rows.find((row) => row.id === $event) ?? null"
       />
     </section>
+
+    <template #dialogs>
+      <CategoryFlow v-model:transaction="correcting" />
+    </template>
   </ViewFrame>
 </template>

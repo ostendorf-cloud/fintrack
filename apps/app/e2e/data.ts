@@ -23,6 +23,34 @@ export interface State {
   applications: Schemas['BankApplication'][]
   connections: Schemas['BankConnection'][]
   imports: (Schemas['Import'] & { account_id: string })[]
+  categories: Schemas['Category'][]
+  rules: Schemas['CategoryRule'][]
+}
+
+type Seeded = [n: number, key: string, kind: Schemas['CategoryKind'], parent?: number]
+
+// A part of the starting set, the same in both spaces.
+const starting: Seeded[] = [
+  [1, 'income', 'income'],
+  [2, 'living', 'spending'],
+  [3, 'living.groceries', 'spending', 2],
+  [4, 'mobility', 'spending'],
+  [5, 'health', 'spending'],
+  [6, 'transfers', 'transfer'],
+]
+
+/** The id of a category of the starting set in a space. */
+export const categoryId = (space: string, n: number) => id((space === personalSpace.id ? 200 : 300) + n)
+
+function categoriesOf(space: string): Schemas['Category'][] {
+  return starting.map(([n, key, kind, parent]) => ({
+    id: categoryId(space, n),
+    space_id: space,
+    parent_id: parent ? categoryId(space, parent) : null,
+    key,
+    name: null,
+    kind,
+  }))
 }
 
 const days = (now: number, n: number) => new Date(now + n * 86_400_000).toISOString()
@@ -131,6 +159,12 @@ export function seed(now: number): State {
       bank_code: '',
       merchant_category_code: '',
       source: 'bank',
+      // The grocer is sorted by a rule, the bike shop by hand, the rest is not sorted.
+      ...(name === 'Green Grocer'
+        ? { category_id: categoryId(target.space.id, 3), category_source: 'rule' as const }
+        : name === 'Bike Workshop'
+          ? { category_id: categoryId(target.space.id, 4), category_source: 'manual' as const }
+          : { category_id: null, category_source: null }),
     }
   })
   const pending = [
@@ -150,6 +184,21 @@ export function seed(now: number): State {
       counterparty_iban: '',
       purpose,
     })),
+    categories: [...categoriesOf(personalSpace.id), ...categoriesOf(householdSpace.id)],
+    rules: [
+      {
+        id: id(70),
+        space_id: personalSpace.id,
+        category_id: categoryId(personalSpace.id, 3),
+        priority: 100,
+        counterparty: 'Green Grocer',
+        counterparty_iban: null,
+        purpose: null,
+        amount_min: '5.0000',
+        amount_max: null,
+        merchant_category_code: null,
+      },
+    ],
     household: { id: householdId, name: 'Home', members: [alex, sam] },
     invitations: [
       {
