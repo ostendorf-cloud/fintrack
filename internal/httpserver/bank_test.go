@@ -237,27 +237,12 @@ func TestASyncClaimedDuringARenewalReadsTheNewSession(t *testing.T) {
 	p.do(http.MethodPost, "/v1/bank-connections/"+id+"/sync", nil, http.StatusAccepted, nil)
 
 	// The renewal stops at its last statement, before it commits.
-	f.exec(t, `CREATE FUNCTION test_wait() RETURNS trigger LANGUAGE plpgsql AS $$
-		BEGIN PERFORM pg_advisory_xact_lock(1); RETURN NEW; END $$`)
-	f.exec(t, `CREATE TRIGGER test_wait BEFORE INSERT ON sync_runs FOR EACH ROW EXECUTE FUNCTION test_wait()`)
+	open := f.holdInserts(t, "sync_runs")
 	ctx := context.WithoutCancel(t.Context())
-	gate, err := f.owner.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = gate.Rollback(ctx) }()
-	if _, err := gate.Exec(ctx, "SELECT pg_advisory_xact_lock(1)"); err != nil {
-		t.Fatal(err)
-	}
 	back := p.authorize(id)
 	renewed := make(chan string, 1)
 	go func() { renewed <- p.send(http.MethodGet, back.RequestURI(), nil).Header().Get("Location") }()
-	waiting := func(n int) func() bool {
-		return func() bool {
-			return f.count(t, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") >= n
-		}
-	}
-	until(t, waiting(1))
+	until(t, f.waitingForLocks(t, 1))
 
 	// The sync does not reach the bank before the renewal is done.
 	reached, release := make(chan struct{}, 100), make(chan struct{})
@@ -273,10 +258,8 @@ func TestASyncClaimedDuringARenewalReadsTheNewSession(t *testing.T) {
 		_, err := f.worker.Once(ctx)
 		synced <- err
 	}()
-	until(t, func() bool { return len(reached) > 0 || waiting(2)() })
-	if err := gate.Rollback(ctx); err != nil {
-		t.Fatal(err)
-	}
+	until(t, func() bool { return len(reached) > 0 || f.waitingForLocks(t, 2)() })
+	open()
 	if to := <-renewed; !strings.HasSuffix(to, "result=connected") {
 		t.Errorf("the renewal leads to %s", to)
 	}

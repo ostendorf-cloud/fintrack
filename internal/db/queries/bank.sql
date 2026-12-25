@@ -95,6 +95,16 @@ WHERE l.user_id = @user_id AND l.bank_connection_id = @bank_connection_id
 ORDER BY l.account_id
 LIMIT 200;
 
+-- name: LockAccountsOfConnection :many
+-- Held while a connection loses accounts or its session. A batch of a running sync locks its account
+-- first, so an open one has committed once this returns. By id, so that two holders cannot deadlock.
+SELECT a.id FROM accounts a
+JOIN account_links l ON l.account_id = a.id
+WHERE l.user_id = @user_id AND l.bank_connection_id = @bank_connection_id
+ORDER BY a.id
+LIMIT 200
+FOR UPDATE OF a;
+
 -- name: FindOwnAccountByExternalID :one
 SELECT id, space_id FROM accounts WHERE managed_by = @managed_by AND external_id = @external_id;
 
@@ -178,9 +188,10 @@ UPDATE sync_runs SET lease_expires_at = @lease_expires_at, inserted = inserted +
 WHERE user_id = @user_id AND id = @id AND state = 'running';
 
 -- name: EndRunningSyncRun :exec
--- A new session replaces the one the run reads with. A queued run reads the new one and stays.
+-- The session the run reads with is replaced or removed, so it writes nothing more. A queued run
+-- reads the connection again and stays.
 UPDATE sync_runs
-SET state = 'failed', error_code = 'consent_renewed', lease_expires_at = NULL, finished_at = now(), updated_at = now()
+SET state = 'failed', error_code = @error_code, lease_expires_at = NULL, finished_at = now(), updated_at = now()
 WHERE user_id = @user_id AND bank_connection_id = @bank_connection_id AND state = 'running';
 
 -- name: FinishSyncRun :execrows

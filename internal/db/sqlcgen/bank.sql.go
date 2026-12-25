@@ -190,18 +190,20 @@ func (q *Queries) DeleteSyncRunsOfUser(ctx context.Context, userID uuid.UUID) er
 
 const endRunningSyncRun = `-- name: EndRunningSyncRun :exec
 UPDATE sync_runs
-SET state = 'failed', error_code = 'consent_renewed', lease_expires_at = NULL, finished_at = now(), updated_at = now()
-WHERE user_id = $1 AND bank_connection_id = $2 AND state = 'running'
+SET state = 'failed', error_code = $1, lease_expires_at = NULL, finished_at = now(), updated_at = now()
+WHERE user_id = $2 AND bank_connection_id = $3 AND state = 'running'
 `
 
 type EndRunningSyncRunParams struct {
+	ErrorCode        *string
 	UserID           uuid.UUID
 	BankConnectionID uuid.UUID
 }
 
-// A new session replaces the one the run reads with. A queued run reads the new one and stays.
+// The session the run reads with is replaced or removed, so it writes nothing more. A queued run
+// reads the connection again and stays.
 func (q *Queries) EndRunningSyncRun(ctx context.Context, arg EndRunningSyncRunParams) error {
-	_, err := q.db.Exec(ctx, endRunningSyncRun, arg.UserID, arg.BankConnectionID)
+	_, err := q.db.Exec(ctx, endRunningSyncRun, arg.ErrorCode, arg.UserID, arg.BankConnectionID)
 	return err
 }
 
@@ -838,6 +840,42 @@ func (q *Queries) LockAccountSpace(ctx context.Context, id uuid.UUID) (uuid.UUID
 	var space_id uuid.UUID
 	err := row.Scan(&space_id)
 	return space_id, err
+}
+
+const lockAccountsOfConnection = `-- name: LockAccountsOfConnection :many
+SELECT a.id FROM accounts a
+JOIN account_links l ON l.account_id = a.id
+WHERE l.user_id = $1 AND l.bank_connection_id = $2
+ORDER BY a.id
+LIMIT 200
+FOR UPDATE OF a
+`
+
+type LockAccountsOfConnectionParams struct {
+	UserID           uuid.UUID
+	BankConnectionID uuid.UUID
+}
+
+// Held while a connection loses accounts or its session. A batch of a running sync locks its account
+// first, so an open one has committed once this returns. By id, so that two holders cannot deadlock.
+func (q *Queries) LockAccountsOfConnection(ctx context.Context, arg LockAccountsOfConnectionParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockAccountsOfConnection, arg.UserID, arg.BankConnectionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockConnection = `-- name: LockConnection :one

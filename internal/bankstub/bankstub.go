@@ -56,6 +56,7 @@ type Server struct {
 	rejected    bool
 	failPage    int
 	ended       int
+	withheld    [2]bool
 }
 
 type entry struct {
@@ -159,6 +160,20 @@ func (s *Server) EndedSessions() int {
 	defer s.mu.Unlock()
 
 	return s.ended
+}
+
+// Withhold leaves an account out of every later session, as when a person renews a consent without
+// it.
+func (s *Server) Withhold(accountIndex int) error {
+	if accountIndex < 0 || accountIndex >= len(s.accounts) {
+		return errors.New("bankstub: unknown account")
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.withheld[accountIndex] = true
+
+	return nil
 }
 
 // AddTransaction adds an entry to the account with the index CurrentAccount or SavingsAccount.
@@ -390,6 +405,9 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 	v := &session{validUntil: until}
 	accounts := []map[string]any{}
 	for i := range v.uids {
+		if s.withheld[i] {
+			continue
+		}
 		v.uids[i] = rand.Text()
 		s.uids[v.uids[i]] = uid{session: v, account: i}
 		accounts = append(accounts, accountJSON(v.uids[i], i))
@@ -430,7 +448,7 @@ func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":   "AUTHORIZED",
-		"accounts": v.uids,
+		"accounts": slices.DeleteFunc(slices.Clone(v.uids[:]), func(id string) bool { return id == "" }),
 		"access":   map[string]any{"valid_until": v.validUntil.Format(time.RFC3339)},
 	})
 }

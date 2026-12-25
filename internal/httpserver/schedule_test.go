@@ -204,6 +204,60 @@ func TestPendingEntriesGoWithTheConsent(t *testing.T) {
 	}
 }
 
+// The last write of a running sync is open while the connection loses the account. It must not leave
+// rows that no sync replaces.
+func TestPendingEntriesOfAnOpenWriteGoWithTheAccount(t *testing.T) {
+	t.Parallel()
+	type ending func(t *testing.T, f *fixture, p *person, id string) (method, target string)
+	for name, tc := range map[string]struct {
+		end  ending
+		want int
+	}{
+		"the connection is removed": {want: http.StatusNoContent, end: func(_ *testing.T, _ *fixture, _ *person, id string) (string, string) {
+			return http.MethodDelete, "/v1/bank-connections/" + id
+		}},
+		"a renewal drops the account": {want: http.StatusFound, end: func(t *testing.T, f *fixture, p *person, id string) (string, string) {
+			if err := f.bank.Withhold(bankstub.CurrentAccount); err != nil {
+				t.Fatal(err)
+			}
+			return http.MethodGet, p.authorize(id).RequestURI()
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			p := f.signIn(t, ada)
+			id := p.connect().Id.String()
+			p.do(http.MethodPost, "/v1/bank-connections/"+id+"/sync", nil, http.StatusAccepted, nil)
+			method, target := tc.end(t, f, p, id)
+
+			// The sync stops at the insert of the pending entry, before it commits.
+			open := f.holdInserts(t, "pending_transactions")
+			ctx := context.WithoutCancel(t.Context())
+			synced := make(chan error, 1)
+			go func() {
+				_, err := f.worker.Once(ctx)
+				synced <- err
+			}()
+			until(t, f.waitingForLocks(t, 1))
+			ended := make(chan int, 1)
+			go func() { ended <- p.send(method, target, nil).Code }()
+			until(t, f.waitingForLocks(t, 2))
+			open()
+
+			if err := <-synced; err != nil {
+				t.Fatal(err)
+			}
+			if got := <-ended; got != tc.want {
+				t.Fatalf("status %d, log: %s", got, f.log)
+			}
+			if n := f.count(t, "SELECT count(*) FROM pending_transactions"); n != 0 {
+				t.Errorf("%d pending rows stay, log: %s", n, f.log)
+			}
+		})
+	}
+}
+
 func TestAMemberSeesThePendingEntriesOfHouseholdAccountsOnly(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)

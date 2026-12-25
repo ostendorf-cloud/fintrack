@@ -35,6 +35,10 @@ const (
 	maxConnections = 20
 	// defaultCountry is asked when a new application is checked.
 	defaultCountry = "DE"
+	// codeRenewed and codeRemoved are the error codes of a running sync that a new session or the
+	// removal of its connection ends.
+	codeRenewed = "consent_renewed"
+	codeRemoved = "bank_unavailable"
 )
 
 // The contexts that bind a sealed value to its row.
@@ -300,6 +304,14 @@ func lockConnection(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUI
 	return row, nil
 }
 
+// lockAccounts locks the accounts a connection reads, before its running sync is ended.
+func lockAccounts(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) error {
+	if _, err := q.LockAccountsOfConnection(ctx, sqlcgen.LockAccountsOfConnectionParams{UserID: userID, BankConnectionID: id}); err != nil {
+		return fmt.Errorf("lock the accounts: %w", err)
+	}
+	return nil
+}
+
 // Authorize starts the consent of a connection, also to renew an expired one. It returns the
 // address of the bank. The state carries the language to return to.
 func (s *Service) Authorize(ctx context.Context, userID, id uuid.UUID, locale string) (string, error) {
@@ -413,6 +425,10 @@ func (s *Service) store(ctx context.Context, q *sqlcgen.Queries, userID, id uuid
 	if err != nil {
 		return "", err
 	}
+	// Also the accounts the new consent does not name: their pending rows go below.
+	if err := lockAccounts(ctx, q, userID, id); err != nil {
+		return "", err
+	}
 	old := s.openSession(row.ID, row.SessionID, row.KeyID)
 	sealed, keyID, err := s.o.Cipher.Seal(session.ID, SessionContext(id))
 	if err != nil {
@@ -445,17 +461,18 @@ func (s *Service) store(ctx context.Context, q *sqlcgen.Queries, userID, id uuid
 			return "", fmt.Errorf("link an account: %w", err)
 		}
 	}
+	// A running sync reads with the replaced session, so it ends and a new one takes its place. This
+	// comes after the accounts: a batch of that sync locks its account first and its run second.
+	renewed := codeRenewed
+	if err := q.EndRunningSyncRun(ctx, sqlcgen.EndRunningSyncRunParams{UserID: userID, BankConnectionID: id, ErrorCode: &renewed}); err != nil {
+		return "", fmt.Errorf("end the running sync: %w", err)
+	}
 	// No sync replaces the pending rows of an account the new consent does not name.
 	if err := q.DeletePendingOfConnection(ctx, sqlcgen.DeletePendingOfConnectionParams{UserID: userID, BankConnectionID: id, KeptAccountIds: kept}); err != nil {
 		return "", fmt.Errorf("remove old pending entries: %w", err)
 	}
 	if err := q.DeleteStaleLinks(ctx, sqlcgen.DeleteStaleLinksParams{UserID: userID, BankConnectionID: id, AccountIds: kept}); err != nil {
 		return "", fmt.Errorf("remove old links: %w", err)
-	}
-	// A running sync reads with the replaced session, so it ends and a new one takes its place. This
-	// comes after the accounts: a batch of that sync locks its account first and its run second.
-	if err := q.EndRunningSyncRun(ctx, sqlcgen.EndRunningSyncRunParams{UserID: userID, BankConnectionID: id}); err != nil {
-		return "", fmt.Errorf("end the running sync: %w", err)
 	}
 	recent, err := recentRuns(ctx, q, userID, id)
 	if err != nil {
@@ -558,6 +575,14 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	return s.tx(ctx, userID, func(q *sqlcgen.Queries) error {
 		if _, err := lockConnection(ctx, q, userID, id); err != nil {
 			return err
+		}
+		if err := lockAccounts(ctx, q, userID, id); err != nil {
+			return err
+		}
+		// A running sync writes nothing more. The accounts come first, as in a batch of that sync.
+		removed := codeRemoved
+		if err := q.EndRunningSyncRun(ctx, sqlcgen.EndRunningSyncRunParams{UserID: userID, BankConnectionID: id, ErrorCode: &removed}); err != nil {
+			return fmt.Errorf("end the running sync: %w", err)
 		}
 		// The links say which accounts these are, so this comes first.
 		if err := q.DeletePendingOfConnection(ctx, sqlcgen.DeletePendingOfConnectionParams{UserID: userID, BankConnectionID: id, KeptAccountIds: []uuid.UUID{}}); err != nil {

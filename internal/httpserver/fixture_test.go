@@ -22,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ostendorf-cloud/fintrack/internal/account"
@@ -429,6 +430,37 @@ func (f *fixture) count(t *testing.T, sql string, args ...any) int {
 		t.Fatal(err)
 	}
 	return n
+}
+
+// holdInserts stops every transaction that inserts into the table until the returned function is
+// called.
+func (f *fixture) holdInserts(t *testing.T, table string) (open func()) {
+	t.Helper()
+	f.exec(t, `CREATE FUNCTION test_wait() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN PERFORM pg_advisory_xact_lock(1); RETURN NEW; END $$`)
+	f.exec(t, "CREATE TRIGGER test_wait BEFORE INSERT ON "+pgx.Identifier{table}.Sanitize()+" FOR EACH ROW EXECUTE FUNCTION test_wait()")
+	ctx := context.WithoutCancel(t.Context())
+	gate, err := f.owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = gate.Rollback(ctx) })
+	if _, err := gate.Exec(ctx, "SELECT pg_advisory_xact_lock(1)"); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		t.Helper()
+		if err := gate.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// waitingForLocks reports whether at least n sessions of the database wait for a lock.
+func (f *fixture) waitingForLocks(t *testing.T, n int) func() bool {
+	return func() bool {
+		return f.count(t, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") >= n
+	}
 }
 
 // household makes a household of the first person and lets the second join it.
