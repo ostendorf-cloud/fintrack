@@ -82,6 +82,8 @@ var delimiters = []string{";", ",", "\t"}
 type record struct {
 	line   int
 	fields []string
+	// stray says that a quote out of place makes the line impossible to split.
+	stray bool
 }
 
 func normalizeHeader(s string) string {
@@ -156,6 +158,16 @@ func uniqueNames(header []string) []string {
 	return out
 }
 
+// strayQuote says whether the reader can go on after its error with the next line. A quote that
+// never closes would take the rows after it along, so it is not one: it spans lines or has no
+// partner on its line.
+func strayQuote(e *csv.ParseError, lines []string) bool {
+	if errors.Is(e.Err, csv.ErrBareQuote) {
+		return e.StartLine == e.Line
+	}
+	return errors.Is(e.Err, csv.ErrQuote) && e.StartLine == e.Line && strings.Count(lines[e.Line-1], `"`)%2 == 0
+}
+
 // records reads the rows below the header.
 func records(lines []string, m Mapping) (header []string, rows []record, err error) {
 	if m.HeaderLine < 1 || m.HeaderLine > len(lines) {
@@ -169,8 +181,11 @@ func records(lines []string, m Mapping) (header []string, rows []record, err err
 		if errors.Is(err, io.EOF) {
 			break
 		}
-		// The error of the reader can quote the input, so it is not passed on.
-		if err != nil {
+		// The error of the reader can quote the input, so it is not passed on. A stray quote costs
+		// its row only, below the header.
+		var broken *csv.ParseError
+		stray := header != nil && errors.As(err, &broken) && strayQuote(broken, lines[m.HeaderLine-1:])
+		if err != nil && !stray {
 			return nil, nil, fault.ImportUnreadable
 		}
 		if header == nil {
@@ -180,11 +195,15 @@ func records(lines []string, m Mapping) (header []string, rows []record, err err
 			header = uniqueNames(fields)
 			continue
 		}
-		if !slices.ContainsFunc(fields, func(f string) bool { return strings.TrimSpace(f) != "" }) {
+		if !stray && !slices.ContainsFunc(fields, func(f string) bool { return strings.TrimSpace(f) != "" }) {
 			continue
 		}
 		if len(rows) == MaxRows {
 			return nil, nil, fault.ImportTooManyRows
+		}
+		if stray {
+			rows = append(rows, record{line: m.HeaderLine - 1 + broken.StartLine, stray: true})
+			continue
 		}
 		line, _ := r.FieldPos(0)
 		rows = append(rows, record{line: m.HeaderLine - 1 + line, fields: fields})
@@ -508,6 +527,10 @@ func parseCSV(data []byte, account Account, requested, kept *Mapping) (File, err
 		return file, nil
 	}
 	for _, r := range rows {
+		if r.stray {
+			file.Unreadable = append(file.Unreadable, Unreadable{Line: r.line, Field: "quote"})
+			continue
+		}
 		row, field := csvRow(r, header, m, account.Currency)
 		if field != "" {
 			file.Unreadable = append(file.Unreadable, Unreadable{Line: r.line, Field: field})

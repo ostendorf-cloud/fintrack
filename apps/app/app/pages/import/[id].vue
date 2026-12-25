@@ -301,7 +301,11 @@ onUnmounted(() => window.removeEventListener('beforeunload', beforeUnload))
           <p class="text-sm text-muted-foreground">{{ t('import.unreadable.text') }}</p>
           <ul class="text-sm">
             <li v-for="row in preview.unreadable" :key="row.line">
-              {{ t('import.unreadable.line', { line: row.line, field: t(`import.field.${row.field}`) }) }}
+              {{
+                row.field === 'quote'
+                  ? t('import.unreadable.quote', { line: row.line })
+                  : t('import.unreadable.line', { line: row.line, field: t(`import.field.${row.field}`) })
+              }}
             </li>
           </ul>
         </section>

@@ -197,11 +197,44 @@ func TestCSVLimits(t *testing.T) {
 	}
 }
 
+func TestCSVStrayQuoteCostsItsRowOnly(t *testing.T) {
+	t.Parallel()
+	for name, line := range map[string]string{
+		"in a text":           `2026-01-02;-5,00;Fa. "Foo" GmbH`,
+		"one alone":           `2026-01-02;-5,00;12" pipe`,
+		"at the start":        `2026-01-02;-5,00;"Foo" GmbH`,
+		"after a quoted cell": `"2026-01-02";-5,00;a "b"`,
+	} {
+		got := parse(t, "Date;Amount;Purpose\n2026-01-01;-1,00;a\n"+line+"\n2026-01-03;-3,00;c\n", nil)
+		if diff := cmp.Diff([]string{"-1", "-3"}, amounts(got)); diff != "" {
+			t.Errorf("%s:\n%s", name, diff)
+		}
+		if diff := cmp.Diff([]importer.Unreadable{{Line: 3, Field: "quote"}}, got.Unreadable); diff != "" {
+			t.Errorf("%s:\n%s", name, diff)
+		}
+	}
+}
+
+// A quote that never closes would take the rows after it along.
+func TestCSVOpenQuoteRefusesTheFile(t *testing.T) {
+	t.Parallel()
+	for name, content := range map[string]string{
+		"rows follow":           "Date;Amount;Purpose\n2026-01-01;-1,00;\"a\n2026-01-02;-2,00;b\n",
+		"last line":             "Date;Amount;Purpose\n2026-01-01;-1,00;\"a\n",
+		"a later quote ends it": "Date;Amount;Purpose\n2026-01-01;-1,00;\"a\n2026-01-02;-2,00;b \"c\" d\n",
+		"in the header":         "Date;Amount;a \"b\"\n2026-01-01;-1,00;c\n",
+	} {
+		if _, err := importer.Parse([]byte(content), euro, nil, nil); !errors.Is(err, fault.ImportUnreadable) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 // No error holds a value of the file.
 func TestErrorsHoldNothingOfTheFile(t *testing.T) {
 	t.Parallel()
 	for _, content := range []string{
-		"Date,Amount\n2026-01-15,\"SECRET\n", "Date,Amount\n\"SECRET\"x,1\n", "SECRET", "Date,SECRET\n" + strings.Repeat("a,b\n", importer.MaxRows+1),
+		"Date,Amount\n2026-01-15,\"SECRET\n", "Date,Amount\n\"SECRET\"\"x,1\n", "SECRET", "Date,SECRET\n" + strings.Repeat("a,b\n", importer.MaxRows+1),
 		"<Document xmlns=\"SECRET\"></Document>", "<SECRET></OTHER>", "<?xml version=\"1.0\" encoding=\"SECRET\"?><a/>",
 	} {
 		_, err := importer.Parse([]byte(content), euro, &importer.Mapping{HeaderLine: 1, Delimiter: ","}, nil)

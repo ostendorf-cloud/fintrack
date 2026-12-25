@@ -2404,7 +2404,7 @@ components:
           examples: [12]
         field:
           type: "string"
-          description: "The field that cannot be read."
+          description: "The field that cannot be read, or quote when a quotation mark out of place breaks the line."
           examples: ["booking_date"]
     ImportCounts:
       type: "object"

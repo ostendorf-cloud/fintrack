@@ -1690,7 +1690,7 @@ export interface components {
              */
             line: number;
             /**
-             * @description The field that cannot be read.
+             * @description The field that cannot be read, or quote when a quotation mark out of place breaks the line.
              * @example booking_date
              */
             field: string;

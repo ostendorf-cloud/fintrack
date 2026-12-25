@@ -570,7 +570,8 @@
     "unreadable": {
       "title": "Nicht lesbare Zeilen",
       "text": "Diese Zeilen werden ausgelassen.",
-      "line": "Zeile {line}: Feld {field} nicht lesbar"
+      "line": "Zeile {line}: Feld {field} nicht lesbar",
+      "quote": "Zeile {line}: Ein Anführungszeichen steht an der falschen Stelle"
     },
     "submit": "{count} Umsatz importieren | {count} Umsätze importieren",
     "done": "{count} Umsatz ist importiert. | {count} Umsätze sind importiert."

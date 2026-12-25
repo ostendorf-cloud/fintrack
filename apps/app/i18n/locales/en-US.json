@@ -570,7 +570,8 @@
     "unreadable": {
       "title": "Unreadable rows",
       "text": "These rows are left out.",
-      "line": "Row {line}: unreadable field {field}"
+      "line": "Row {line}: unreadable field {field}",
+      "quote": "Row {line}: a quotation mark is out of place"
     },
     "submit": "Import {count} transaction | Import {count} transactions",
     "done": "{count} transaction is imported. | {count} transactions are imported."

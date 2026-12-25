@@ -1183,7 +1183,7 @@ type ImportStoredRow struct {
 
 // ImportUnreadableRow A row that cannot be read. It is never stored.
 type ImportUnreadableRow struct {
-	// Field The field that cannot be read.
+	// Field The field that cannot be read, or quote when a quotation mark out of place breaks the line.
 	//
 	// Examples: booking_date
 	Field string `json:"field"`
