@@ -129,6 +129,7 @@ export function seed(now: number): State {
       purpose,
       bank_code: '',
       merchant_category_code: '',
+      source: 'bank',
     }
   })
   const pending = [

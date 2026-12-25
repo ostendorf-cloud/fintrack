@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+// Package export reads what a person takes with them: the accounts they manage, with all their
+// transactions, and their own shares and settings. It reads no key and no session.
+package export
+
+import (
+	"bytes"
+	"context"
+	"encoding/csv"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/ostendorf-cloud/fintrack/internal/db"
+	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/fintrack/internal/importer"
+)
+
+// pageRows is how many transactions one query reads.
+const pageRows = 2000
+
+// Service reads exports.
+type Service struct{ pool *pgxpool.Pool }
+
+// New builds a Service.
+func New(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
+
+// Data is everything of a person besides who they are.
+type Data struct {
+	// Household is its name, empty without one.
+	Household    string
+	Applications []sqlcgen.ListBankApplicationsRow
+	Connections  []sqlcgen.ListConnectionsRow
+	Accounts     []Account
+	// Shares are the own shares of household accounts, also of accounts of other members.
+	Shares []sqlcgen.ListSharesOfSpacesRow
+}
+
+// Account is a managed account with its rows.
+type Account struct {
+	sqlcgen.ListAccountsRow
+	Balances     []sqlcgen.ExportBalancesRow
+	Transactions []sqlcgen.ExportTransactionsRow
+	Imports      []sqlcgen.ExportImportsRow
+	Mapping      *importer.Mapping
+}
+
+func managed(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) ([]sqlcgen.ListAccountsRow, error) {
+	rows, err := q.ListAccounts(ctx, sqlcgen.ListAccountsParams{UserID: userID})
+	if err != nil {
+		return nil, fmt.Errorf("list the accounts: %w", err)
+	}
+	out := rows[:0]
+	for _, row := range rows {
+		if row.ManagedBy == userID {
+			out = append(out, row)
+		}
+	}
+	return out, nil
+}
+
+// transactions reads every transaction of the managed accounts, oldest first.
+func transactions(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, each func(sqlcgen.ExportTransactionsRow) error) error {
+	params := sqlcgen.ExportTransactionsParams{ManagedBy: userID, MaxRows: pageRows}
+	for {
+		rows, err := q.ExportTransactions(ctx, params)
+		if err != nil {
+			return fmt.Errorf("list the transactions: %w", err)
+		}
+		for _, row := range rows {
+			if err := each(row); err != nil {
+				return err
+			}
+		}
+		if len(rows) < pageRows {
+			return nil
+		}
+		last := rows[len(rows)-1]
+		params.AfterDate, params.AfterID = &last.BookingDate, &last.ID
+	}
+}
+
+// cell keeps a spreadsheet from reading a text as a formula.
+func cell(text string) string {
+	if text != "" && strings.ContainsRune("=+-@\t\r\n", rune(text[0])) {
+		return "'" + text
+	}
+	return text
+}
+
+// file starts a CSV file with a byte order mark, so that a spreadsheet reads it as UTF-8.
+func file(header ...string) (*bytes.Buffer, *csv.Writer, error) {
+	buf := bytes.NewBufferString("\ufeff")
+	w := csv.NewWriter(buf)
+	return buf, w, w.Write(header)
+}
+
+func flush(buf *bytes.Buffer, w *csv.Writer) ([]byte, error) {
+	w.Flush()
+	if err := w.Error(); err != nil {
+		return nil, fmt.Errorf("write the file: %w", err)
+	}
+	return buf.Bytes(), nil
+}
+
+// Accounts is the CSV file of the managed accounts.
+func (s *Service) Accounts(ctx context.Context, userID uuid.UUID) ([]byte, error) {
+	buf, w, err := file("name", "kind", "currency", "iban", "space", "balance", "balance_date")
+	if err != nil {
+		return nil, fmt.Errorf("write the file: %w", err)
+	}
+	err = db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
+		rows, err := managed(ctx, q, userID)
+		if err != nil {
+			return err
+		}
+		for _, a := range rows {
+			iban := ""
+			if a.Iban != nil {
+				iban = *a.Iban
+			}
+			if err := w.Write([]string{cell(a.Name), a.Kind, a.Currency, cell(iban), cell(a.SpaceName), a.Balance, a.BalanceAsOf}); err != nil {
+				return fmt.Errorf("write the file: %w", err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return flush(buf, w)
+}
+
+// Transactions is the CSV file of the transactions of the managed accounts.
+func (s *Service) Transactions(ctx context.Context, userID uuid.UUID) ([]byte, error) {
+	buf, w, err := file("account", "booking_date", "value_date", "amount", "currency", "counterparty", "iban", "purpose",
+		"bank_code", "merchant_category_code", "source")
+	if err != nil {
+		return nil, fmt.Errorf("write the file: %w", err)
+	}
+	err = db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
+		return transactions(ctx, q, userID, func(t sqlcgen.ExportTransactionsRow) error {
+			return w.Write([]string{
+				cell(t.AccountName), t.BookingDate, t.ValueDate, t.Amount, t.Currency, cell(t.CounterpartyName),
+				cell(t.CounterpartyIban), cell(t.Purpose), cell(t.BankCode), cell(t.MerchantCategoryCode), t.Source,
+			})
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return flush(buf, w)
+}
+
+// Data is everything of a person.
+func (s *Service) Data(ctx context.Context, userID uuid.UUID) (out Data, err error) {
+	err = db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
+		household, err := q.GetSpaceOfUser(ctx, sqlcgen.GetSpaceOfUserParams{UserID: userID, Kind: "household"})
+		switch {
+		case err == nil:
+			out.Household = household.Name
+		case !db.IsNoRows(err):
+			return fmt.Errorf("find the household: %w", err)
+		}
+		if out.Applications, err = q.ListBankApplications(ctx, userID); err != nil {
+			return fmt.Errorf("list the applications: %w", err)
+		}
+		if out.Connections, err = q.ListConnections(ctx, sqlcgen.ListConnectionsParams{UserID: userID}); err != nil {
+			return fmt.Errorf("list the connections: %w", err)
+		}
+		shares, err := q.ListSharesOfSpaces(ctx, userID)
+		if err != nil {
+			return fmt.Errorf("list the shares: %w", err)
+		}
+		for _, share := range shares {
+			if share.UserID == userID {
+				out.Shares = append(out.Shares, share)
+			}
+		}
+		out.Accounts, err = accounts(ctx, q, userID)
+		return err
+	})
+	return out, err
+}
+
+func accounts(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) ([]Account, error) {
+	rows, err := managed(ctx, q, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Account, len(rows))
+	byID := map[uuid.UUID]*Account{}
+	for i, row := range rows {
+		out[i].ListAccountsRow = row
+		byID[row.ID] = &out[i]
+	}
+	balances, err := q.ExportBalances(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list the balances: %w", err)
+	}
+	for _, b := range balances {
+		if a := byID[b.AccountID]; a != nil {
+			a.Balances = append(a.Balances, b)
+		}
+	}
+	imports, err := q.ExportImports(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list the imports: %w", err)
+	}
+	for _, x := range imports {
+		if a := byID[x.AccountID]; a != nil {
+			a.Imports = append(a.Imports, x)
+		}
+	}
+	mappings, err := q.ExportCsvMappings(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list the mappings: %w", err)
+	}
+	for _, m := range mappings {
+		if a := byID[m.AccountID]; a != nil {
+			a.Mapping = &importer.Mapping{}
+			if err := json.Unmarshal(m.Mapping, a.Mapping); err != nil {
+				return nil, fmt.Errorf("read a mapping: %w", err)
+			}
+		}
+	}
+	err = transactions(ctx, q, userID, func(t sqlcgen.ExportTransactionsRow) error {
+		if a := byID[t.AccountID]; a != nil {
+			a.Transactions = append(a.Transactions, t)
+		}
+		return nil
+	})
+	return out, err
+}

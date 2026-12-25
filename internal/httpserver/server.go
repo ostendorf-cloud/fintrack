@@ -21,7 +21,10 @@ import (
 	"github.com/ostendorf-cloud/fintrack/internal/auth"
 	"github.com/ostendorf-cloud/fintrack/internal/connection"
 	"github.com/ostendorf-cloud/fintrack/internal/events"
+	"github.com/ostendorf-cloud/fintrack/internal/export"
 	"github.com/ostendorf-cloud/fintrack/internal/household"
+	"github.com/ostendorf-cloud/fintrack/internal/importer"
+	"github.com/ostendorf-cloud/fintrack/internal/statement"
 )
 
 const (
@@ -32,7 +35,14 @@ const (
 	writeTimeout = 60 * time.Second
 	// maxBodyBytes is the largest request body the server reads.
 	maxBodyBytes = 1 << 16
+	// maxUploadBytes is the largest body of an upload: the file and the fields beside it.
+	maxUploadBytes     = importer.MaxBytes + maxBodyBytes
+	uploadReadTimeout  = 2 * time.Minute
+	uploadWriteTimeout = 3 * time.Minute
 )
+
+// uploadRoutes take a file.
+var uploadRoutes = []string{"POST /v1/accounts/{id}/import-preview", "POST /v1/accounts/{id}/imports"}
 
 // Options are the inputs of the router.
 type Options struct {
@@ -50,6 +60,8 @@ type Options struct {
 	Households  *household.Service
 	Accounts    *account.Service
 	Connections *connection.Service
+	Statements  *statement.Service
+	Exports     *export.Service
 	// Events feeds the event stream.
 	Events *events.Bus
 	// Now is the clock, time.Now when nil.
@@ -128,7 +140,7 @@ func New(opts Options) http.Handler {
 		securityHeadersMiddleware(),
 		hostMiddleware(opts.AllowedHosts),
 		corsMiddleware(opts.AppURL),
-		bodyLimitMiddleware(),
+		bodyLimitMiddleware(route),
 	)
 }
 

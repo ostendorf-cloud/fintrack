@@ -70,6 +70,7 @@
     "savings": "Savings account",
     "card": "Card",
     "loan": "Loan",
+    "cash": "Cash",
     "other": "Other account"
   },
   "connectionState": {
@@ -405,7 +406,7 @@
       "unauthenticated": "Your session has ended. Sign in again.",
       "forbidden": "You are not allowed to do this.",
       "notFound": "This is no longer there. Reload the page.",
-      "tooLarge": "The input is too long. Shorten it.",
+      "tooLarge": "The input or the file is too large. A file can have 10 MiB at most.",
       "rateLimited": "Too many requests. Wait a moment and try again.",
       "unavailable": "fintrack is not available right now. Try again in a few minutes.",
       "server": "Something went wrong on the server. Try again later.",
@@ -421,7 +422,13 @@
       "connectionNotActive": "The connection has no valid consent. Renew it.",
       "syncLimitReached": "The syncs are used up, or the bank refuses more for now. The next sync is possible on {time}.",
       "bankUnavailable": "The bank does not answer. Try again later.",
-      "bankRateLimited": "The bank refuses more requests for now. Try again later."
+      "bankRateLimited": "The bank refuses more requests for now. Try again later.",
+      "accountExists": "You already have an account with this IBAN and currency.",
+      "transactionNotManual": "Only a transaction entered by hand can be changed or deleted.",
+      "previewChanged": "The account changed since the preview. Check the preview again.",
+      "importUnreadable": "This file cannot be read. Choose a CAMT.053 or CSV file.",
+      "importWrongAccount": "This file belongs to another account or currency. Choose the file of this account.",
+      "importTooManyRows": "The file has more than 10,000 rows. Export a shorter period from your bank."
     }
   }
 }

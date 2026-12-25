@@ -28,6 +28,17 @@ export type ShareInput = Schemas['ShareInput']
 export type Transaction = Schemas['Transaction']
 export type PendingTransaction = Schemas['PendingTransaction']
 export type Language = Schemas['Language']
+export type TransactionSource = Schemas['TransactionSource']
+export type AccountCreateInput = Schemas['AccountCreateInput']
+export type BalanceInput = Schemas['BalanceInput']
+export type TransactionInput = Schemas['TransactionInput']
+export type CsvMapping = Schemas['CsvMapping']
+export type ImportPreview = Schemas['ImportPreview']
+export type ImportRow = Schemas['ImportRow']
+export type ImportDoubt = Schemas['ImportDoubt']
+export type Import = Schemas['Import']
+export type ImportResult = Schemas['ImportResult']
+export type ImportFormat = Schemas['ImportFormat']
 
 // The values of the enums of the contract. `satisfies` fails the type check when one is wrong.
 export const accountKinds = [
@@ -35,6 +46,7 @@ export const accountKinds = [
   'savings',
   'card',
   'loan',
+  'cash',
   'other',
 ] as const satisfies readonly AccountKind[]
 export const connectionStates = [

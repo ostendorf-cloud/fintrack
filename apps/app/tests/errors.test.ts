@@ -21,6 +21,12 @@ describe('errorMessage', () => {
     ['connection_not_active', 'errors.code.connectionNotActive'],
     ['bank_unavailable', 'errors.code.bankUnavailable'],
     ['bank_rate_limited', 'errors.code.bankRateLimited'],
+    ['account_exists', 'errors.code.accountExists'],
+    ['transaction_not_manual', 'errors.code.transactionNotManual'],
+    ['preview_changed', 'errors.code.previewChanged'],
+    ['import_unreadable', 'errors.code.importUnreadable'],
+    ['import_wrong_account', 'errors.code.importWrongAccount'],
+    ['import_too_many_rows', 'errors.code.importTooManyRows'],
   ])('has a text for %s', (code, key) => {
     expect(errorMessage(problem(code))).toEqual({ key, retryAt: null })
   })

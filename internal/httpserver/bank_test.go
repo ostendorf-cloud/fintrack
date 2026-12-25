@@ -413,6 +413,17 @@ func TestSecretsAndPersonalDataStayInside(t *testing.T) {
 	p := f.signIn(t, ada)
 	c := p.connect()
 	syncNow(p, c.Id.String())
+	// An import, a broken file and an export put nothing into the log or into another answer.
+	current := p.account(bankstub.CurrentIBAN).Id.String()
+	p.importFile(current, upload{file: "Date,Amount,Payee,Purpose\n2020-01-15,-7.77,Secret Payee,secret purpose\n"})
+	for _, broken := range []string{"Date,Amount\n\"Secret Payee\n", "<Secret Payee></x>", "Secret Payee\x00"} {
+		p.refused(http.MethodPost, "/v1/accounts/"+current+"/import-preview", upload{file: broken}, 422, "import_unreadable")
+	}
+	for _, path := range []string{"/v1/exports/accounts", "/v1/exports/transactions", "/v1/exports/data"} {
+		if rec := p.send(http.MethodGet, path, nil); rec.Code != http.StatusOK {
+			t.Errorf("%s = %d", path, rec.Code)
+		}
+	}
 
 	var sessionIDs []string
 	rows, err := f.owner.Query(t.Context(), `
@@ -445,7 +456,7 @@ func TestSecretsAndPersonalDataStayInside(t *testing.T) {
 	}
 	sessionIDs = append(sessionIDs, session.Reveal())
 
-	for _, path := range []string{"/v1/bank-applications", "/v1/bank-connections", "/v1/accounts", "/v1/transactions", "/v1/pending-transactions", "/v1/me"} {
+	for _, path := range []string{"/v1/bank-applications", "/v1/bank-connections", "/v1/accounts", "/v1/transactions", "/v1/pending-transactions", "/v1/me", "/v1/exports/data"} {
 		body := p.send(http.MethodGet, path, nil).Body.String()
 		for _, secret := range append(slices.Clone(sessionIDs), keyLine, "PRIVATE KEY") {
 			if strings.Contains(body, secret) {
@@ -454,7 +465,7 @@ func TestSecretsAndPersonalDataStayInside(t *testing.T) {
 		}
 	}
 	log := searchable(t, f.log.String())
-	for _, secret := range append(append(bankstub.Sensitive(), sessionIDs...), keyLine, "PRIVATE KEY") {
+	for _, secret := range append(append(bankstub.Sensitive(), sessionIDs...), keyLine, "PRIVATE KEY", "Secret Payee", "secret purpose", "7.77") {
 		if strings.Contains(log, secret) {
 			t.Errorf("the log holds %q", secret)
 		}

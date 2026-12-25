@@ -70,6 +70,7 @@
     "savings": "Sparkonto",
     "card": "Karte",
     "loan": "Kredit",
+    "cash": "Bargeld",
     "other": "Sonstiges Konto"
   },
   "connectionState": {
@@ -405,7 +406,7 @@
       "unauthenticated": "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
       "forbidden": "Das darfst du nicht.",
       "notFound": "Das gibt es nicht mehr. Lade die Seite neu.",
-      "tooLarge": "Die Eingabe ist zu lang. Kürze sie.",
+      "tooLarge": "Die Eingabe oder die Datei ist zu groß. Eine Datei darf höchstens 10 MiB haben.",
       "rateLimited": "Zu viele Anfragen. Warte kurz und versuche es erneut.",
       "unavailable": "fintrack ist gerade nicht verfügbar. Versuche es in ein paar Minuten erneut.",
       "server": "Auf dem Server ist etwas schiefgegangen. Versuche es später.",
@@ -421,7 +422,13 @@
       "connectionNotActive": "Die Verbindung hat keine gültige Zustimmung. Erneuere sie.",
       "syncLimitReached": "Die Abrufe sind aufgebraucht, oder die Bank lehnt vorerst weitere ab. Der nächste Abruf geht am {time}.",
       "bankUnavailable": "Die Bank antwortet nicht. Versuche es später.",
-      "bankRateLimited": "Die Bank lehnt vorerst weitere Abfragen ab. Versuche es später."
+      "bankRateLimited": "Die Bank lehnt vorerst weitere Abfragen ab. Versuche es später.",
+      "accountExists": "Du hast schon ein Konto mit dieser IBAN und Währung.",
+      "transactionNotManual": "Ändern und löschen lassen sich nur Umsätze, die von Hand eingetragen wurden.",
+      "previewChanged": "Das Konto hat sich seit der Vorschau geändert. Prüfe die Vorschau noch einmal.",
+      "importUnreadable": "Diese Datei lässt sich nicht lesen. Wähle eine CAMT.053- oder CSV-Datei.",
+      "importWrongAccount": "Diese Datei gehört zu einem anderen Konto oder einer anderen Währung. Wähle die Datei dieses Kontos.",
+      "importTooManyRows": "Die Datei hat mehr als 10.000 Zeilen. Exportiere bei deiner Bank einen kürzeren Zeitraum."
     }
   }
 }
