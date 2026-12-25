@@ -23,6 +23,7 @@ The people the operator admits by email address: the operator, their partner, a 
 - Every booked transaction has one category or is unsorted. Rules and the detection of transfers set it, and a value a person sets is never overwritten.
 - An account belongs to a person or to the household. A household account has a share in percent per member.
 - Members see the accounts of the household with all transactions, and never the private accounts of each other.
+- Statistics show a person, with their share of the household accounts, and the household: income, spending, categories, balances and counterparties per month.
 
 ## What it does not do
 
