@@ -2113,6 +2113,18 @@ export interface components {
              */
             merchant_category_code: string;
             source: components["schemas"]["TransactionSource"];
+            /**
+             * @description The key of a category of the starting set, or null for an own one and for Unsorted.
+             * @example living.groceries
+             */
+            category_key: string | null;
+            /**
+             * @description The name a person gave the category, or null.
+             * @example Garden
+             */
+            category_name: string | null;
+            /** @description How the category came about, or null when nothing sorted it. */
+            category_source: components["schemas"]["CategorySource"] | null;
         };
         /** @description An import, also an undone one. */
         ExportImport: {

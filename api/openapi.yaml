@@ -3013,7 +3013,7 @@ components:
     ExportTransaction:
       type: "object"
       description: "A transaction of a managed account."
-      required: ["id", "booking_date", "value_date", "amount", "currency", "counterparty_name", "counterparty_iban", "purpose", "bank_code", "merchant_category_code", "source"]
+      required: ["id", "booking_date", "value_date", "amount", "currency", "counterparty_name", "counterparty_iban", "purpose", "bank_code", "merchant_category_code", "source", "category_key", "category_name", "category_source"]
       properties:
         id:
           type: "string"
@@ -3061,6 +3061,20 @@ components:
           examples: ["5411"]
         source:
           $ref: "#/components/schemas/TransactionSource"
+        category_key:
+          type: ["string", "null"]
+          description: "The key of a category of the starting set, or null for an own one and for Unsorted."
+          examples: ["living.groceries"]
+        category_name:
+          type: ["string", "null"]
+          description: "The name a person gave the category, or null."
+          examples: ["Garden"]
+        category_source:
+          oneOf:
+            - $ref: "#/components/schemas/CategorySource"
+            - type: "null"
+          description: "How the category came about, or null when nothing sorted it."
+
     ExportImport:
       type: "object"
       description: "An import, also an undone one."

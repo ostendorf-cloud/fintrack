@@ -119,6 +119,13 @@ func sortSpace(ctx context.Context, q *sqlcgen.Queries, spaceID uuid.UUID) (int6
 	return n, nil
 }
 
+// Sort sorts a space after its transactions changed. q must be a transaction of a member that holds
+// the lock of the space.
+func Sort(ctx context.Context, q *sqlcgen.Queries, spaceID uuid.UUID) error {
+	_, err := sortSpace(ctx, q, spaceID)
+	return err
+}
+
 // SortPerson locks and sorts the household of a person and then their personal space. A space that
 // ends while the lock waits for it is left out. q must be a transaction of that person.
 func SortPerson(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) error {

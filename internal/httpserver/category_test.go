@@ -608,3 +608,108 @@ func TestAHouseholdThatEndsDuringASortLeavesTheSyncSucceeded(t *testing.T) {
 		t.Errorf("run %+v, log: %s", run, f.log)
 	}
 }
+
+func TestImportsAndEntriesAreSorted(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	p := f.signIn(t, ada)
+	space := p.me.PersonalSpaceId
+	groceries := p.category(space, "living.groceries").Id
+	p.addRule(groceries, 100, map[string]any{"purpose": "bread"})
+	cash := p.manualAccount("Cash", "cash", "10")
+
+	var added, changed gen.Transaction
+	p.do(http.MethodPost, "/v1/transactions", entry(cash.Id, "-1", "bread"), http.StatusCreated, &added)
+	if added.CategoryId == nil || *added.CategoryId != groceries || added.CategorySource == nil || *added.CategorySource != "rule" {
+		t.Errorf("added: %v %v", added.CategoryId, added.CategorySource)
+	}
+	p.do(http.MethodPut, "/v1/transactions/"+added.Id.String(), change("-1", "nails"), http.StatusOK, &changed)
+	if changed.CategoryId != nil || changed.CategorySource != nil {
+		t.Errorf("changed: %v %v", changed.CategoryId, changed.CategorySource)
+	}
+	p.do(http.MethodPut, "/v1/transactions/"+added.Id.String(), change("-1", "more bread"), http.StatusOK, &changed)
+	if changed.CategoryId == nil || *changed.CategoryId != groceries {
+		t.Errorf("changed back: %v", changed.CategoryId)
+	}
+
+	imported := p.importFile(cash.Id.String(), csvFile([3]string{ago(3), "-2", "bread of the file"}))
+	p.sorted(p.entries(cash.Id, "bread of the file")[0].Id, &groceries, "rule")
+
+	// The undo of an import ends with a sort too.
+	f.exec(t, "UPDATE transactions SET category_id = NULL, category_source = NULL WHERE id = $1", added.Id)
+	p.undo(cash.Id.String(), imported)
+	p.sorted(added.Id, &groceries, "rule")
+}
+
+func TestANewAccountWithAnIBANSortsThePaymentsToIt(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	anna, ben := f.signIn(t, ada), f.signIn(t, grace)
+	const iban = "DE75512108001245126199"
+	if err := f.bank.AddTransaction(bankstub.CurrentAccount, bankstub.Entry{
+		Reference: "elsewhere", DaysAgo: 1, Amount: "-30.00", CounterpartyIBAN: iban, Purpose: "Elsewhere",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	anna.connect()
+	current := anna.account(bankstub.CurrentIBAN).Id
+	paid := anna.entries(current, "Elsewhere")[0]
+	anna.sorted(paid.Id, nil, "")
+	h := makeHousehold(t, anna, ben)
+	anna.do(http.MethodPut, "/v1/accounts/"+current.String()+"/assignment", assign(&h.Id), http.StatusOK, nil)
+
+	// The account of the other member has the IBAN: in the household the payment comes back from a member.
+	ben.do(http.MethodPost, "/v1/accounts", map[string]any{
+		"name": "Own", "kind": "current", "currency": "EUR", "iban": iban, "balance": "1", "date": today(),
+	}, http.StatusCreated, nil)
+	contributions := anna.category(h.Id, "contributions").Id
+	anna.sorted(paid.Id, &contributions, "transfer")
+}
+
+// A change that sorts takes the locks of the spaces before the one of the account, as sharing and
+// taking back do. Else the two can wait for each other.
+func TestAChangeThatSortsLocksTheSpacesFirst(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	p := f.signIn(t, ada)
+	cash := p.manualAccount("Cash", "cash", "10")
+	var added gen.Transaction
+	p.do(http.MethodPost, "/v1/transactions", entry(cash.Id, "-1", "a"), http.StatusCreated, &added)
+	file := csvFile([3]string{ago(3), "-2", "b"})
+	digest := p.preview(cash.Id.String(), file).Digest
+	imported := p.importFile(cash.Id.String(), csvFile([3]string{ago(9), "-3", "c"}))
+	path := "/v1/accounts/" + cash.Id.String() + "/imports"
+
+	for name, request := range map[string]struct {
+		method, path string
+		body         any
+		status       int
+	}{
+		"add":    {http.MethodPost, "/v1/transactions", entry(cash.Id, "-1", "d"), http.StatusCreated},
+		"change": {http.MethodPut, "/v1/transactions/" + added.Id.String(), change("-4", "e"), http.StatusOK},
+		"import": {http.MethodPost, path, upload{file: file.file, fields: map[string]string{"digest": digest}}, http.StatusCreated},
+		"undo":   {http.MethodDelete, path + "/" + imported.String(), nil, http.StatusNoContent},
+	} {
+		ctx := context.WithoutCancel(t.Context())
+		gate, err := f.owner.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = gate.Rollback(ctx) })
+		if _, err := gate.Exec(ctx, "SELECT id FROM spaces WHERE id = $1 FOR UPDATE", p.me.PersonalSpaceId); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan int, 1)
+		go func() { done <- p.send(request.method, request.path, request.body).Code }()
+		until(t, f.waitingForLocks(t, 1))
+		if _, err := gate.Exec(ctx, "SELECT id FROM accounts WHERE id = $1 FOR UPDATE NOWAIT", cash.Id); err != nil {
+			t.Errorf("%s holds the account while it waits for the space: %v", name, err)
+		}
+		if err := gate.Rollback(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got := <-done; got != request.status {
+			t.Errorf("%s: status %d, log: %s", name, got, f.log)
+		}
+	}
+}

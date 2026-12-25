@@ -1212,6 +1212,19 @@ type ExportTransaction struct {
 	// Examples: 2026-01-15
 	BookingDate string `json:"booking_date"`
 
+	// CategoryKey The key of a category of the starting set, or null for an own one and for Unsorted.
+	//
+	// Examples: living.groceries
+	CategoryKey *string `json:"category_key"`
+
+	// CategoryName The name a person gave the category, or null.
+	//
+	// Examples: Garden
+	CategoryName *string `json:"category_name"`
+
+	// CategorySource How the category came about, or null when nothing sorted it.
+	CategorySource *CategorySource `json:"category_source"`
+
 	// CounterpartyIban Its IBAN.
 	//
 	// Examples: DE02120300000000202051

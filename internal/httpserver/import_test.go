@@ -551,6 +551,11 @@ func TestExport(t *testing.T) {
 	shared := anna.account(bankstub.CurrentIBAN)
 	anna.do(http.MethodPut, "/v1/accounts/"+shared.Id.String()+"/assignment", assign(&h.Id), http.StatusOK, nil)
 
+	own := ben.addCategory(map[string]any{"space_id": ben.me.PersonalSpaceId, "kind": "spending", "name": "=Own"}).Id
+	groceries := ben.category(ben.me.PersonalSpaceId, "living.groceries").Id
+	ben.setCategory(ben.entries(mine.Id, "-x\ty")[0], &groceries)
+	ben.setCategory(ben.entries(mine.Id, "@sum")[0], &own)
+
 	read := func(path, name string) [][]string {
 		t.Helper()
 		rec := ben.send(http.MethodGet, path, nil)
@@ -570,7 +575,9 @@ func TestExport(t *testing.T) {
 		t.Errorf("accounts %q", accounts)
 	}
 	rows := read("/v1/exports/transactions", "transactions.csv")
-	if len(rows) != 3 || rows[1][3] != "-2.0000" || rows[1][7] != "'-x\ty" || rows[2][5] != "'+Ben" || rows[2][7] != "'@sum" {
+	if len(rows) != 3 || rows[1][3] != "-2.0000" || rows[1][7] != "'-x\ty" || rows[2][5] != "'+Ben" || rows[2][7] != "'@sum" ||
+		!slices.Equal(rows[0][11:], []string{"category_key", "category_name", "category_source"}) ||
+		!slices.Equal(rows[1][11:], []string{"living.groceries", "", "manual"}) || !slices.Equal(rows[2][11:], []string{"", "'=Own", "manual"}) {
 		t.Errorf("transactions %q", rows)
 	}
 
@@ -582,6 +589,12 @@ func TestExport(t *testing.T) {
 	if data.Person.Email != grace || data.Household == nil || len(data.Accounts) != 1 || len(data.Accounts[0].Transactions) != 2 ||
 		len(data.Accounts[0].Imports) != 1 || data.Accounts[0].CsvMapping == nil || len(data.Accounts[0].Balances) != 1 {
 		t.Errorf("data %s", rec.Body)
+	}
+	first, second := data.Accounts[0].Transactions[0], data.Accounts[0].Transactions[1]
+	if first.CategoryKey == nil || *first.CategoryKey != "living.groceries" || first.CategoryName != nil ||
+		second.CategoryKey != nil || second.CategoryName == nil || *second.CategoryName != "=Own" ||
+		second.CategorySource == nil || *second.CategorySource != "manual" {
+		t.Errorf("categories %s", rec.Body)
 	}
 	// The account of another member is there with the own share only.
 	if len(data.Shares) != 1 || data.Shares[0].AccountId != shared.Id || data.Shares[0].Percent != "50.00" {

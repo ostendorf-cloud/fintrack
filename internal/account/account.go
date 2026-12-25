@@ -187,6 +187,15 @@ func lockPersonal(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) err
 	return nil
 }
 
+// LockSpaces locks the household of a person and then their personal space. A change that sorts
+// the transactions of an account calls it before it locks the account.
+func LockSpaces(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) error {
+	if _, err := lockHousehold(ctx, q, userID); err != nil {
+		return err
+	}
+	return lockPersonal(ctx, q, userID)
+}
+
 func lock(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) (sqlcgen.LockAccountRow, error) {
 	row, err := q.LockAccount(ctx, sqlcgen.LockAccountParams{ID: id, UserID: userID})
 	if db.IsNoRows(err) {

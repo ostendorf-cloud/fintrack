@@ -6,9 +6,12 @@
 -- name: ExportTransactions :many
 SELECT t.id, t.account_id, a.name AS account_name, t.booking_date::text AS booking_date,
        COALESCE(t.value_date::text, '')::text AS value_date, t.amount::text AS amount, t.currency,
-       t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code, t.source
+       t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code, t.source,
+       COALESCE(c.key, '')::text AS category_key, COALESCE(c.name, '')::text AS category_name,
+       COALESCE(t.category_source, '')::text AS category_source
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
+LEFT JOIN categories c ON c.space_id = t.space_id AND c.id = t.category_id
 WHERE a.managed_by = sqlc.arg(managed_by)
   AND (sqlc.narg('after_date')::text IS NULL
        OR (t.booking_date, t.id) > (CAST(CAST(sqlc.narg('after_date') AS text) AS date), sqlc.narg('after_id')::uuid))

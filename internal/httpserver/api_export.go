@@ -99,6 +99,8 @@ func toDataExport(data export.Data) gen.DataExport {
 				Id: t.ID, BookingDate: t.BookingDate, ValueDate: optional(t.ValueDate), Amount: t.Amount, Currency: t.Currency,
 				CounterpartyName: t.CounterpartyName, CounterpartyIban: t.CounterpartyIban, Purpose: t.Purpose,
 				BankCode: t.BankCode, MerchantCategoryCode: t.MerchantCategoryCode, Source: gen.TransactionSource(t.Source),
+				CategoryKey: optional(t.CategoryKey), CategoryName: optional(t.CategoryName),
+				CategorySource: (*gen.CategorySource)(optional(t.CategorySource)),
 			})
 		}
 		for _, i := range x.Imports {
