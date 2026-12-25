@@ -12,6 +12,23 @@ export function pickViewStatus(status: 'pending' | 'error' | 'success', count: n
   return status === 'error' ? 'error' : 'empty'
 }
 
+interface List {
+  status: 'pending' | 'error' | 'success'
+  count: number
+}
+
+/**
+ * The state of a view with the booked and the pending transactions. It is empty only when both
+ * lists are. A failed read of the pending ones alone does not hide the view.
+ */
+export function pickTransactionsStatus(booked: List, pending: List): ViewStatus {
+  if (booked.status === 'pending') return 'loading'
+  if (booked.count > 0 || pending.count > 0) return 'content'
+  if (pending.status === 'pending') return 'loading'
+  if (booked.status === 'error') return 'error'
+  return pending.status === 'error' ? 'content' : 'empty'
+}
+
 export function useViewState(
   query: { status: Ref<'pending' | 'error' | 'success'> },
   count: MaybeRefOrGetter<number>,

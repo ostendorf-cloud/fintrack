@@ -27,6 +27,9 @@ const transactions = useTransactionsQuery(filters)
 const rows = computed(() => transactions.data.value?.pages.flatMap((page) => page.items) ?? [])
 const rowStatus = computed(() => pickViewStatus(transactions.status.value, rows.value.length))
 
+const pending = usePendingQuery(filters)
+const pendingRows = computed(() => pending.data.value?.items ?? [])
+
 const renameOpen = ref(false)
 const name = ref('')
 const nameError = ref<string>()
@@ -130,6 +133,8 @@ async function remove() {
         <AccountHousehold :account="account" />
       </div>
 
+      <PendingRows :items="pendingRows" :failed="!!pending.error.value" @retry="pending.refetch()" />
+
       <section aria-labelledby="account-transactions" class="flex flex-col gap-3">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="account-transactions" class="font-semibold">{{ t('transactions.title') }}</h2>
@@ -152,12 +157,13 @@ async function remove() {
             </UiButton>
           </UiAlertDescription>
         </UiAlert>
-        <p v-if="rowStatus === 'empty'" class="text-sm text-muted-foreground">
+        <p v-if="rowStatus === 'empty' && pendingRows.length === 0" class="text-sm text-muted-foreground">
           {{ t('account.noTransactions') }}
         </p>
         <TransactionRows
           v-if="rowStatus === 'content'"
           :items="rows"
+          :label="t('transactions.booked')"
           :more="transactions.hasNextPage.value"
           :busy="transactions.asyncStatus.value === 'loading'"
           @more="transactions.loadNextPage()"

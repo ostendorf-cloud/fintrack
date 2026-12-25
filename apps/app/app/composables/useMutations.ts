@@ -16,7 +16,7 @@ export function useMutations() {
   /** A change of the household changes who sees which account. */
   async function refreshHousehold() {
     await session.reload()
-    refresh('household', 'invitations', 'received', 'accounts', 'transactions')
+    refresh('household', 'invitations', 'received', 'accounts', 'transactions', 'pending')
   }
 
   const createHousehold = useMutation({
@@ -77,7 +77,7 @@ export function useMutations() {
           body: { name: input.name },
         }),
       ),
-    onSettled: () => refresh('accounts', 'transactions'),
+    onSettled: () => refresh('accounts', 'transactions', 'pending'),
   })
   const deleteAccount = useMutation({
     mutation: async (id: string) => {
@@ -86,7 +86,7 @@ export function useMutations() {
     // Only the list: the page of the deleted account is still open and would ask for it once more.
     onSuccess: () => {
       void cache.invalidateQueries({ key: ['accounts', 'list'] })
-      refresh('transactions')
+      refresh('transactions', 'pending')
     },
   })
   const assignAccount = useMutation({
@@ -97,7 +97,7 @@ export function useMutations() {
           body: input.assignment,
         }),
       ),
-    onSettled: () => refresh('accounts', 'transactions'),
+    onSettled: () => refresh('accounts', 'transactions', 'pending'),
   })
 
   const addApplication = useMutation({
@@ -135,7 +135,7 @@ export function useMutations() {
     mutation: async (id: string) => {
       await $api.DELETE('/v1/bank-connections/{id}', { params: { path: { id } } })
     },
-    onSettled: () => refresh('connections', 'accounts'),
+    onSettled: () => refresh('connections', 'accounts', 'pending'),
   })
 
   const deleteMe = useMutation({

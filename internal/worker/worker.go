@@ -35,6 +35,8 @@ const (
 	interval = time.Second
 	// lease is how long a run is taken without a sign of life. Every batch extends it.
 	lease = 5 * time.Minute
+	// scheduleEvery is how often the due scheduled syncs are queued.
+	scheduleEvery = time.Minute
 	// overlapDays is how far before the last sync a later one starts.
 	overlapDays = 7
 )
@@ -43,7 +45,6 @@ const (
 const (
 	codeExpired     = "consent_expired"
 	codeRevoked     = "consent_revoked"
-	codeRateLimited = "bank_rate_limited"
 	codeUnavailable = "bank_unavailable"
 	codeInternal    = "internal"
 )
@@ -75,12 +76,19 @@ func New(o Options) *Worker {
 	return &Worker{o: o}
 }
 
-// Run works until ctx ends. A run that is cut off stays claimed until its lease ends, then it
-// starts its window again.
+// Run queues the due scheduled syncs and works on the queue until ctx ends. A run that is cut off
+// stays claimed until its lease ends, then it starts its window again.
 func (w *Worker) Run(ctx context.Context) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	var scheduled time.Time
 	for {
+		if now := w.o.Now(); now.Sub(scheduled) >= scheduleEvery {
+			scheduled = now
+			if err := w.o.Connections.QueueDue(ctx); err != nil && ctx.Err() == nil {
+				w.o.Logger.ErrorContext(ctx, "scheduling the syncs failed", "error", err)
+			}
+		}
 		for {
 			worked, err := w.Once(ctx)
 			if err != nil && ctx.Err() == nil {
@@ -130,7 +138,7 @@ func (w *Worker) Once(ctx context.Context) (bool, error) {
 	case errors.Is(err, bank.ErrConsentRevoked):
 		code, state = codeRevoked, "revoked"
 	case errors.Is(err, bank.ErrRateLimited):
-		code = codeRateLimited
+		code = connection.CodeRateLimited
 	case errors.Is(err, errBank):
 		code = codeUnavailable
 	default:
@@ -164,6 +172,10 @@ func (w *Worker) finish(ctx context.Context, r run, code, connectionState string
 		}
 		w.o.Metrics.Run(ctx, result)
 		if connectionState != "" {
+			// The consent has ended, so no sync replaces the pending rows.
+			if err := q.DeletePendingOfConnection(ctx, sqlcgen.DeletePendingOfConnectionParams{UserID: r.userID, BankConnectionID: r.connectionID, KeptAccountIds: []uuid.UUID{}}); err != nil {
+				return fmt.Errorf("delete the pending entries: %w", err)
+			}
 			if err := q.SetConnectionState(ctx, sqlcgen.SetConnectionStateParams{UserID: r.userID, ID: r.connectionID, State: connectionState}); err != nil {
 				return fmt.Errorf("set the state of the connection: %w", err)
 			}
@@ -184,7 +196,7 @@ var errBank = errors.New("the bank request failed")
 func fromBank(err error) error { return fmt.Errorf("%w: %w", errBank, err) }
 
 func (w *Worker) sync(ctx context.Context, r *run) error {
-	var conn sqlcgen.ListConnectionsRow
+	var conn sqlcgen.LockConnectionRow
 	var links []sqlcgen.ListLinksRow
 	err := db.InUserTx(ctx, w.o.Pool, r.userID, func(q *sqlcgen.Queries) error {
 		var err error
@@ -193,14 +205,17 @@ func (w *Worker) sync(ctx context.Context, r *run) error {
 		} else if err != nil {
 			return fmt.Errorf("find the sync: %w", err)
 		}
-		rows, err := q.ListConnections(ctx, sqlcgen.ListConnectionsParams{UserID: r.userID, ID: &r.connectionID})
-		if err != nil {
-			return fmt.Errorf("find the connection: %w", err)
-		}
-		if len(rows) == 0 || rows[0].State != "active" || rows[0].KeyID == nil {
+		// The lock waits for a renewal that stores a new session, so the links below are the new ones.
+		conn, err = q.LockConnection(ctx, sqlcgen.LockConnectionParams{UserID: r.userID, ID: r.connectionID})
+		if db.IsNoRows(err) {
 			return errGone
 		}
-		conn = rows[0]
+		if err != nil {
+			return fmt.Errorf("lock the connection: %w", err)
+		}
+		if conn.State != "active" || conn.KeyID == nil {
+			return errGone
+		}
 		links, err = q.ListLinks(ctx, sqlcgen.ListLinksParams{UserID: r.userID, BankConnectionID: r.connectionID})
 		return err
 	})
@@ -251,7 +266,14 @@ func (w *Worker) account(ctx context.Context, client bank.Client, r run, link sq
 	// How often each tuple came in this run, so that equal entries stay apart.
 	seen := map[string]int{}
 	var stored error
+	// The pending entries of all pages. They replace the stored ones only after the last page.
+	var pending []bank.Transaction
 	err = client.Transactions(ctx, link.ProviderUid, from, func(batch []bank.Transaction) error {
+		for _, t := range batch {
+			if !t.Booked {
+				pending = append(pending, t)
+			}
+		}
 		stored = w.write(ctx, r, link.AccountID, len(batch), func(q *sqlcgen.Queries, spaceID uuid.UUID) (int, error) {
 			return w.insert(ctx, q, spaceID, link.AccountID, from, batch, seen)
 		})
@@ -263,9 +285,30 @@ func (w *Worker) account(ctx context.Context, client bank.Client, r run, link sq
 	if err != nil {
 		return fromBank(err)
 	}
-	return w.write(ctx, r, link.AccountID, 0, func(q *sqlcgen.Queries, _ uuid.UUID) (int, error) {
+	return w.write(ctx, r, link.AccountID, len(pending), func(q *sqlcgen.Queries, spaceID uuid.UUID) (int, error) {
+		if err := replacePending(ctx, q, spaceID, link.AccountID, pending); err != nil {
+			return 0, err
+		}
 		return 0, q.SetSyncedUntil(ctx, sqlcgen.SetSyncedUntilParams{UserID: r.userID, ID: link.ID, SyncedUntil: today})
 	})
+}
+
+// replacePending stores what the bank has announced and not booked. These entries are never matched
+// with booked ones, and their raw answer is not kept.
+func replacePending(ctx context.Context, q *sqlcgen.Queries, spaceID, accountID uuid.UUID, entries []bank.Transaction) error {
+	if err := q.DeletePendingOfAccount(ctx, accountID); err != nil {
+		return fmt.Errorf("delete the pending entries: %w", err)
+	}
+	for _, t := range entries {
+		if err := q.InsertPendingTransaction(ctx, sqlcgen.InsertPendingTransactionParams{
+			ID: uuid.Must(uuid.NewV7()), SpaceID: spaceID, AccountID: accountID,
+			EntryDate: t.BookingDate, Amount: t.Amount, Currency: t.Currency,
+			CounterpartyName: clean(t.CounterpartyName), CounterpartyIban: clean(t.CounterpartyIBAN), Purpose: clean(t.Purpose),
+		}); err != nil {
+			return fmt.Errorf("insert a pending entry: %w", err)
+		}
+	}
+	return nil
 }
 
 // write runs fn in one transaction on the space the account is in now, and extends the lease.

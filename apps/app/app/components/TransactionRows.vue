@@ -2,8 +2,12 @@
 <script setup lang="ts">
 import type { Transaction } from '@fintrack/api-client'
 
-// Booked transactions, newest first, with the button that loads the next page.
-defineProps<{ items: Transaction[]; more: boolean; busy: boolean; showAccount?: boolean }>()
+// Transactions, newest first, with the button that loads the next page. The label names the list.
+type Row = Pick<
+  Transaction,
+  'id' | 'account_name' | 'booking_date' | 'amount' | 'currency' | 'counterparty_name' | 'purpose'
+>
+defineProps<{ items: Row[]; label: string; more?: boolean; busy?: boolean; showAccount?: boolean }>()
 const emit = defineEmits<{ more: [] }>()
 const { t } = useI18n()
 const { day, signedMoney } = useFormat()
@@ -11,7 +15,7 @@ const { day, signedMoney } = useFormat()
 
 <template>
   <div class="flex flex-col gap-3">
-    <ul class="divide-y overflow-hidden rounded-lg border bg-card">
+    <ul class="divide-y overflow-hidden rounded-lg border bg-card" :aria-label="label">
       <li v-for="item in items" :key="item.id" class="flex items-start justify-between gap-4 p-4">
         <div class="flex min-w-0 flex-col gap-0.5">
           <p class="font-medium break-words">

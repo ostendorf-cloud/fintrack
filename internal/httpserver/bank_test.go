@@ -45,7 +45,7 @@ func TestSyncReadsEveryBookedEntryOnce(t *testing.T) {
 		t.Errorf("inserted %d, listed %d", c.LastRun.Inserted, len(first))
 	}
 	for _, x := range first {
-		if x.Purpose == bankstub.PendingAmount {
+		if strings.TrimRight(x.Amount, "0") == bankstub.PendingAmount {
 			t.Error("a pending entry is stored")
 		}
 	}
@@ -228,6 +228,61 @@ func TestRenewalDuringASync(t *testing.T) {
 	}
 }
 
+// A sync that is claimed while a renewal stores its session waits for it and reads with the new one.
+func TestASyncClaimedDuringARenewalReadsTheNewSession(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	p := f.signIn(t, ada)
+	id := p.connect().Id.String()
+	p.do(http.MethodPost, "/v1/bank-connections/"+id+"/sync", nil, http.StatusAccepted, nil)
+
+	// The renewal stops at its last statement, before it commits.
+	open := f.holdInserts(t, "sync_runs")
+	ctx := context.WithoutCancel(t.Context())
+	back := p.authorize(id)
+	renewed := make(chan string, 1)
+	go func() { renewed <- p.send(http.MethodGet, back.RequestURI(), nil).Header().Get("Location") }()
+	until(t, f.waitingForLocks(t, 1))
+
+	// The sync does not reach the bank before the renewal is done.
+	reached, release := make(chan struct{}, 100), make(chan struct{})
+	hold := func(r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/accounts/") {
+			reached <- struct{}{}
+			<-release
+		}
+	}
+	f.hold.Store(&hold)
+	synced := make(chan error, 1)
+	go func() {
+		_, err := f.worker.Once(ctx)
+		synced <- err
+	}()
+	until(t, func() bool { return len(reached) > 0 || f.waitingForLocks(t, 2)() })
+	open()
+	if to := <-renewed; !strings.HasSuffix(to, "result=connected") {
+		t.Errorf("the renewal leads to %s", to)
+	}
+	close(release)
+	if err := <-synced; err != nil {
+		t.Fatal(err)
+	}
+	if c := p.connection(); c.State != "active" || c.LastRun.State != "succeeded" {
+		t.Errorf("connection %s, run %+v, log: %s", c.State, c.LastRun, f.log)
+	}
+}
+
+func until(t *testing.T, done func() bool) {
+	t.Helper()
+	for range 1000 {
+		if done() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the wait has no end")
+}
+
 // The old session can still answer, when the bank did not end it. The old sync stores nothing more.
 func TestAReplacedSyncWritesNothing(t *testing.T) {
 	t.Parallel()
@@ -390,7 +445,7 @@ func TestSecretsAndPersonalDataStayInside(t *testing.T) {
 	}
 	sessionIDs = append(sessionIDs, session.Reveal())
 
-	for _, path := range []string{"/v1/bank-applications", "/v1/bank-connections", "/v1/accounts", "/v1/transactions", "/v1/me"} {
+	for _, path := range []string{"/v1/bank-applications", "/v1/bank-connections", "/v1/accounts", "/v1/transactions", "/v1/pending-transactions", "/v1/me"} {
 		body := p.send(http.MethodGet, path, nil).Body.String()
 		for _, secret := range append(slices.Clone(sessionIDs), keyLine, "PRIVATE KEY") {
 			if strings.Contains(body, secret) {

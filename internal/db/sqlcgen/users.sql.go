@@ -84,6 +84,17 @@ func (q *Queries) GetSession(ctx context.Context, tokenHash []byte) (GetSessionR
 	return i, err
 }
 
+const getUserEmail = `-- name: GetUserEmail :one
+SELECT email FROM users WHERE id = $1
+`
+
+func (q *Queries) GetUserEmail(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getUserEmail, id)
+	var email string
+	err := row.Scan(&email)
+	return email, err
+}
+
 const insertLoginAttempt = `-- name: InsertLoginAttempt :exec
 INSERT INTO login_attempts (state_hash, nonce_hash, cookie_hash, locale, expires_at)
 VALUES ($1, $2, $3, $4, $5)

@@ -31,13 +31,14 @@ const (
 	CallbackPath = "/v1/bank-callback"
 	// stateTTL is how long a started consent may take.
 	stateTTL = 10 * time.Minute
-	// RunsPerDay is the most syncs of one connection in 24 hours. Every fetch counts as
-	// unattended, and many banks allow 4 a day.
-	RunsPerDay = 4
 	// maxConnections is the most connections of one person.
 	maxConnections = 20
 	// defaultCountry is asked when a new application is checked.
 	defaultCountry = "DE"
+	// codeRenewed and codeRemoved are the error codes of a running sync that a new session or the
+	// removal of its connection ends.
+	codeRenewed = "consent_renewed"
+	codeRemoved = "bank_unavailable"
 )
 
 // The contexts that bind a sealed value to its row.
@@ -52,8 +53,12 @@ func SessionContext(id uuid.UUID) string { return "bank_connection:" + id.String
 type Connection struct {
 	sqlcgen.ListConnectionsRow
 	LastRun *sqlcgen.ListLatestRunsRow
-	// NextSync is set while the limit of syncs is reached.
+	// NextSync is set while no sync can start: the limit is reached, or the bank limited the
+	// requests.
 	NextSync *time.Time
+	// NextScheduled is when the next scheduled sync is due, which can be past. It is nil for a
+	// connection that is not active and while a sync waits or runs.
+	NextScheduled *time.Time
 }
 
 // Options are the inputs of a Service.
@@ -65,6 +70,9 @@ type Options struct {
 	PublicURL string
 	Logger    *slog.Logger
 	Now       func() time.Time
+	// Allowed reports whether a person with this address is still admitted. The schedule skips the
+	// others. Nil admits everyone.
+	Allowed func(email string) bool
 }
 
 // Service keeps bank access.
@@ -221,27 +229,22 @@ func (s *Service) list(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID
 				c.LastRun = &runs[i]
 			}
 		}
-		if c.NextSync, err = s.nextSync(ctx, q, userID, row.ID); err != nil {
+		recent, err := recentRuns(ctx, q, userID, row.ID)
+		if err != nil {
 			return nil, err
+		}
+		c.NextSync = s.pending(manualAt(recent))
+		if row.State == "active" && !waiting(recent) {
+			at := scheduledAt(recent)
+			if at.IsZero() {
+				at = s.o.Now()
+			}
+			at = at.UTC()
+			c.NextScheduled = &at
 		}
 		out = append(out, c)
 	}
 	return out, nil
-}
-
-// nextSync returns from when a sync can start again, or nil when one can start now.
-func (s *Service) nextSync(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) (*time.Time, error) {
-	recent, err := q.CountRecentRuns(ctx, sqlcgen.CountRecentRunsParams{
-		UserID: userID, BankConnectionID: id, Since: s.o.Now().Add(-24 * time.Hour),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("count the syncs: %w", err)
-	}
-	if recent.Runs < RunsPerDay {
-		return nil, nil
-	}
-	next := recent.Oldest.Add(24 * time.Hour).UTC()
-	return &next, nil
 }
 
 // Connections lists the own connections.
@@ -299,6 +302,14 @@ func lockConnection(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUI
 		return row, fmt.Errorf("lock the connection: %w", err)
 	}
 	return row, nil
+}
+
+// lockAccounts locks the accounts a connection reads, before its running sync is ended.
+func lockAccounts(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) error {
+	if _, err := q.LockAccountsOfConnection(ctx, sqlcgen.LockAccountsOfConnectionParams{UserID: userID, BankConnectionID: id}); err != nil {
+		return fmt.Errorf("lock the accounts: %w", err)
+	}
+	return nil
 }
 
 // Authorize starts the consent of a connection, also to renew an expired one. It returns the
@@ -414,6 +425,10 @@ func (s *Service) store(ctx context.Context, q *sqlcgen.Queries, userID, id uuid
 	if err != nil {
 		return "", err
 	}
+	// Also the accounts the new consent does not name: their pending rows go below.
+	if err := lockAccounts(ctx, q, userID, id); err != nil {
+		return "", err
+	}
 	old := s.openSession(row.ID, row.SessionID, row.KeyID)
 	sealed, keyID, err := s.o.Cipher.Seal(session.ID, SessionContext(id))
 	if err != nil {
@@ -446,19 +461,26 @@ func (s *Service) store(ctx context.Context, q *sqlcgen.Queries, userID, id uuid
 			return "", fmt.Errorf("link an account: %w", err)
 		}
 	}
+	// A running sync reads with the replaced session, so it ends and a new one takes its place. This
+	// comes after the accounts: a batch of that sync locks its account first and its run second.
+	renewed := codeRenewed
+	if err := q.EndRunningSyncRun(ctx, sqlcgen.EndRunningSyncRunParams{UserID: userID, BankConnectionID: id, ErrorCode: &renewed}); err != nil {
+		return "", fmt.Errorf("end the running sync: %w", err)
+	}
+	// No sync replaces the pending rows of an account the new consent does not name.
+	if err := q.DeletePendingOfConnection(ctx, sqlcgen.DeletePendingOfConnectionParams{UserID: userID, BankConnectionID: id, KeptAccountIds: kept}); err != nil {
+		return "", fmt.Errorf("remove old pending entries: %w", err)
+	}
 	if err := q.DeleteStaleLinks(ctx, sqlcgen.DeleteStaleLinksParams{UserID: userID, BankConnectionID: id, AccountIds: kept}); err != nil {
 		return "", fmt.Errorf("remove old links: %w", err)
 	}
-	// A running sync reads with the replaced session, so it ends and a new one takes its place. This
-	// comes after the accounts: a batch of that sync locks its account first and its run second.
-	if err := q.EndRunningSyncRun(ctx, sqlcgen.EndRunningSyncRunParams{UserID: userID, BankConnectionID: id}); err != nil {
-		return "", fmt.Errorf("end the running sync: %w", err)
-	}
-	next, err := s.nextSync(ctx, q, userID, id)
+	recent, err := recentRuns(ctx, q, userID, id)
 	if err != nil {
 		return "", err
 	}
-	if next == nil {
+	// Only the limit counts here, not the wait after a rate limit: many banks give old history only
+	// right after the consent.
+	if s.pending(limitFrees(recent)) == nil {
 		if _, err := q.InsertSyncRun(ctx, sqlcgen.InsertSyncRunParams{ID: uuid.Must(uuid.NewV7()), UserID: userID, BankConnectionID: id}); err != nil {
 			return "", fmt.Errorf("queue the sync: %w", err)
 		}
@@ -554,6 +576,18 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 		if _, err := lockConnection(ctx, q, userID, id); err != nil {
 			return err
 		}
+		if err := lockAccounts(ctx, q, userID, id); err != nil {
+			return err
+		}
+		// A running sync writes nothing more. The accounts come first, as in a batch of that sync.
+		removed := codeRemoved
+		if err := q.EndRunningSyncRun(ctx, sqlcgen.EndRunningSyncRunParams{UserID: userID, BankConnectionID: id, ErrorCode: &removed}); err != nil {
+			return fmt.Errorf("end the running sync: %w", err)
+		}
+		// The links say which accounts these are, so this comes first.
+		if err := q.DeletePendingOfConnection(ctx, sqlcgen.DeletePendingOfConnectionParams{UserID: userID, BankConnectionID: id, KeptAccountIds: []uuid.UUID{}}); err != nil {
+			return fmt.Errorf("delete the pending entries: %w", err)
+		}
 		if err := q.DeleteLinksOfConnection(ctx, sqlcgen.DeleteLinksOfConnectionParams{UserID: userID, BankConnectionID: id}); err != nil {
 			return fmt.Errorf("delete the links: %w", err)
 		}
@@ -596,20 +630,14 @@ func (s *Service) Sync(ctx context.Context, userID, id uuid.UUID) error {
 		if row.State != "active" {
 			return fault.ConnectionNotActive
 		}
-		runs, err := q.ListLatestRuns(ctx, userID)
-		if err != nil {
-			return fmt.Errorf("list the syncs: %w", err)
-		}
-		for _, r := range runs {
-			if r.BankConnectionID == id && (r.State == "queued" || r.State == "running") {
-				return nil
-			}
-		}
-		next, err := s.nextSync(ctx, q, userID, id)
+		recent, err := recentRuns(ctx, q, userID, id)
 		if err != nil {
 			return err
 		}
-		if next != nil {
+		if waiting(recent) {
+			return nil
+		}
+		if next := s.pending(manualAt(recent)); next != nil {
 			return fault.SyncLimit(*next)
 		}
 		if _, err := q.InsertSyncRun(ctx, sqlcgen.InsertSyncRunParams{ID: uuid.Must(uuid.NewV7()), UserID: userID, BankConnectionID: id}); err != nil {

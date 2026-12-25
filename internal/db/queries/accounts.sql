@@ -98,3 +98,18 @@ WHERE t.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = sq
        OR (t.booking_date, t.id) < (CAST(CAST(sqlc.narg('after_date') AS text) AS date), sqlc.narg('after_id')::uuid))
 ORDER BY t.booking_date DESC, t.id DESC
 LIMIT sqlc.arg(max_rows);
+
+-- name: ListPendingTransactions :many
+SELECT p.id, p.account_id, a.name AS account_name, p.space_id, p.entry_date::text AS entry_date,
+       p.amount::text AS amount, p.currency, p.counterparty_name, p.counterparty_iban, p.purpose
+FROM pending_transactions p
+JOIN accounts a ON a.id = p.account_id
+WHERE p.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = sqlc.arg(user_id))
+  AND (sqlc.narg('account_id')::uuid IS NULL OR p.account_id = sqlc.narg('account_id'))
+  AND (sqlc.narg('space_id')::uuid IS NULL OR p.space_id = sqlc.narg('space_id'))
+  AND (sqlc.narg('from_date')::text IS NULL OR p.entry_date >= CAST(CAST(sqlc.narg('from_date') AS text) AS date))
+  AND (sqlc.narg('to_date')::text IS NULL OR p.entry_date <= CAST(CAST(sqlc.narg('to_date') AS text) AS date))
+  AND (sqlc.narg('search')::text IS NULL
+       OR p.counterparty_name ILIKE sqlc.narg('search') OR p.purpose ILIKE sqlc.narg('search'))
+ORDER BY p.entry_date DESC, p.id DESC
+LIMIT 500;

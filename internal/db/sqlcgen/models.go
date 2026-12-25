@@ -106,6 +106,20 @@ type LoginAttempt struct {
 	UpdatedAt  time.Time
 }
 
+type PendingTransaction struct {
+	ID               uuid.UUID
+	SpaceID          uuid.UUID
+	AccountID        uuid.UUID
+	EntryDate        string
+	Amount           pgtype.Numeric
+	Currency         string
+	CounterpartyName string
+	CounterpartyIban string
+	Purpose          string
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
 type Space struct {
 	ID        uuid.UUID
 	Kind      string
@@ -135,6 +149,7 @@ type SyncRun struct {
 	FinishedAt       *time.Time
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
+	Scheduled        bool
 }
 
 type Transaction struct {

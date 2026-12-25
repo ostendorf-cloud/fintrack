@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import { CircleCheck, CircleDashed, CircleX, Clock } from '@lucide/vue'
+import { CircleCheck, CircleDashed, CircleX, Clock, TriangleAlert } from '@lucide/vue'
 import type { BankConnection } from '@fintrack/api-client'
 
 // One connection with its consent, its last sync and what can be done with it.
@@ -15,6 +15,7 @@ const id = useId()
 const icons = { pending: CircleDashed, active: CircleCheck, expired: Clock, revoked: CircleX }
 const blockedUntil = computed(() => syncBlockedUntil(props.connection, props.now))
 const syncing = computed(() => isSyncing(props.connection))
+const ending = computed(() => consentNotice(props.connection, props.now) === 'ending')
 
 async function sync() {
   try {
@@ -64,6 +65,16 @@ async function remove() {
       <dd>
         {{ connection.last_synced_at ? dateTime(connection.last_synced_at) : t('banks.connections.never') }}
       </dd>
+      <template v-if="connection.next_scheduled_sync_at">
+        <dt class="text-muted-foreground">{{ t('banks.connections.nextRun') }}</dt>
+        <dd>
+          {{
+            Date.parse(connection.next_scheduled_sync_at) > now
+              ? dateTime(connection.next_scheduled_sync_at)
+              : t('banks.connections.nextRunSoon')
+          }}
+        </dd>
+      </template>
       <template v-if="connection.last_run">
         <dt class="text-muted-foreground">{{ t('banks.connections.lastRun') }}</dt>
         <dd :class="{ 'text-destructive': connection.last_run.state === 'failed' }">
@@ -77,6 +88,13 @@ async function remove() {
         </dd>
       </template>
     </dl>
+    <p
+      v-if="ending && connection.consent_expires_at"
+      class="flex items-start gap-2 rounded-md border p-3 text-sm font-medium"
+    >
+      <TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      {{ t('banks.connections.ending', { time: dateTime(connection.consent_expires_at) }) }}
+    </p>
     <div class="flex flex-wrap gap-2">
       <UiButton
         v-if="connection.state === 'active'"

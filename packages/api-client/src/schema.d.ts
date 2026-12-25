@@ -332,7 +332,7 @@ export interface paths {
         put?: never;
         /**
          * Read the bank now
-         * @description At most 4 syncs per connection in 24 hours. A sync that already waits or runs stays the only one.
+         * @description At most 4 syncs per connection in 24 hours, and none for 6 hours after the bank limited the requests. A sync that already waits or runs stays the only one.
          */
         post: operations["syncBankConnection"];
         delete?: never;
@@ -421,6 +421,26 @@ export interface paths {
          * @description Newest first.
          */
         get: operations["listTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pending-transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pending transactions
+         * @description What the banks have announced and not booked, newest first. They count in no sum, and every sync replaces them.
+         */
+        get: operations["listPendingTransactions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -578,7 +598,7 @@ export interface components {
             detail?: string;
             /**
              * Format: date-time
-             * @description From when a sync can start again, with sync_limit_reached.
+             * @description From when a sync can start again, with sync_limit_reached: the limit of syncs is reached, or the bank limited the requests.
              * @example 2026-01-15T08:00:00Z
              */
             retry_at?: string;
@@ -923,10 +943,16 @@ export interface components {
             last_run: components["schemas"]["SyncRun"] | null;
             /**
              * Format: date-time
-             * @description Set while the limit of 4 syncs in 24 hours is reached.
+             * @description Set while no sync can start: the limit of 4 syncs in 24 hours is reached, or the bank limited the requests less than 6 hours ago.
              * @example 2026-01-15T08:00:00Z
              */
             next_sync_possible_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the next scheduled sync is due. Null while no sync is planned: without an active consent, or while a sync waits or runs.
+             * @example 2026-01-15T08:00:00Z
+             */
+            next_scheduled_sync_at: string | null;
         };
         /** @description A page of BankConnection entries. */
         BankConnectionList: {
@@ -1188,6 +1214,72 @@ export interface components {
         TransactionList: {
             /** @description The entries of this page. */
             items: components["schemas"]["Transaction"][];
+            /**
+             * @description The cursor of the next page, or null on the last one.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            next_cursor: string | null;
+        };
+        /** @description A transaction the bank has announced and not booked. */
+        PendingTransaction: {
+            /**
+             * Format: uuid
+             * @description The id. It changes with every sync.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The account.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            account_id: string;
+            /**
+             * @description Its name.
+             * @example Current account
+             */
+            account_name: string;
+            /**
+             * Format: uuid
+             * @description The space of the account.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            space_id: string;
+            /**
+             * @description The day the bank names. It is not final.
+             * @example 2026-01-15
+             */
+            date: string;
+            /**
+             * @description Negative is spent.
+             * @example -12.34
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description The other side.
+             * @example Bakery
+             */
+            counterparty_name: string;
+            /**
+             * @description Its IBAN.
+             * @example DE02120300000000202051
+             */
+            counterparty_iban: string;
+            /**
+             * @description The purpose text.
+             * @example Invoice 42
+             */
+            purpose: string;
+        };
+        /** @description A page of PendingTransaction entries. */
+        PendingTransactionList: {
+            /** @description The entries of this page. */
+            items: components["schemas"]["PendingTransaction"][];
             /**
              * @description The cursor of the next page, or null on the last one.
              * @example 01970000-0000-7000-8000-000000000001
@@ -2075,6 +2167,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransactionList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+        };
+    };
+    listPendingTransactions: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this account.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                account_id?: string;
+                /**
+                 * @description Only this space.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                space_id?: string;
+                /**
+                 * @description Dated on this day or later.
+                 * @example 2026-01-01
+                 */
+                from?: string;
+                /**
+                 * @description Dated on this day or earlier.
+                 * @example 2026-01-31
+                 */
+                to?: string;
+                /**
+                 * @description Text in the counterparty or the purpose.
+                 * @example bakery
+                 */
+                q?: string;
+                /**
+                 * @description The most entries of a page.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description The next_cursor of the page before.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingTransactionList"];
                 };
             };
             400: components["responses"]["Problem"];

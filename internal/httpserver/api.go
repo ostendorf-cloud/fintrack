@@ -262,6 +262,7 @@ func toConnection(c connection.Connection) gen.BankConnection {
 	out := gen.BankConnection{
 		Id: c.ID, BankName: c.BankName, BankCountry: c.BankCountry, State: gen.ConnectionState(c.State),
 		ConsentExpiresAt: c.ConsentExpiresAt, LastSyncedAt: c.LastSyncedAt, NextSyncPossibleAt: c.NextSync,
+		NextScheduledSyncAt: c.NextScheduled,
 	}
 	if r := c.LastRun; r != nil {
 		out.LastRun = &gen.SyncRun{State: gen.SyncState(r.State), ErrorCode: r.ErrorCode, Inserted: int(r.Inserted), FinishedAt: r.FinishedAt}
@@ -438,4 +439,38 @@ func (a *api) GetTransaction(ctx context.Context, r gen.GetTransactionRequestObj
 		return nil, err
 	}
 	return gen.GetTransaction200JSONResponse(toTransaction(t)), nil
+}
+
+func toPending(t sqlcgen.ListPendingTransactionsRow) gen.PendingTransaction {
+	return gen.PendingTransaction{
+		Id: t.ID, AccountId: t.AccountID, AccountName: t.AccountName, SpaceId: t.SpaceID,
+		Date: t.EntryDate, Amount: t.Amount, Currency: t.Currency,
+		CounterpartyName: t.CounterpartyName, CounterpartyIban: t.CounterpartyIban, Purpose: t.Purpose,
+	}
+}
+
+func (a *api) ListPendingTransactions(ctx context.Context, r gen.ListPendingTransactionsRequestObject) (gen.ListPendingTransactionsResponseObject, error) {
+	p := r.Params
+	f := account.Filter{AccountID: p.AccountId, SpaceID: p.SpaceId, Search: p.Q}
+	if p.From != nil {
+		from := p.From.Format(time.DateOnly)
+		f.From = &from
+	}
+	if p.To != nil {
+		to := p.To.Format(time.DateOnly)
+		f.To = &to
+	}
+	rows, err := a.Accounts.Pending(ctx, userFrom(ctx).ID, f)
+	if err != nil {
+		return nil, err
+	}
+	rows, next, err := page.Cut(p.Limit, p.Cursor, rows, func(t sqlcgen.ListPendingTransactionsRow) uuid.UUID { return t.ID })
+	if err != nil {
+		return nil, err
+	}
+	out := gen.ListPendingTransactions200JSONResponse{Items: []gen.PendingTransaction{}, NextCursor: next}
+	for _, t := range rows {
+		out.Items = append(out.Items, toPending(t))
+	}
+	return out, nil
 }

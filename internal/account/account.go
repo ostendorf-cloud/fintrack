@@ -373,6 +373,35 @@ func pattern(text string) string {
 	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(text) + "%"
 }
 
+// search checks a search text and returns its pattern, or nil without one.
+func search(text *string) (*string, error) {
+	if text == nil || *text == "" {
+		return nil, nil
+	}
+	if len(*text) > 800 || strings.ContainsRune(*text, 0) {
+		return nil, fault.Invalid
+	}
+	p := pattern(*text)
+	return &p, nil
+}
+
+// Pending returns the pending entries, newest first. The limit and the cursor of the filter do not
+// apply: the list is short and read as a whole.
+func (s *Service) Pending(ctx context.Context, userID uuid.UUID, f Filter) (rows []sqlcgen.ListPendingTransactionsRow, err error) {
+	params := sqlcgen.ListPendingTransactionsParams{UserID: userID, AccountID: f.AccountID, SpaceID: f.SpaceID, FromDate: f.From, ToDate: f.To}
+	if params.Search, err = search(f.Search); err != nil {
+		return nil, err
+	}
+	err = db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
+		rows, err = q.ListPendingTransactions(ctx, params)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list the pending transactions: %w", err)
+	}
+	return rows, nil
+}
+
 // Transactions returns one page, newest first, and the cursor of the next page or nil.
 func (s *Service) Transactions(ctx context.Context, userID uuid.UUID, f Filter) (rows []sqlcgen.ListTransactionsRow, next *string, err error) {
 	limit, err := page.Limit(f.Limit)
@@ -383,12 +412,8 @@ func (s *Service) Transactions(ctx context.Context, userID uuid.UUID, f Filter) 
 		UserID: userID, AccountID: f.AccountID, SpaceID: f.SpaceID, FromDate: f.From, ToDate: f.To,
 		MaxRows: int32(limit + 1), //nolint:gosec // At most 201.
 	}
-	if f.Search != nil && *f.Search != "" {
-		if len(*f.Search) > 800 || strings.ContainsRune(*f.Search, 0) {
-			return nil, nil, fault.Invalid
-		}
-		p := pattern(*f.Search)
-		params.Search = &p
+	if params.Search, err = search(f.Search); err != nil {
+		return nil, nil, err
 	}
 	if f.Cursor != nil && *f.Cursor != "" {
 		date, id, err := parseCursor(*f.Cursor)

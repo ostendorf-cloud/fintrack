@@ -35,7 +35,19 @@ onUnmounted(() => clearTimeout(timer))
 const transactions = useTransactionsQuery(filters)
 const accounts = useAccountsQuery()
 const rows = computed(() => transactions.data.value?.pages.flatMap((page) => page.items) ?? [])
-const status = computed(() => pickViewStatus(transactions.status.value, rows.value.length))
+const pending = usePendingQuery(filters)
+const pendingRows = computed(() => pending.data.value?.items ?? [])
+const status = computed(() =>
+  pickTransactionsStatus(
+    { status: transactions.status.value, count: rows.value.length },
+    { status: pending.status.value, count: pendingRows.value.length },
+  ),
+)
+const hasPending = computed(() => pendingRows.value.length > 0 || !!pending.error.value)
+function retry() {
+  void transactions.refetch()
+  void pending.refetch()
+}
 const filtered = computed(() => isFiltered(filters.value))
 
 const accountOptions = computed(() => [
@@ -62,7 +74,7 @@ function reset() {
     :error="transactions.error.value"
     :empty-title="filtered ? t('transactions.empty.filtered.title') : t('transactions.empty.none.title')"
     :empty-text="filtered ? t('transactions.empty.filtered.text') : t('transactions.empty.none.text')"
-    @retry="transactions.refetch()"
+    @retry="retry"
   >
     <template #filters>
       <form
@@ -108,12 +120,22 @@ function reset() {
       </UiButton>
     </template>
 
-    <TransactionRows
-      :items="rows"
-      :more="transactions.hasNextPage.value"
-      :busy="transactions.asyncStatus.value === 'loading'"
+    <PendingRows
+      :items="pendingRows"
+      :failed="!!pending.error.value"
       show-account
-      @more="transactions.loadNextPage()"
+      @retry="pending.refetch()"
     />
+    <section v-if="rows.length > 0" class="flex flex-col gap-3">
+      <h2 v-if="hasPending" class="font-semibold">{{ t('transactions.booked') }}</h2>
+      <TransactionRows
+        :items="rows"
+        :label="t('transactions.booked')"
+        :more="transactions.hasNextPage.value"
+        :busy="transactions.asyncStatus.value === 'loading'"
+        show-account
+        @more="transactions.loadNextPage()"
+      />
+    </section>
   </ViewFrame>
 </template>

@@ -2,8 +2,8 @@
 
 // A small stand-in for the fintrack API, for the browser tests. It answers the calls of the web app
 // and keeps the changes in memory. It is not a server.
-// `POST /__mock/<action>` changes the data: reset, empty, no-household, invitation, limit, fail and
-// new-transaction. `GET /__mock/sent` returns the body of the last writing request.
+// `POST /__mock/<action>` changes the data: reset, empty, no-household, invitation, limit, ending,
+// fail and new-transaction. `GET /__mock/sent` returns the body of the last writing request.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { alex, householdSpace, id, personalSpace, seed, type State } from './data.ts'
 
@@ -64,7 +64,7 @@ function act(action: string) {
     sent = null
   }
   if (action === 'empty') {
-    state = { ...state, accounts: [], transactions: [], applications: [], connections: [] }
+    state = { ...state, accounts: [], transactions: [], pending: [], applications: [], connections: [] }
   }
   if (action === 'no-household') {
     state.household = null
@@ -83,6 +83,9 @@ function act(action: string) {
     ]
   }
   if (action === 'limit') limited = new Date(Date.now() + 3 * 3_600_000).toISOString()
+  if (action === 'ending') {
+    state.connections[0]!.consent_expires_at = new Date(Date.now() + 10 * 86_400_000).toISOString()
+  }
   if (action === 'fail') failing = true
   if (action === 'recover') failing = false
   if (action === 'new-transaction') {
@@ -235,6 +238,20 @@ createServer(async (request, response) => {
     return send(response, 200, account)
   }
 
+  if (resource === 'pending-transactions') {
+    const query = url.searchParams
+    const text = (query.get('q') ?? '').toLowerCase()
+    const items = state.pending.filter(
+      (entry) =>
+        (!query.get('account_id') || entry.account_id === query.get('account_id')) &&
+        (!query.get('space_id') || entry.space_id === query.get('space_id')) &&
+        (!query.get('from') || entry.date >= query.get('from')!) &&
+        (!query.get('to') || entry.date <= query.get('to')!) &&
+        `${entry.counterparty_name} ${entry.purpose}`.toLowerCase().includes(text),
+    )
+    return send(response, 200, page(items))
+  }
+
   if (resource === 'transactions') {
     const query = url.searchParams
     const text = (query.get('q') ?? '').toLowerCase()
@@ -297,6 +314,7 @@ createServer(async (request, response) => {
         last_synced_at: null,
         last_run: null,
         next_sync_possible_at: null,
+        next_scheduled_sync_at: null,
       }
       state.connections.push(connection)
       return send(response, 201, connection)

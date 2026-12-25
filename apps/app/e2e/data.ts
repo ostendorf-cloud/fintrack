@@ -19,6 +19,7 @@ export interface State {
   received: Schemas['ReceivedInvitation'][]
   accounts: Schemas['Account'][]
   transactions: Schemas['Transaction'][]
+  pending: Schemas['PendingTransaction'][]
   applications: Schemas['BankApplication'][]
   connections: Schemas['BankConnection'][]
 }
@@ -130,7 +131,23 @@ export function seed(now: number): State {
       merchant_category_code: '',
     }
   })
+  const pending = [
+    [accounts[0]!, 'Night Cinema', 'Two tickets', '-24.00'],
+    [accounts[2]!, 'Corner Kiosk', 'Newspaper', '-3.20'],
+  ] as const
   return {
+    pending: pending.map(([target, name, purpose, amount], n) => ({
+      id: id(2000 + n),
+      account_id: target.id,
+      account_name: target.name,
+      space_id: target.space.id,
+      date: day(now, 0),
+      amount,
+      currency: 'EUR',
+      counterparty_name: name,
+      counterparty_iban: '',
+      purpose,
+    })),
     household: { id: householdId, name: 'Home', members: [alex, sam] },
     invitations: [
       {
@@ -169,6 +186,7 @@ export function seed(now: number): State {
         last_synced_at: days(now, 0),
         last_run: { state: 'succeeded', error_code: null, inserted: 3, finished_at: days(now, 0) },
         next_sync_possible_at: null,
+        next_scheduled_sync_at: days(now, 0.25),
       },
       {
         id: id(51),
@@ -179,6 +197,7 @@ export function seed(now: number): State {
         last_synced_at: days(now, -3),
         last_run: { state: 'failed', error_code: 'consent_expired', inserted: 0, finished_at: days(now, -2) },
         next_sync_possible_at: null,
+        next_scheduled_sync_at: null,
       },
     ],
   }

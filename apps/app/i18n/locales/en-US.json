@@ -202,8 +202,14 @@
       },
       "none": {
         "title": "No transactions yet",
-        "text": "Booked transactions show here after the first sync of a bank."
+        "text": "Transactions appear here after the first sync of a bank."
       }
+    },
+    "booked": "Booked",
+    "pending": {
+      "title": "Pending",
+      "text": "The bank has not booked these yet. They count in no sum.",
+      "failed": "The pending transactions did not load."
     }
   },
   "household": {
@@ -315,22 +321,31 @@
       "inserted": "{count} new transaction. | {count} new transactions.",
       "sync": "Sync now",
       "syncStarted": "The sync with {bank} is started.",
-      "limit": "At most 4 syncs in 24 hours. The next one is possible on {time}.",
+      "limit": "The syncs are used up, or the bank refuses more for now. The next sync is possible on {time}.",
       "give": "Give consent",
       "renew": "Renew consent",
       "noAddress": "The bank sent no usable address. Try again.",
       "remove": "Remove connection",
       "removed": "The connection to {bank} is removed.",
       "confirmTitle": "Remove the connection to {bank}?",
-      "confirmText": "The consent ends and nothing new is read. Accounts and transactions stay."
+      "confirmText": "The consent ends and nothing new is read. Accounts and transactions stay.",
+      "nextRun": "Next run",
+      "nextRunSoon": "Within a minute",
+      "ending": "The consent ends on {time}. Renew it now, so that fintrack keeps reading this bank."
     },
     "syncError": {
       "consentExpired": "The consent has expired. Renew it.",
       "consentRevoked": "The bank closed the consent. Renew it.",
-      "consentRenewed": "The consent was renewed while it ran. Sync again.",
-      "bankRateLimited": "The bank refused more requests for now. Try again later.",
-      "bankUnavailable": "The bank did not answer. Try again later.",
-      "internal": "Something went wrong in fintrack. Try again later."
+      "consentRenewed": "The consent was renewed during this run. fintrack reads again with the next run.",
+      "bankRateLimited": "The bank refuses more requests for now. fintrack tries again 6 hours later.",
+      "bankUnavailable": "The bank did not answer. fintrack tries again with the next run.",
+      "internal": "Something went wrong in fintrack. It tries again with the next run."
+    },
+    "consent": {
+      "label": "Consent of your banks",
+      "ending": "{bank}: the consent ends on {time}. Renew it now.",
+      "ended": "{bank}: the consent has ended. fintrack reads nothing new until you renew it.",
+      "action": "Open Bank access"
     }
   },
   "consentResult": {
@@ -404,7 +419,7 @@
       "applicationMissing": "There is no application yet. Add it on the page Bank access.",
       "applicationRejected": "Enable Banking refused the application. Check the ID, the key file and that the application is active.",
       "connectionNotActive": "The connection has no valid consent. Renew it.",
-      "syncLimitReached": "At most 4 syncs in 24 hours. The next one is possible on {time}.",
+      "syncLimitReached": "The syncs are used up, or the bank refuses more for now. The next sync is possible on {time}.",
       "bankUnavailable": "The bank does not answer. Try again later.",
       "bankRateLimited": "The bank refuses more requests for now. Try again later."
     }

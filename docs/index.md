@@ -5,7 +5,7 @@ icon: lucide:house
 ---
 
 
-fintrack shows bank accounts, balances and booked transactions of the people you admit. Each person connects their banks with an own application at Enable Banking. In a household, members share chosen accounts and divide the balance in percent. fintrack is source available under the Elastic License 2.0.
+fintrack shows bank accounts, balances, booked and pending transactions of the people you admit. Each person connects their banks with an own application at Enable Banking. In a household, members share chosen accounts and divide the balance in percent. fintrack is source available under the Elastic License 2.0.
 
 - [Run fintrack](/getting-started/run-fintrack) on your machine with Compose.
 - [Connect a bank](/guides/connect-a-bank) and [share an account](/guides/share-an-account).

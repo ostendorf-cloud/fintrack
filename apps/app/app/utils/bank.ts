@@ -8,6 +8,20 @@ export function syncBlockedUntil(connection: BankConnection, now: number): strin
   return at && Date.parse(at) > now ? at : null
 }
 
+/** How long before the end of a consent the app warns. */
+const consentWarning = 14 * 86_400_000
+
+export type ConsentNotice = 'ending' | 'ended'
+
+/** Whether a person has to renew the consent of a connection: soon, now or not. */
+export function consentNotice(connection: BankConnection, now: number): ConsentNotice | null {
+  if (connection.state === 'expired' || connection.state === 'revoked') return 'ended'
+  if (connection.state !== 'active' || !connection.consent_expires_at) return null
+  const left = Date.parse(connection.consent_expires_at) - now
+  if (left <= 0) return 'ended'
+  return left <= consentWarning ? 'ending' : null
+}
+
 export function isSyncing(connection: BankConnection): boolean {
   return connection.last_run?.state === 'queued' || connection.last_run?.state === 'running'
 }

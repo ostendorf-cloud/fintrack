@@ -13,7 +13,8 @@ The people the operator admits by email address: the operator, their partner, a 
 - A person signs in and gets a personal space.
 - People form a household. A member invites another by address. A person is in at most one household.
 - Each person registers an own application at Enable Banking and connects their banks with it.
-- fintrack reads accounts, balances and booked transactions.
+- fintrack reads accounts, balances, and booked and pending transactions.
+- fintrack reads the banks on a schedule and when a person asks.
 - An account belongs to a person or to the household. A household account has a share in percent per member.
 - Members see the accounts of the household with all transactions, and never the private accounts of each other.
 
