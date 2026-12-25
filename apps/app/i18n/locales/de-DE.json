@@ -448,6 +448,16 @@
       "accounts": "Konten herunterladen (CSV)",
       "transactions": "Umsätze herunterladen (CSV)",
       "data": "Alle Daten herunterladen (JSON)"
+    },
+    "notifications": {
+      "title": "Mitteilungen",
+      "label": "Auf diesem Gerät benachrichtigen",
+      "text": "Zeigt hier eine Mitteilung, wenn eine Zustimmung bald endet oder Abrufe wiederholt fehlschlagen. Sie nennt weder Bank noch Betrag.",
+      "install": "Füge fintrack auf dem iPhone oder iPad zum Home-Bildschirm hinzu und öffne es von dort. Danach kannst du das hier einschalten.",
+      "unconfigured": "Diese Installation sendet keine Mitteilungen. Wer sie betreibt, muss das einrichten.",
+      "unsupported": "Dieser Browser kann keine Mitteilungen von fintrack anzeigen. Nutze einen anderen Browser oder ein anderes Gerät.",
+      "denied": "Dein Browser blockiert die Mitteilungen von fintrack. Erlaube sie in den Einstellungen des Browsers und schalte sie dann hier ein.",
+      "failed": "Die Mitteilungen dieses Geräts ließen sich nicht lesen oder ändern. Prüfe deine Verbindung und lade die Seite neu."
     }
   },
   "errors": {
@@ -575,5 +585,15 @@
     },
     "submit": "{count} Umsatz importieren | {count} Umsätze importieren",
     "done": "{count} Umsatz ist importiert. | {count} Umsätze sind importiert."
+  },
+  "update": {
+    "text": "Eine neue Version ist da. Speichere deine Eingaben, bevor du neu lädst.",
+    "reload": "Neu laden"
+  },
+  "push": {
+    "message": {
+      "consent_ending": "Eine Bank-Zustimmung endet bald. Erneuere sie in fintrack.",
+      "sync_failing": "Ein Bankabruf schlägt wiederholt fehl. Sieh in fintrack nach."
+    }
   }
 }

@@ -98,6 +98,17 @@ spec:
             - name: FINTRACK_TRUSTED_PROXY_HEADER
               value: {{ . | quote }}
             {{- end }}
+            {{- with $values.vapidPublicKey }}
+            - name: FINTRACK_VAPID_PUBLIC_KEY
+              value: {{ . | quote }}
+            - name: FINTRACK_VAPID_PRIVATE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "set api.vapidPrivateKeySecretName" $values.vapidPrivateKeySecretName | quote }}
+                  key: {{ $values.vapidPrivateKeySecretKey | quote }}
+            - name: FINTRACK_VAPID_SUBJECT
+              value: {{ required "set api.vapidSubject" $values.vapidSubject | quote }}
+            {{- end }}
             {{- with $values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

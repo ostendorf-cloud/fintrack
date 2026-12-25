@@ -66,7 +66,7 @@ WHERE user_id = @user_id AND id = @id AND deleted_at IS NULL;
 UPDATE bank_connections SET state = @state, updated_at = now() WHERE user_id = @user_id AND id = @id;
 
 -- name: SetConnectionSynced :exec
-UPDATE bank_connections SET last_synced_at = @last_synced_at, updated_at = now() WHERE user_id = @user_id AND id = @id;
+UPDATE bank_connections SET last_synced_at = @last_synced_at, failure_notified_at = NULL, updated_at = now() WHERE user_id = @user_id AND id = @id;
 
 -- name: RemoveConnection :exec
 UPDATE bank_connections

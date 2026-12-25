@@ -119,6 +119,40 @@ tests:
       migrate.databaseUrlSecretName: owner
     asserts:
       - failedTemplate: { errorMessage: "set api.encryptionKeySecretName" }
+
+  - it: fails deployment-api with push but without api.vapidSubject
+    template: templates/deployment-api.yaml
+    set:
+      publicUrl: https://api.example.com
+      appUrl: https://app.example.com
+      api.oidcIssuer: https://id.example.com
+      api.oidcClientId: fintrack
+      api.allowedEmails: [user@example.com]
+      api.databaseUrlSecretName: database
+      api.oidcClientSecretName: oidc
+      api.encryptionKeySecretName: key
+      migrate.databaseUrlSecretName: owner
+      api.vapidPublicKey: BPublic
+      api.vapidPrivateKeySecretName: vapid
+    asserts:
+      - failedTemplate: { errorMessage: "set api.vapidSubject" }
+
+  - it: fails deployment-api with push but without api.vapidPrivateKeySecretName
+    template: templates/deployment-api.yaml
+    set:
+      publicUrl: https://api.example.com
+      appUrl: https://app.example.com
+      api.oidcIssuer: https://id.example.com
+      api.oidcClientId: fintrack
+      api.allowedEmails: [user@example.com]
+      api.databaseUrlSecretName: database
+      api.oidcClientSecretName: oidc
+      api.encryptionKeySecretName: key
+      migrate.databaseUrlSecretName: owner
+      api.vapidPublicKey: BPublic
+      api.vapidSubject: mailto:operator@example.com
+    asserts:
+      - failedTemplate: { errorMessage: "set api.vapidPrivateKeySecretName" }
 ---
 # SPDX-License-Identifier: Elastic-2.0
 suite: the settings deployment-app needs

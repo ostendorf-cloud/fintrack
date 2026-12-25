@@ -90,10 +90,14 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 	var manual gen.Transaction
 	cash := anna.manualAccount("Cash", "cash", "1")
 	anna.do(http.MethodPost, "/v1/transactions", entry(cash.Id, "-1", "x"), http.StatusCreated, &manual)
+	push, _ := f.withPush(t)
+	var device gen.PushSubscription
+	anna.do(http.MethodPost, "/v1/push/subscriptions", subscription(push, "/a"), http.StatusCreated, &device)
 
 	ids := map[string]string{
 		"/v1/accounts/": private.Id.String(), "/v1/transactions/": transaction, "/v1/bank-connections/": c.Id.String(),
 		"/v1/bank-applications/": applications.Items[0].Id.String(), "/v1/households/": h.Id.String(), "/v1/invitations/": invitation.Id.String(),
+		"/v1/push/subscriptions/": device.Id.String(),
 	}
 	bodies := map[string]any{
 		"PATCH /v1/accounts/{id}": map[string]any{"name": "x"}, "PUT /v1/accounts/{id}/assignment": map[string]any{"household_id": nil},

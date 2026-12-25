@@ -213,6 +213,12 @@ createServer(async (request, response) => {
     return
   }
 
+  if (resource === 'push') {
+    if (item === 'config') return send(response, 200, { public_key: 'AQIDBA' })
+    if (method === 'DELETE') return send(response, 204)
+    return send(response, 201, { id: id(70) })
+  }
+
   if (resource === 'households') {
     if (!item) {
       if (state.household) return problem(response, 409, 'household_exists')

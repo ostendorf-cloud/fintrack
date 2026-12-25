@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, Page } from '@playwright/test'
 import { apiOrigin, expect, expectAccessible, expectNoSidewaysScroll, signIn, test } from './fixtures'
 
 const joint = '01970000-0000-7000-8000-000000000103'
@@ -389,5 +389,133 @@ test.describe('signed in', () => {
       await expect(menu).toBeHidden()
       await expect(page).toHaveURL('/en-US/household')
     })
+  })
+})
+
+test.describe('installable app', () => {
+  test('offers a manifest with icons that load', async ({ page, context }) => {
+    await signIn(context)
+    await page.goto('/en-US')
+    const href = await page.locator('link[rel="manifest"]').getAttribute('href')
+    const touch = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href')
+    const manifest = await (await page.request.get(href!)).json()
+    expect(manifest).toMatchObject({ name: 'fintrack', display: 'standalone', start_url: './' })
+    const base = new URL(href!, page.url())
+    for (const src of [...manifest.icons.map((icon: { src: string }) => icon.src), touch!]) {
+      const response = await page.request.get(new URL(src, base).href)
+      expect(response.headers()['content-type'], src).toBe('image/png')
+    }
+    expect(await page.evaluate(() => navigator.serviceWorker.getRegistrations())).toEqual([])
+  })
+})
+
+test.describe('a new version', () => {
+  // The reload of the second test meets one page file that is gone.
+  test.use({ allowStatuses: [401, 404] })
+
+  test('leaves the field that somebody types in alone and says so', async ({ page, context }) => {
+    await signIn(context)
+    await page.clock.install()
+    await page.goto('/en-US/transactions')
+    const search = page.getByRole('searchbox')
+    await expect(search).toBeVisible()
+    await page.route('**/_nuxt/builds/latest.json*', (route) =>
+      route.fulfill({ json: { id: 'new', timestamp: 1 } }),
+    )
+    // Two steps: Nuxt starts its hourly timer only when the page is idle.
+    await page.clock.fastForward(5000)
+    await page.clock.fastForward('01:01:00')
+    await expect(page.getByText('A new version is ready.')).toBeVisible()
+    await search.pressSequentially('bread')
+    // The search puts the term into the address. That must not reload the page.
+    await page.clock.fastForward(2000)
+    await expect(page).toHaveURL(/bread/)
+    await expect(search).toBeFocused()
+    await expect(search).toHaveValue('bread')
+    await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible()
+  })
+
+  test('loads the target anew when its page file is gone', async ({ page, context }) => {
+    await signIn(context)
+    await page.goto('/en-US')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await page.evaluate(() => Object.assign(window, { before: true }))
+    // Nuxt has fetched the pages of the visible links already. The settings are behind a menu.
+    // The first file it asks for stays gone until the app loads a document again.
+    let gone: string | undefined
+    let reloaded = false
+    page.on('request', (request) => {
+      if (request.resourceType() === 'document') reloaded = true
+    })
+    await page.route('**/_nuxt/*.js', (route) => {
+      gone ??= route.request().url()
+      return !reloaded && route.request().url() === gone ? route.fulfill({ status: 404 }) : route.continue()
+    })
+    await page.getByRole('button', { name: /Open your menu/ }).click()
+    await page.getByRole('menuitem', { name: 'Settings' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible()
+    await expect(page).toHaveURL(/\/en-US\/settings$/)
+    expect(await page.evaluate(() => 'before' in window)).toBe(false)
+  })
+})
+
+test.describe('notifications', () => {
+  // The browser of the test has no push service, so the push manager is a stand-in that keeps the
+  // subscription across a reload.
+  test.beforeEach(async ({ context }) => {
+    await signIn(context)
+    await context.grantPermissions(['notifications'])
+    await context.addInitScript(() => {
+      const current = () => {
+        const stored = localStorage.getItem('e2e-push')
+        if (!stored) return null
+        return {
+          options: { applicationServerKey: new Uint8Array(JSON.parse(stored) as number[]).buffer },
+          toJSON: () => ({ endpoint: 'https://push.example.com/a', keys: { p256dh: 'p', auth: 'a' } }),
+          unsubscribe: async () => localStorage.removeItem('e2e-push') === undefined,
+        }
+      }
+      PushManager.prototype.getSubscription = async () => current() as unknown as PushSubscription
+      PushManager.prototype.subscribe = async (options) => {
+        const key = options!.applicationServerKey as Uint8Array
+        localStorage.setItem('e2e-push', JSON.stringify([...key]))
+        return current() as unknown as PushSubscription
+      }
+      Object.defineProperty(Notification, 'permission', { get: () => 'granted' })
+      Notification.requestPermission = async () => 'granted'
+    })
+  })
+
+  const device = (page: Page) => page.evaluate(() => localStorage.getItem('fintrack-push-subscription'))
+
+  test('switches on and off for this device', async ({ page }) => {
+    await page.goto('/en-US/settings')
+    const toggle = page.getByRole('switch', { name: 'Notify me on this device' })
+    await expect(toggle).not.toBeChecked()
+    await toggle.click()
+    await expect(toggle).toBeChecked()
+    expect(await device(page)).toContain('en-US')
+    await page.reload()
+    await expect(toggle).toBeChecked()
+    await expectAccessible(page)
+    await toggle.click()
+    await expect(toggle).not.toBeChecked()
+    expect(await device(page)).toBeNull()
+  })
+
+  test('ends on the device with the sign-out', async ({ page }) => {
+    await page.goto('/en-US/settings')
+    const toggle = page.getByRole('switch', { name: 'Notify me on this device' })
+    await toggle.click()
+    await expect(toggle).toBeChecked()
+    const deleted = page.waitForRequest(
+      (request) => request.method() === 'DELETE' && request.url().includes('/v1/push/subscriptions/'),
+    )
+    await page.getByRole('button', { name: /Open your menu/ }).click()
+    await page.getByRole('menuitem', { name: 'Sign out' }).click()
+    await deleted
+    await expect(page).toHaveURL(/sign-in/)
+    expect(await device(page)).toBeNull()
   })
 })

@@ -18,6 +18,8 @@ The people the operator admits by email address: the operator, their partner, a 
 - The manager of an account imports its CAMT.053 and CSV files and can take a whole import back.
 - A person keeps an account by hand, for example cash, and enters its transactions and balance.
 - A person downloads their accounts and transactions as CSV and their data as JSON.
+- The web app installs on a phone or computer.
+- A person switches push on per device. A message goes out when a consent ends within 14 days, or when the last 3 syncs of a connection failed and none succeeded for 24 hours.
 - An account belongs to a person or to the household. A household account has a share in percent per member.
 - Members see the accounts of the household with all transactions, and never the private accounts of each other.
 
@@ -38,4 +40,5 @@ The people the operator admits by email address: the operator, their partner, a 
 - Amounts are exact decimals.
 - A bank entry stands for an imported row with the same day, amount and currency, so the booking is stored once. A row of a file that only resembles a stored one is imported when the person selects it.
 - An imported file is read and not kept.
+- A push names no amount, bank or counterparty, and the app keeps no bank data on the device.
 - Bank keys, session ids and raw bank answers are sealed with the key of the installation.

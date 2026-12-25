@@ -1,6 +1,20 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-const { t } = useI18n()
+import type { Language } from '@fintrack/api-client'
+
+const { t, locale } = useI18n()
+const { $api } = useNuxtApp()
+const session = useSessionStore()
+const base = useRuntimeConfig().app.baseURL
+
+// A subscription of somebody else on this device is removed, and the own one follows the language.
+watch(
+  [() => session.me?.id, locale],
+  ([user, language]) => {
+    if (user) void reconcileSubscription($api, base, user, language as Language)
+  },
+  { immediate: true },
+)
 
 useFocusMainHeading()
 useLiveEvents()
@@ -21,5 +35,6 @@ useLiveEvents()
       </div>
     </UiSidebarInset>
     <UiToaster />
+    <UpdateNotice />
   </UiSidebarProvider>
 </template>

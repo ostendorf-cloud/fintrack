@@ -281,10 +281,10 @@ func (s *Service) DeletePerson(ctx context.Context, userID uuid.UUID) error {
 			return fmt.Errorf("lock the account: %w", err)
 		}
 		for _, step := range []func(context.Context, uuid.UUID) error{
-			q.DeleteSyncRunsOfUser, q.DeleteConnectionsOfUser, q.DeleteBankApplicationsOfUser,
+			q.DeleteSyncRunsOfUser, q.DeleteConnectionsOfUser, q.DeleteBankApplicationsOfUser, q.DeletePushSubscriptionsOfUser,
 		} {
 			if err := step(ctx, userID); err != nil {
-				return fmt.Errorf("delete the bank access: %w", err)
+				return fmt.Errorf("delete the bank access and the devices: %w", err)
 			}
 		}
 		household, err := q.GetSpaceOfUser(ctx, sqlcgen.GetSpaceOfUserParams{UserID: userID, Kind: "household"})

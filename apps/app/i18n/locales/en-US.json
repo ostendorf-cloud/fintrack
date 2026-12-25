@@ -448,6 +448,16 @@
       "accounts": "Download accounts (CSV)",
       "transactions": "Download transactions (CSV)",
       "data": "Download all data (JSON)"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "label": "Notify me on this device",
+      "text": "Shows a message here when a bank consent ends soon or a sync keeps failing. It names no bank and no amount.",
+      "install": "On an iPhone or iPad, add fintrack to the Home Screen and open it from there. Then you can switch this on.",
+      "unconfigured": "This installation sends no notifications. Its operator has to set them up.",
+      "unsupported": "This browser cannot show notifications from fintrack. Use another browser or device.",
+      "denied": "Your browser blocks notifications from fintrack. Allow them in the settings of the browser, then switch this on.",
+      "failed": "The notifications of this device could not be read or changed. Check your connection and reload the page."
     }
   },
   "errors": {
@@ -575,5 +585,15 @@
     },
     "submit": "Import {count} transaction | Import {count} transactions",
     "done": "{count} transaction is imported. | {count} transactions are imported."
+  },
+  "update": {
+    "text": "A new version is ready. Save your input before you reload.",
+    "reload": "Reload"
+  },
+  "push": {
+    "message": {
+      "consent_ending": "A bank consent ends soon. Renew it in fintrack.",
+      "sync_failing": "A bank sync keeps failing. See what is wrong in fintrack."
+    }
   }
 }

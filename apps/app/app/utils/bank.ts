@@ -8,7 +8,10 @@ export function syncBlockedUntil(connection: BankConnection, now: number): strin
   return at && Date.parse(at) > now ? at : null
 }
 
-/** How long before the end of a consent the app warns. */
+/**
+ * How long before the end of a consent the app warns. The server sends its push as early:
+ * consentWarning in internal/push/push.go.
+ */
 const consentWarning = 14 * 86_400_000
 
 export type ConsentNotice = 'ending' | 'ended'

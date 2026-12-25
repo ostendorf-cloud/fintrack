@@ -30,6 +30,8 @@ tags:
     description: "Imports of bank files."
   - name: "exports"
     description: "Downloads of the own data."
+  - name: "push"
+    description: "Notifications on the devices of the signed-in person."
   - name: "auth"
     description: "Sign-in with OpenID Connect."
   - name: "bank-callback"
@@ -1262,6 +1264,70 @@ paths:
         "401":
           $ref: "#/components/responses/Problem"
         "429":
+          $ref: "#/components/responses/Problem"
+  "/v1/push/config":
+    get:
+      operationId: "getPushConfig"
+      tags: ["push"]
+      summary: "How to subscribe to notifications"
+      description: "The public VAPID key of this installation, or null while it sends no notifications."
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PushConfig"
+        "401":
+          $ref: "#/components/responses/Problem"
+  "/v1/push/subscriptions":
+    post:
+      operationId: "createPushSubscription"
+      tags: ["push"]
+      summary: "Switch notifications on for a device"
+      description: "Stores the subscription of a browser. The same endpoint of the same person again updates it. A person keeps the newest 20 devices. It answers invalid_request while the installation sends no notifications, or with keys that do not decode."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/PushSubscriptionInput"
+      responses:
+        "201":
+          description: "Stored."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PushSubscription"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+  "/v1/push/subscriptions/{id}":
+    delete:
+      operationId: "deletePushSubscription"
+      tags: ["push"]
+      summary: "Switch notifications off for a device"
+      description: "Removes a subscription of the signed-in person."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      responses:
+        "204":
+          description: "Done."
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
           $ref: "#/components/responses/Problem"
   "/v1/auth/login":
     get:
@@ -2823,4 +2889,56 @@ components:
         next_cursor:
           type: ["string", "null"]
           description: "The cursor of the next page, or null on the last one."
+          examples: ["01970000-0000-7000-8000-000000000001"]
+    PushConfig:
+      type: "object"
+      description: "What a browser needs to subscribe."
+      required: ["public_key"]
+      properties:
+        public_key:
+          type: ["string", "null"]
+          description: "The public VAPID key in base64url. Null means the installation sends no notifications."
+          examples: ["BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM"]
+    PushSubscriptionKeys:
+      type: "object"
+      description: "The keys that encrypt a message for one browser."
+      required: ["p256dh", "auth"]
+      properties:
+        p256dh:
+          type: "string"
+          description: "The public key of the browser in base64url."
+          maxLength: 200
+          pattern: "^[A-Za-z0-9_-]+={0,2}$"
+          examples: ["BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM"]
+        auth:
+          type: "string"
+          description: "The authentication secret of the browser in base64url."
+          maxLength: 100
+          pattern: "^[A-Za-z0-9_-]+={0,2}$"
+          examples: ["tBHItJI5svbpez7KI4CCXg"]
+    PushSubscriptionInput:
+      type: "object"
+      description: "The subscription of a browser."
+      required: ["endpoint", "keys", "locale"]
+      properties:
+        endpoint:
+          type: "string"
+          description: "The address of the push service of the browser."
+          format: "uri"
+          maxLength: 2000
+          pattern: "^https://"
+          examples: ["https://push.example.com/send/abc"]
+        keys:
+          $ref: "#/components/schemas/PushSubscriptionKeys"
+        locale:
+          $ref: "#/components/schemas/Language"
+    PushSubscription:
+      type: "object"
+      description: "A stored subscription."
+      required: ["id"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
           examples: ["01970000-0000-7000-8000-000000000001"]

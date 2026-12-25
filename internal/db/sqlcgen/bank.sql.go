@@ -980,7 +980,7 @@ func (q *Queries) SetConnectionState(ctx context.Context, arg SetConnectionState
 }
 
 const setConnectionSynced = `-- name: SetConnectionSynced :exec
-UPDATE bank_connections SET last_synced_at = $1, updated_at = now() WHERE user_id = $2 AND id = $3
+UPDATE bank_connections SET last_synced_at = $1, failure_notified_at = NULL, updated_at = now() WHERE user_id = $2 AND id = $3
 `
 
 type SetConnectionSyncedParams struct {

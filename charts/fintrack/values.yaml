@@ -63,6 +63,14 @@ api:
   encryptionKeySecretName: ""
   # -- Key in that Secret.
   encryptionKeySecretKey: "key"
+  # -- Public VAPID key in base64url (`FINTRACK_VAPID_PUBLIC_KEY`). It switches notifications on. Empty sends none.
+  vapidPublicKey: ""
+  # -- Sender of the notifications, a `mailto:` or `https://` address (`FINTRACK_VAPID_SUBJECT`). Required with `api.vapidPublicKey`.
+  vapidSubject: ""
+  # -- Name of the existing Secret that holds the private VAPID key (`FINTRACK_VAPID_PRIVATE_KEY`). Required with `api.vapidPublicKey`.
+  vapidPrivateKeySecretName: ""
+  # -- Key in that Secret.
+  vapidPrivateKeySecretKey: "privateKey"
   # -- More environment variables of the server, in the form of a container `env` list. An entry may use `valueFrom`. Settings without a value of their own go here, such as `FINTRACK_ENABLEBANKING_URL`, `FINTRACK_DB_WAIT` and the `OTEL_*` variables of OpenTelemetry.
   extraEnv: []
   # -- Type of the Service.

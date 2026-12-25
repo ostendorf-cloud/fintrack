@@ -3,7 +3,12 @@
 package config_test
 
 import (
+	"crypto/ecdh"
+	"crypto/rand"
+	"encoding/base64"
 	"maps"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -53,5 +58,65 @@ func TestMigrationNeedsItsOwnURL(t *testing.T) {
 	t.Parallel()
 	if _, err := config.LoadDatabase(environment(nil)); err == nil {
 		t.Error("migrate takes the URL of the server")
+	}
+}
+
+func keys(t *testing.T) (public, private string) {
+	t.Helper()
+	key, err := ecdh.P256().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes()), base64.RawURLEncoding.EncodeToString(key.Bytes())
+}
+
+func TestWebPushSettings(t *testing.T) {
+	t.Parallel()
+	public, private := keys(t)
+	otherPublic, _ := keys(t)
+	set := func(public, private, subject string) map[string]string {
+		return map[string]string{"FINTRACK_VAPID_PUBLIC_KEY": public, "FINTRACK_VAPID_PRIVATE_KEY": private, "FINTRACK_VAPID_SUBJECT": subject}
+	}
+	for name, change := range map[string]map[string]string{"nothing": nil, "a subject alone": set("", "", "mailto:a@example.com")} {
+		if s, err := config.LoadService(environment(change)); err != nil || s.VAPID.Enabled() {
+			t.Errorf("%s: push is on, %v", name, err)
+		}
+	}
+	for _, subject := range []string{"mailto:a@example.com", "https://example.com"} {
+		s, err := config.LoadService(environment(set(public, private, subject)))
+		if err != nil || !s.VAPID.Enabled() || s.VAPID.PublicKey != public || s.VAPID.PrivateKey.Reveal() != private {
+			t.Errorf("%s: %v", subject, err)
+		}
+	}
+	file := filepath.Join(t.TempDir(), "key")
+	if err := os.WriteFile(file, []byte(private+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fromFile := set(public, "", "mailto:a@example.com")
+	fromFile["FINTRACK_VAPID_PRIVATE_KEY_FILE"] = file
+	if s, err := config.LoadService(environment(fromFile)); err != nil || !s.VAPID.Enabled() {
+		t.Errorf("a key in a file: %v", err)
+	}
+	for name, tc := range map[string]struct {
+		change map[string]string
+		names  string
+	}{
+		"only the public key":  {set(public, "", "mailto:a@example.com"), "VAPID_PRIVATE_KEY"},
+		"only the private key": {set("", private, "mailto:a@example.com"), "VAPID_PRIVATE_KEY"},
+		"no pair":              {set(otherPublic, private, "mailto:a@example.com"), "VAPID_PRIVATE_KEY"},
+		"no key":               {set(public, "not-a-key", "mailto:a@example.com"), "VAPID_PRIVATE_KEY"},
+		"no subject":           {set(public, private, ""), "VAPID_SUBJECT"},
+		"a bare address":       {set(public, private, "a@example.com"), "VAPID_SUBJECT"},
+	} {
+		_, err := config.LoadService(environment(tc.change))
+		if err == nil || !strings.Contains(err.Error(), "FINTRACK_"+tc.names) {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		for _, key := range []string{public, private, otherPublic, "not-a-key"} {
+			if strings.Contains(err.Error(), key) {
+				t.Errorf("%s: the error shows a key: %v", name, err)
+			}
+		}
 	}
 }

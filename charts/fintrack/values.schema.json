@@ -269,6 +269,21 @@
         "encryptionKeySecretKey": {
           "type": "string",
           "minLength": 1
+        },
+        "vapidPublicKey": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]*={0,2}$"
+        },
+        "vapidSubject": {
+          "type": "string",
+          "pattern": "^((mailto:|https://).+)?$"
+        },
+        "vapidPrivateKeySecretName": {
+          "type": "string"
+        },
+        "vapidPrivateKeySecretKey": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
