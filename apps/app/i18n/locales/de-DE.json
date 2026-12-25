@@ -1,0 +1,412 @@
+{
+  "app": {
+    "name": "fintrack"
+  },
+  "a11y": {
+    "skip": "Zum Inhalt springen"
+  },
+  "nav": {
+    "label": "Hauptnavigation",
+    "sidebar": "Seitenleiste",
+    "toggle": "Seitenleiste umschalten",
+    "accounts": "Konten",
+    "transactions": "Umsätze",
+    "household": "Haushalt",
+    "bankAccess": "Bankzugang",
+    "settings": "Einstellungen"
+  },
+  "userMenu": {
+    "label": "Dein Menü öffnen",
+    "signOut": "Abmelden"
+  },
+  "preferences": {
+    "language": "Sprache",
+    "languageNow": "Sprache: {name}",
+    "theme": "Farbmodus",
+    "colorModeNow": "Farbmodus: {mode}. Wechseln zu {next}"
+  },
+  "theme": {
+    "light": "Hell",
+    "dark": "Dunkel",
+    "system": "System"
+  },
+  "legal": {
+    "label": "Rechtliches",
+    "imprint": "Impressum",
+    "privacy": "Datenschutz",
+    "newTab": "(öffnet in neuem Tab)"
+  },
+  "states": {
+    "loading": "Wird geladen",
+    "error": {
+      "title": "Das wurde nicht geladen",
+      "retry": "Erneut versuchen"
+    }
+  },
+  "dialog": {
+    "cancel": "Abbrechen",
+    "close": "Schließen"
+  },
+  "copy": {
+    "action": "Kopieren",
+    "done": "Kopiert"
+  },
+  "form": {
+    "required": "Fülle dieses Feld aus.",
+    "save": "Speichern"
+  },
+  "signIn": {
+    "title": "Anmelden",
+    "text": "Du meldest dich mit deinem Konto beim Anbieter dieser Installation an. Hinein kommen nur Adressen, die der Betreiber erlaubt.",
+    "button": "Anmelden",
+    "error": {
+      "notAllowed": "Diese E-Mail-Adresse ist hier nicht erlaubt, oder der Anbieter hat sie nicht bestätigt. Bitte den Betreiber, sie einzutragen, und melde dich dann erneut an.",
+      "failed": "Die Anmeldung wurde nicht abgeschlossen. Starte sie neu.",
+      "unavailable": "Der Anmeldeanbieter antwortet nicht. Versuche es in ein paar Minuten erneut."
+    }
+  },
+  "accountKind": {
+    "current": "Girokonto",
+    "savings": "Sparkonto",
+    "card": "Karte",
+    "loan": "Kredit",
+    "other": "Sonstiges Konto"
+  },
+  "connectionState": {
+    "pending": "Wartet auf deine Zustimmung",
+    "active": "Verbunden",
+    "expired": "Zustimmung abgelaufen",
+    "revoked": "Von der Bank beendet"
+  },
+  "invitationState": {
+    "open": "Offen",
+    "accepted": "Angenommen",
+    "declined": "Abgelehnt",
+    "withdrawn": "Zurückgezogen",
+    "expired": "Abgelaufen"
+  },
+  "syncState": {
+    "queued": "Wartet auf den Start.",
+    "running": "Läuft gerade.",
+    "succeeded": "Erfolgreich.",
+    "failed": "Fehlgeschlagen."
+  },
+  "accounts": {
+    "title": "Konten",
+    "personal": "Persönlich",
+    "personalEmpty": "Du hast kein persönliches Konto. Verbinde eine Bank auf der Seite Bankzugang.",
+    "householdEmpty": "Noch gehört kein Konto zum Haushalt. Öffne eines deiner Konten, um es hinzuzufügen.",
+    "truncated": "Die Liste zeigt die ersten {count} Konten.",
+    "managedBy": "verwaltet von {name}",
+    "consentEnded": "Die Zustimmung bei der Bank ist beendet. Erneuere sie auf der Seite Bankzugang.",
+    "asOf": "Stand {date}",
+    "noBalance": "Noch kein Kontostand",
+    "ownShare": "Dein Anteil {percent}",
+    "ownPart": "dein Betrag {amount}",
+    "unassigned": "Nicht zugeordnet {percent}",
+    "invitation": {
+      "title": "Du hast eine Einladung in einen Haushalt | Du hast {count} Einladungen in Haushalte",
+      "action": "Auf der Seite Haushalt annehmen oder ablehnen"
+    },
+    "empty": {
+      "title": "Noch keine Konten",
+      "text": "Hier stehen deine Bankkonten mit ihren Kontoständen. Verbinde deine erste Bank.",
+      "action": "Bank verbinden"
+    }
+  },
+  "account": {
+    "title": "Konto",
+    "back": "Alle Konten",
+    "notFound": {
+      "title": "Dieses Konto gibt es nicht",
+      "text": "Es wurde gelöscht oder wird nicht mehr mit dir geteilt."
+    },
+    "balance": {
+      "title": "Kontostand"
+    },
+    "details": {
+      "kind": "Art",
+      "iban": "IBAN",
+      "manager": "Verwaltet von",
+      "connection": "Bankverbindung",
+      "synced": "Letzter Abruf"
+    },
+    "filter": "Suchen und filtern",
+    "noTransactions": "Dieses Konto hat noch keine Umsätze. Sie erscheinen nach dem nächsten Abruf.",
+    "rename": {
+      "action": "Konto umbenennen",
+      "description": "Wähle den Namen, unter dem alle das Konto finden, die es sehen.",
+      "field": "Name",
+      "saved": "Das Konto ist umbenannt."
+    },
+    "delete": {
+      "title": "Konto löschen",
+      "text": "Entfernt dieses Konto mit Kontoständen und Umsätzen aus fintrack. Das Konto bei der Bank bleibt.",
+      "connected": "Eine Bankverbindung ruft dieses Konto noch ab. Entferne zuerst die Verbindung, dann kannst du das Konto löschen.",
+      "toBankAccess": "Zum Bankzugang",
+      "action": "Konto löschen",
+      "confirmTitle": "Konto {name} löschen?",
+      "confirmText": "Kontostände und Umsätze werden gelöscht. Das lässt sich nicht rückgängig machen.",
+      "done": "Das Konto ist gelöscht."
+    },
+    "household": {
+      "title": "Haushalt",
+      "shared": "Alle in {name} sehen dieses Konto.",
+      "personal": "Das ist ein persönliches Konto. Nur du siehst es.",
+      "you": "Du",
+      "unassigned": "Nicht zugeordnet",
+      "ownPart": "Dein Betrag",
+      "add": "Zu {name} hinzufügen",
+      "addTitle": "{account} zu {name} hinzufügen?",
+      "addText": "Alle Mitglieder sehen dann das Konto mit seinen Umsätzen. Jedes bekommt den gleichen Anteil, den du danach ändern kannst.",
+      "addConfirm": "Konto hinzufügen",
+      "added": "Das Konto gehört zum Haushalt.",
+      "takeBack": "Zurücknehmen",
+      "takeBackTitle": "{account} zurücknehmen?",
+      "takeBackText": "Das Konto wird wieder persönlich. Die anderen Mitglieder sehen es nicht mehr, und die Anteile werden entfernt.",
+      "takenBack": "Das Konto ist wieder persönlich.",
+      "create": "Haushalt anlegen, um dieses Konto zu teilen"
+    },
+    "shares": {
+      "action": "Anteile ändern",
+      "title": "Anteile an {name}",
+      "description": "Gib ein, wie viel Prozent des Kontostands für jedes Mitglied zählen. Ein leeres Feld zählt als 0, und was niemand hält, bleibt nicht zugeordnet.",
+      "field": "Anteil von {name} in Prozent",
+      "invalid": "Gib eine Zahl von 0 bis 100 mit höchstens zwei Nachkommastellen ein.",
+      "total": "Zusammen {total}, nicht zugeordnet {rest}.",
+      "exceeds": "Zusammen {total}. Die Anteile dürfen höchstens 100 Prozent ergeben.",
+      "save": "Anteile speichern",
+      "saved": "Die Anteile sind gespeichert."
+    }
+  },
+  "transactions": {
+    "title": "Umsätze",
+    "more": "Mehr laden",
+    "noCounterparty": "Ohne Namen",
+    "failed": "Die Umsätze wurden nicht geladen.",
+    "filter": {
+      "label": "Umsätze filtern",
+      "search": "Name oder Verwendungszweck suchen",
+      "account": "Konto",
+      "space": "Bereich",
+      "from": "Von",
+      "to": "Bis",
+      "allAccounts": "Alle Konten",
+      "allSpaces": "Alles",
+      "reset": "Filter zurücksetzen"
+    },
+    "empty": {
+      "filtered": {
+        "title": "Kein Umsatz passt",
+        "text": "Ändere die Filter oder setze sie zurück."
+      },
+      "none": {
+        "title": "Noch keine Umsätze",
+        "text": "Hier stehen gebuchte Umsätze nach dem ersten Abruf einer Bank."
+      }
+    }
+  },
+  "household": {
+    "title": "Haushalt",
+    "description": "Teile Konten mit den Menschen, mit denen du wirtschaftest.",
+    "empty": {
+      "title": "Du bist in keinem Haushalt",
+      "text": "In einem Haushalt teilst du ausgewählte Konten und teilst ihren Kontostand auf. Lege einen an oder nimm eine Einladung an."
+    },
+    "create": {
+      "action": "Haushalt anlegen",
+      "description": "Wähle den Namen, den alle Mitglieder sehen, zum Beispiel Zuhause.",
+      "field": "Name des Haushalts",
+      "saved": "Der Haushalt ist angelegt."
+    },
+    "rename": {
+      "action": "Haushalt umbenennen",
+      "saved": "Der Haushalt ist umbenannt."
+    },
+    "members": {
+      "text": "Alle Mitglieder haben die gleichen Rechte.",
+      "label": "Mitglieder",
+      "you": "(du)"
+    },
+    "invite": {
+      "title": "Person einladen",
+      "text": "Gib die Adresse ein, mit der sich die Person anmeldet. fintrack verschickt keine E-Mail, sag ihr also selbst Bescheid. Sie sieht die Einladung nach der Anmeldung. Die Einladung gilt 14 Tage.",
+      "field": "E-Mail-Adresse",
+      "invalid": "Gib eine E-Mail-Adresse wie alex{'@'}example.com ein.",
+      "action": "Einladen",
+      "sent": "Einladung für {email} gespeichert. Es wird keine E-Mail verschickt. Die Person sieht sie, nachdem sie sich mit dieser Adresse angemeldet hat."
+    },
+    "invitations": {
+      "title": "Verschickte Einladungen",
+      "empty": "Niemand ist eingeladen. Lade eine Person mit dem Formular oben ein.",
+      "failed": "Die Einladungen wurden nicht geladen.",
+      "until": "Gültig bis {time}",
+      "withdraw": "Zurückziehen",
+      "confirmTitle": "Einladung für {email} zurückziehen?",
+      "confirmText": "Die Person kann sie dann nicht mehr annehmen.",
+      "withdrawn": "Die Einladung ist zurückgezogen."
+    },
+    "received": {
+      "title": "Einladungen an dich",
+      "from": "Eingeladen von {name} ({email})",
+      "accept": "Annehmen",
+      "decline": "Ablehnen",
+      "accepted": "Du bist {name} beigetreten.",
+      "declined": "Du hast die Einladung zu {name} abgelehnt.",
+      "failed": "Die Einladungen an dich wurden nicht geladen."
+    },
+    "leave": {
+      "title": "Haushalt verlassen",
+      "text": "Die Konten, die du verwaltest, werden wieder persönlich, und deine Anteile werden entfernt.",
+      "action": "Haushalt verlassen",
+      "confirmTitle": "{name} verlassen?",
+      "confirmText": "Die Konten, die du verwaltest, gehen zurück zu deinen persönlichen Konten, und die anderen sehen sie nicht mehr. Du siehst die Konten der anderen nicht mehr.",
+      "confirmLast": "Du bist das einzige Mitglied, der Haushalt endet also. Deine Konten gehen zurück zu deinen persönlichen Konten.",
+      "done": "Du hast den Haushalt verlassen."
+    }
+  },
+  "banks": {
+    "title": "Bankzugang",
+    "description": "fintrack ruft deine Konten über deine eigene Anwendung bei Enable Banking ab. Es kann nur lesen und nie zahlen.",
+    "steps": {
+      "register": "Registriere bei Enable Banking eine Produktivanwendung mit dieser Weiterleitungsadresse.",
+      "site": "Enable Banking öffnen",
+      "link": "Verknüpfe dort deine eigenen Bankkonten mit der Anwendung.",
+      "enter": "Gib die ID der Anwendung ein und wähle die Datei mit dem privaten Schlüssel."
+    },
+    "application": {
+      "title": "Anwendung bei Enable Banking",
+      "text": "Die Anwendung gehört dir, und nur du nutzt sie.",
+      "redirect": "Weiterleitungsadresse",
+      "id": "ID der Anwendung",
+      "added": "Hinzugefügt",
+      "key": "Datei mit dem privaten Schlüssel",
+      "keyHint": "Die .pem-Datei, die du beim Registrieren der Anwendung bekommen hast. fintrack speichert den Schlüssel verschlüsselt und zeigt ihn nie an.",
+      "keyMissing": "Wähle die Datei mit dem privaten Schlüssel.",
+      "keyInvalid": "Diese Datei enthält keinen privaten Schlüssel. Wähle die .pem-Datei der Anwendung.",
+      "save": "Anwendung speichern",
+      "saved": "Die Anwendung ist gespeichert.",
+      "delete": "Anwendung löschen",
+      "deleted": "Die Anwendung ist gelöscht.",
+      "confirmTitle": "Anwendung löschen?",
+      "confirmText": "fintrack löscht den gespeicherten Schlüssel. Um wieder eine Bank zu verbinden, gibst du die Anwendung erneut ein."
+    },
+    "add": {
+      "title": "Verbindung hinzufügen",
+      "text": "Wähle deine Bank. Danach stimmst du auf den Seiten der Bank zu.",
+      "country": "Land",
+      "countryHint": "Zwei Buchstaben, zum Beispiel DE oder AT.",
+      "countryInvalid": "Gib zwei Buchstaben ein, zum Beispiel DE.",
+      "show": "Banken anzeigen",
+      "bank": "Bank",
+      "choose": "Bank wählen",
+      "bankMissing": "Wähle zuerst eine Bank.",
+      "none": "Für dieses Land gibt es keine Bank. Gib ein anderes ein.",
+      "connect": "Bank verbinden"
+    },
+    "connections": {
+      "title": "Verbindungen",
+      "empty": "Keine Bank ist verbunden. Wähle unten eine aus.",
+      "consentEnds": "Zustimmung endet",
+      "noConsent": "Noch keine Zustimmung",
+      "lastSync": "Letzter Abruf",
+      "never": "Noch nie",
+      "lastRun": "Letzter Lauf",
+      "inserted": "{count} neuer Umsatz. | {count} neue Umsätze.",
+      "sync": "Jetzt abrufen",
+      "syncStarted": "Der Abruf bei {bank} ist gestartet.",
+      "limit": "Höchstens 4 Abrufe in 24 Stunden. Der nächste geht am {time}.",
+      "give": "Zustimmung geben",
+      "renew": "Zustimmung erneuern",
+      "noAddress": "Die Bank hat keine nutzbare Adresse geschickt. Versuche es erneut.",
+      "remove": "Verbindung entfernen",
+      "removed": "Die Verbindung zu {bank} ist entfernt.",
+      "confirmTitle": "Verbindung zu {bank} entfernen?",
+      "confirmText": "Die Zustimmung endet, und nichts Neues wird abgerufen. Konten und Umsätze bleiben."
+    },
+    "syncError": {
+      "consentExpired": "Die Zustimmung ist abgelaufen. Erneuere sie.",
+      "consentRevoked": "Die Bank hat die Zustimmung beendet. Erneuere sie.",
+      "consentRenewed": "Währenddessen wurde die Zustimmung erneuert. Rufe erneut ab.",
+      "bankRateLimited": "Die Bank lehnt vorerst weitere Abfragen ab. Versuche es später.",
+      "bankUnavailable": "Die Bank hat nicht geantwortet. Versuche es später.",
+      "internal": "In fintrack ist etwas schiefgegangen. Versuche es später."
+    }
+  },
+  "consentResult": {
+    "connected": {
+      "title": "Bank verbunden",
+      "text": "Deine Konten erscheinen nach dem nächsten Abruf. Ist das Limit von 4 Abrufen in 24 Stunden erreicht, steht bei der Verbindung, wann du wieder abrufen kannst."
+    },
+    "refused": {
+      "title": "Keine Zustimmung erteilt",
+      "text": "Du oder die Bank habt den Vorgang beendet. Wähle bei der Verbindung „Zustimmung geben“, um es erneut zu versuchen."
+    },
+    "failed": {
+      "title": "Die Bank wurde nicht verbunden",
+      "text": "Die Zustimmung wurde nicht abgeschlossen. Starte sie bei der Verbindung erneut."
+    },
+    "dismiss": "Meldung ausblenden"
+  },
+  "settings": {
+    "account": {
+      "title": "Dein Konto",
+      "text": "Name und Adresse kommen vom Anmeldeanbieter.",
+      "name": "Name",
+      "email": "E-Mail",
+      "household": "Haushalt",
+      "none": "Keine Angabe",
+      "noHousehold": "Keiner"
+    },
+    "appearance": {
+      "title": "Darstellung",
+      "text": "Wähle Sprache und Farbmodus für diesen Browser."
+    },
+    "delete": {
+      "title": "Dein Konto löschen",
+      "text": "Löscht alles, was fintrack über dich speichert.",
+      "action": "Konto löschen",
+      "confirmTitle": "Dein Konto löschen?",
+      "confirmText": "Das Konto {email} wird mit seinen Bankverbindungen, Konten und Umsätzen gelöscht. Die Zustimmungen bei den Banken enden, und du verlässt deinen Haushalt. Das lässt sich nicht rückgängig machen."
+    }
+  },
+  "errors": {
+    "network": "Der Server ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.",
+    "toStart": "Zur Startseite",
+    "settings": {
+      "title": "fintrack kann nicht starten",
+      "text": "Die Einstellungen dieser Installation wurden nicht geladen. Versuche es erneut und sag dem Betreiber Bescheid, wenn es so bleibt."
+    },
+    "unreachable": {
+      "title": "Der Server antwortet nicht",
+      "text": "Prüfe deine Verbindung und versuche es gleich erneut."
+    },
+    "page": {
+      "title": "Diese Seite gibt es nicht",
+      "text": "Prüfe die Adresse oder beginne bei den Konten."
+    },
+    "code": {
+      "invalidRequest": "Der Server konnte die Eingabe nicht lesen. Prüfe sie und versuche es erneut.",
+      "unauthenticated": "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
+      "forbidden": "Das darfst du nicht.",
+      "notFound": "Das gibt es nicht mehr. Lade die Seite neu.",
+      "tooLarge": "Die Eingabe ist zu lang. Kürze sie.",
+      "rateLimited": "Zu viele Anfragen. Warte kurz und versuche es erneut.",
+      "unavailable": "fintrack ist gerade nicht verfügbar. Versuche es in ein paar Minuten erneut.",
+      "server": "Auf dem Server ist etwas schiefgegangen. Versuche es später.",
+      "householdExists": "Du bist schon in einem Haushalt. Verlasse ihn zuerst.",
+      "accountAlreadyInHousehold": "Dieses Konto gehört schon zu einem Haushalt.",
+      "accountConnected": "Eine Bankverbindung ruft dieses Konto noch ab. Entferne zuerst die Verbindung.",
+      "notManager": "Das kann nur die Person, die das Konto verwaltet.",
+      "sharesExceed": "Die Anteile ergeben zusammen mehr als 100 Prozent. Verringere einen davon.",
+      "applicationExists": "Eine Anwendung ist schon gespeichert. Lösche sie zuerst, um eine andere einzugeben.",
+      "applicationInUse": "Eine Verbindung nutzt die Anwendung noch. Entferne zuerst die Verbindungen.",
+      "applicationMissing": "Es gibt noch keine Anwendung. Trage sie auf der Seite Bankzugang ein.",
+      "applicationRejected": "Enable Banking hat die Anwendung abgelehnt. Prüfe die ID, die Schlüsseldatei und ob die Anwendung aktiv ist.",
+      "connectionNotActive": "Die Verbindung hat keine gültige Zustimmung. Erneuere sie.",
+      "syncLimitReached": "Höchstens 4 Abrufe in 24 Stunden. Der nächste geht am {time}.",
+      "bankUnavailable": "Die Bank antwortet nicht. Versuche es später.",
+      "bankRateLimited": "Die Bank lehnt vorerst weitere Abfragen ab. Versuche es später."
+    }
+  }
+}

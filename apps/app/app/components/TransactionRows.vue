@@ -1,0 +1,39 @@
+<!-- SPDX-License-Identifier: Elastic-2.0 -->
+<script setup lang="ts">
+import type { Transaction } from '@fintrack/api-client'
+
+// Booked transactions, newest first, with the button that loads the next page.
+defineProps<{ items: Transaction[]; more: boolean; busy: boolean; showAccount?: boolean }>()
+const emit = defineEmits<{ more: [] }>()
+const { t } = useI18n()
+const { day, signedMoney } = useFormat()
+</script>
+
+<template>
+  <div class="flex flex-col gap-3">
+    <ul class="divide-y overflow-hidden rounded-lg border bg-card">
+      <li v-for="item in items" :key="item.id" class="flex items-start justify-between gap-4 p-4">
+        <div class="flex min-w-0 flex-col gap-0.5">
+          <p class="font-medium break-words">
+            {{ item.counterparty_name || t('transactions.noCounterparty') }}
+          </p>
+          <p v-if="item.purpose" class="text-sm break-words text-muted-foreground">{{ item.purpose }}</p>
+          <p class="text-xs break-words text-muted-foreground">
+            <time :datetime="item.booking_date">{{ day(item.booking_date) }}</time>
+            <template v-if="showAccount"> · {{ item.account_name }}</template>
+          </p>
+        </div>
+        <p class="shrink-0 font-semibold tabular-nums">{{ signedMoney(item.amount, item.currency) }}</p>
+      </li>
+    </ul>
+    <UiButton
+      v-if="more"
+      variant="outline"
+      class="self-center max-md:h-11"
+      :disabled="busy"
+      @click="emit('more')"
+    >
+      {{ t('transactions.more') }}
+    </UiButton>
+  </div>
+</template>

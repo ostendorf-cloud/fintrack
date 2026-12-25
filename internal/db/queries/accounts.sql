@@ -1,0 +1,100 @@
+-- SPDX-License-Identifier: Elastic-2.0
+
+-- name: ListAccounts :many
+-- The accounts of the spaces of a person, each with its latest balance, the own share and the own
+-- part of the balance. A personal account counts in full. numeric rounds half away from zero.
+SELECT a.id, a.name, a.kind, a.currency, a.iban, a.managed_by, u.name AS manager_name, u.email AS manager_email,
+       s.id AS space_id, s.kind AS space_kind, s.name AS space_name,
+       COALESCE(b.amount::text, '')::text AS balance, COALESCE(b.as_of::text, '')::text AS balance_as_of,
+       (CASE WHEN s.kind = 'personal' THEN 100 ELSE COALESCE(sh.percent, 0) END)::numeric(5, 2)::text AS my_share_percent,
+       COALESCE(round(b.amount * (CASE WHEN s.kind = 'personal' THEN 100 ELSE COALESCE(sh.percent, 0) END) / 100, 2)::text, '')::text AS my_balance
+FROM accounts a
+JOIN spaces s ON s.id = a.space_id
+JOIN users u ON u.id = a.managed_by
+LEFT JOIN account_shares sh ON sh.account_id = a.id AND sh.user_id = sqlc.arg(user_id)
+LEFT JOIN LATERAL (
+    SELECT amount, as_of FROM balances WHERE balances.account_id = a.id ORDER BY as_of DESC LIMIT 1
+) b ON true
+WHERE a.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = sqlc.arg(user_id))
+  AND (sqlc.narg('id')::uuid IS NULL OR a.id = sqlc.narg('id'))
+ORDER BY s.kind DESC, a.name, a.id
+LIMIT 500;
+
+-- name: ListSharesOfSpaces :many
+SELECT sh.account_id, sh.user_id, u.name, u.email, sh.percent::text AS percent
+FROM account_shares sh
+JOIN users u ON u.id = sh.user_id
+WHERE sh.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = @user_id)
+ORDER BY sh.account_id, u.name, sh.user_id
+LIMIT 5000;
+
+-- name: LockAccount :one
+SELECT a.id, a.space_id, a.managed_by, a.external_id, a.iban, a.currency, s.kind AS space_kind
+FROM accounts a
+JOIN spaces s ON s.id = a.space_id
+WHERE a.id = @id AND a.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = @user_id)
+FOR UPDATE OF a;
+
+-- name: RenameAccount :exec
+UPDATE accounts SET name = @name, updated_at = now() WHERE id = @id;
+
+-- name: MoveAccount :exec
+-- The shares, balances and transactions follow through ON UPDATE CASCADE.
+UPDATE accounts SET space_id = @space_id, updated_at = now() WHERE id = @id;
+
+-- name: FindSameAccount :one
+-- The same bank account in a space, connected by another person.
+SELECT other.id FROM accounts other
+JOIN accounts mine ON mine.id = sqlc.arg(id)
+WHERE other.space_id = sqlc.arg(space_id) AND other.id <> mine.id
+  AND (other.external_id = mine.external_id OR (other.iban = mine.iban AND other.currency = mine.currency))
+LIMIT 1;
+
+-- name: DeleteShares :exec
+DELETE FROM account_shares WHERE account_id = @account_id;
+
+-- name: DeleteSharesOfUser :exec
+DELETE FROM account_shares WHERE space_id = @space_id AND user_id = @user_id;
+
+-- name: InsertShare :exec
+INSERT INTO account_shares (id, space_id, account_id, user_id, percent)
+VALUES (@id, @space_id, @account_id, @user_id, CAST(CAST(@percent AS text) AS numeric));
+
+-- name: ListManagedAccounts :many
+SELECT id, space_id FROM accounts WHERE managed_by = @managed_by AND space_id = @space_id ORDER BY id;
+
+-- name: IsAccountConnected :one
+SELECT EXISTS (SELECT 1 FROM account_links WHERE account_id = @account_id AND user_id = @user_id);
+
+-- name: DeleteAccount :exec
+DELETE FROM accounts WHERE id = @id AND managed_by = @managed_by;
+
+-- name: DeleteManagedAccounts :exec
+DELETE FROM accounts WHERE managed_by = @managed_by;
+
+-- name: ListAccountStates :many
+-- Whether the own accounts are connected, and how the connection does.
+SELECT l.account_id, c.id AS connection_id, c.state, c.last_synced_at
+FROM account_links l
+JOIN bank_connections c ON c.id = l.bank_connection_id
+WHERE l.user_id = @user_id
+LIMIT 500;
+
+-- name: ListTransactions :many
+SELECT t.id, t.account_id, a.name AS account_name, t.space_id, t.booking_date::text AS booking_date,
+       COALESCE(t.value_date::text, '')::text AS value_date, t.amount::text AS amount, t.currency,
+       t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code
+FROM transactions t
+JOIN accounts a ON a.id = t.account_id
+WHERE t.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = sqlc.arg(user_id))
+  AND (sqlc.narg('id')::uuid IS NULL OR t.id = sqlc.narg('id'))
+  AND (sqlc.narg('account_id')::uuid IS NULL OR t.account_id = sqlc.narg('account_id'))
+  AND (sqlc.narg('space_id')::uuid IS NULL OR t.space_id = sqlc.narg('space_id'))
+  AND (sqlc.narg('from_date')::text IS NULL OR t.booking_date >= CAST(CAST(sqlc.narg('from_date') AS text) AS date))
+  AND (sqlc.narg('to_date')::text IS NULL OR t.booking_date <= CAST(CAST(sqlc.narg('to_date') AS text) AS date))
+  AND (sqlc.narg('search')::text IS NULL
+       OR t.counterparty_name ILIKE sqlc.narg('search') OR t.purpose ILIKE sqlc.narg('search'))
+  AND (sqlc.narg('after_date')::text IS NULL
+       OR (t.booking_date, t.id) < (CAST(CAST(sqlc.narg('after_date') AS text) AS date), sqlc.narg('after_id')::uuid))
+ORDER BY t.booking_date DESC, t.id DESC
+LIMIT sqlc.arg(max_rows);

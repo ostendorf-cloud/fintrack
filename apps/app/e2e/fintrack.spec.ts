@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+import type { APIRequestContext } from '@playwright/test'
+import { apiOrigin, expect, expectAccessible, expectNoSidewaysScroll, signIn, test } from './fixtures'
+
+const joint = '01970000-0000-7000-8000-000000000103'
+const savings = '01970000-0000-7000-8000-000000000102'
+
+const mock = (request: APIRequestContext, action: string) => request.post(`${apiOrigin}/__mock/${action}`)
+const sent = async (request: APIRequestContext) => (await request.get(`${apiOrigin}/__mock/sent`)).json()
+
+test.describe('sign-in', () => {
+  for (const [locale, button, refused] of [
+    ['en-US', 'Sign in', 'The sign-in did not finish. Start it again.'],
+    ['de-DE', 'Anmelden', 'Die Anmeldung wurde nicht abgeschlossen. Starte sie neu.'],
+  ] as const) {
+    test(`leads to the API and names a refusal in ${locale}`, async ({ page }) => {
+      await page.goto(`/${locale}/accounts/${joint}`)
+      await expect(page).toHaveURL(`/${locale}/sign-in`)
+      await page.goto(`/${locale}/sign-in?error=failed`)
+      await expect(page.getByRole('alert')).toHaveText(refused)
+      const link = page.getByRole('link', { name: button })
+      await expect(link).toHaveAttribute('href', `${apiOrigin}/v1/auth/login?locale=${locale}`)
+      await expectAccessible(page)
+      await link.click()
+      await expect(page).toHaveURL(`/${locale}`)
+      await expect(page.getByRole('heading', { level: 2, name: 'Home' })).toBeVisible()
+    })
+  }
+})
+
+test.describe('signed in', () => {
+  test.beforeEach(({ context }) => signIn(context))
+
+  test('shows the accounts in two groups with the own part', async ({ page }) => {
+    await page.goto('/en-US')
+    await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Personal', 'Home'])
+    const row = page.getByRole('listitem').filter({ hasText: 'Joint account' })
+    await expect(row).toContainText('€3,456.78')
+    await expect(row).toContainText('Your share 50%')
+    await expect(row).toContainText('your part €1,728.39')
+    await expect(row).toContainText('Unassigned 20%')
+    await expectAccessible(page)
+  })
+
+  test('formats the amounts in German', async ({ page }) => {
+    await page.goto('/de-DE')
+    await expect(page.getByRole('listitem').filter({ hasText: 'Joint account' })).toContainText('3.456,78 €')
+    await expectAccessible(page)
+  })
+
+  test('leads from an empty start page to the bank access', async ({ page, request }) => {
+    await mock(request, 'empty')
+    await page.goto('/en-US')
+    await page.getByRole('link', { name: 'Connect a bank' }).click()
+    await expect(page).toHaveURL('/en-US/bank-access')
+    await expect(page.getByRole('heading', { level: 1, name: 'Bank access' })).toBeFocused()
+  })
+
+  test.describe('when the accounts do not load', () => {
+    test.use({ allowStatuses: [401, 500] })
+    test('offers a retry', async ({ page, request }) => {
+      await mock(request, 'fail')
+      await page.goto('/en-US')
+      await expect(page.getByRole('alert')).toContainText('Something went wrong on the server')
+      await mock(request, 'recover')
+      await page.getByRole('button', { name: 'Try again' }).click()
+      await expect(page.getByRole('link', { name: 'Joint account' })).toBeVisible()
+    })
+  })
+
+  test('changes the shares and refuses more than 100 percent', async ({ page, request }) => {
+    await page.goto('/en-US')
+    await page.getByRole('link', { name: 'Joint account' }).click()
+    await page.getByRole('button', { name: 'Change shares' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Share of Alex in percent').fill('80')
+    await expect(dialog.getByRole('status')).toContainText('at most')
+    await expectAccessible(page)
+    await dialog.getByLabel('Share of Alex in percent').fill('33.34')
+    await expect(dialog.getByRole('status')).toContainText('unassigned 36.66%')
+    await dialog.getByRole('button', { name: 'Save shares' }).click()
+    await expect(dialog).toBeHidden()
+    expect((await sent(request)).shares).toEqual([
+      { user_id: '01970000-0000-7000-8000-000000000001', percent: '33.34' },
+      { user_id: '01970000-0000-7000-8000-000000000002', percent: '30' },
+    ])
+    await expect(page.getByText('36.66%')).toBeVisible()
+  })
+
+  test('names a member without a name by the address', async ({ page }) => {
+    await page.route('**/v1/accounts/*', async (route) => {
+      const response = await route.fetch()
+      const account = (await response.json()) as { shares: { name: string }[] }
+      for (const share of account.shares) share.name = ''
+      await route.fulfill({ response, json: account })
+    })
+    await page.goto('/en-US')
+    await page.getByRole('link', { name: 'Joint account' }).click()
+    await expect(page.getByRole('term').filter({ hasText: 'sam@example.com' })).toBeVisible()
+  })
+
+  test('renames and deletes an account that no connection reads', async ({ page }) => {
+    await page.goto(`/en-US/accounts/${savings}`)
+    await page.getByRole('button', { name: 'Rename account' }).click()
+    await page.getByRole('dialog').getByLabel('Name').fill('Travel fund')
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Travel fund' })).toBeVisible()
+    await expectAccessible(page)
+    await page.getByRole('button', { name: 'Delete account' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete account' }).click()
+    await expect(page).toHaveURL('/en-US')
+    await expect(page.getByRole('link', { name: 'Travel fund' })).toHaveCount(0)
+  })
+
+  test('adds an account to the household and takes it back', async ({ page, request }) => {
+    await page.goto(`/en-US/accounts/${savings}`)
+    await page.getByRole('button', { name: 'Add to Home' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Add account' }).click()
+    await expect(page.getByRole('button', { name: 'Take back' })).toBeVisible()
+    await page.getByRole('button', { name: 'Take back' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Take back' }).click()
+    await expect(page.getByRole('button', { name: 'Add to Home' })).toBeVisible()
+    expect((await sent(request)).household_id).toBeNull()
+  })
+
+  test.describe('an account that is not there', () => {
+    test.use({ allowStatuses: [401, 404] })
+    test('says so', async ({ page }) => {
+      await page.goto('/en-US/accounts/01970000-0000-7000-8000-000000000999')
+      await expect(page.getByText('This account is not there')).toBeVisible()
+    })
+  })
+
+  test('filters the transactions through the address and loads more', async ({ page, request }) => {
+    await page.goto('/en-US/transactions')
+    const rows = page.getByRole('main').getByRole('listitem')
+    await expect(rows).toHaveCount(50)
+    await expectAccessible(page)
+    await page.getByRole('button', { name: 'Load more' }).click()
+    await expect(rows).toHaveCount(60)
+    await page.getByLabel('Search name or purpose').fill('bakery')
+    await expect(page).toHaveURL('/en-US/transactions?q=bakery')
+    await expect(rows).toHaveCount(10)
+    await page.reload()
+    await expect(page.getByLabel('Search name or purpose')).toHaveValue('bakery')
+    await page.getByRole('combobox', { name: 'Account' }).selectOption({ label: 'Joint account' })
+    await expect(page).toHaveURL(/account_id=/)
+    await expect(page.getByText('No transaction matches')).toBeVisible()
+    await page.getByRole('button', { name: 'Clear filters' }).first().click()
+    await expect(rows).toHaveCount(50)
+    // A change on the server arrives through the events.
+    await mock(request, 'new-transaction')
+    await expect(page.getByText('Flower Stall')).toBeVisible()
+  })
+
+  test('invites, withdraws and leaves the household', async ({ page }) => {
+    await page.goto('/en-US/household')
+    await page.getByLabel('Email address').fill('robin@example.com')
+    await page.getByRole('button', { name: 'Invite' }).click()
+    await expect(page.getByText('No email is sent.')).toBeVisible()
+    await expectAccessible(page)
+    await page.getByRole('button', { name: 'Withdraw robin@example.com' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Withdraw' }).click()
+    await expect(page.getByRole('button', { name: 'Withdraw robin@example.com' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Leave household' }).click()
+    await expect(page.getByRole('alertdialog')).toContainText('the others no longer see them')
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Leave household' }).click()
+    await expect(page.getByText('You are in no household')).toBeVisible()
+  })
+
+  test('creates a household and accepts an invitation in German', async ({ page, request }) => {
+    await mock(request, 'no-household')
+    await mock(request, 'invitation')
+    await page.goto('/de-DE')
+    await page.getByRole('link', { name: 'Auf der Seite Haushalt annehmen oder ablehnen' }).click()
+    await expectAccessible(page)
+    await page.getByRole('button', { name: 'Annehmen Flat share' }).click()
+    await expect(page.getByRole('heading', { level: 2, name: 'Flat share' })).toBeVisible()
+
+    await mock(request, 'reset')
+    await mock(request, 'no-household')
+    await page.reload()
+    await page.getByRole('button', { name: 'Haushalt anlegen' }).click()
+    await page.getByRole('dialog').getByLabel('Name des Haushalts').fill('Zuhause')
+    await page.getByRole('dialog').getByRole('button', { name: 'Haushalt anlegen' }).click()
+    await expect(page.getByRole('heading', { level: 2, name: 'Zuhause' })).toBeVisible()
+  })
+
+  test('sets up the application and connects a bank', async ({ page, request }) => {
+    await mock(request, 'empty')
+    await page.goto('/en-US/bank-access')
+    await expect(page.getByText('https://api.example.com/v1/bank-callback')).toBeVisible()
+    await expectAccessible(page)
+    await page.getByRole('button', { name: 'Save application' }).click()
+    await expect(page.getByText('Choose the file with the private key.', { exact: true })).toBeVisible()
+    await page.getByLabel('Application ID').fill('00000000-aaaa-4bbb-8ccc-111111111111')
+    const file = page.getByLabel('Private key file')
+    await file.setInputFiles({ name: 'a.pem', mimeType: 'text/plain', buffer: Buffer.from('nothing') })
+    await expect(page.getByText('This file holds no private key.')).toBeVisible()
+    // Not a key: only the frame that the page looks for.
+    const pem = '-----BEGIN PRIVATE KEY-----\nZGVtbw==\n-----END PRIVATE KEY-----\n'
+    await file.setInputFiles({ name: 'a.pem', mimeType: 'text/plain', buffer: Buffer.from(pem) })
+    await page.getByRole('button', { name: 'Save application' }).click()
+    await expect(page.getByRole('heading', { name: 'Add a connection' })).toBeVisible()
+    expect((await sent(request)).private_key).toBe(pem)
+    await page.getByRole('combobox', { name: 'Bank' }).selectOption('Stub Bank')
+    await page.getByRole('button', { name: 'Connect bank' }).click()
+    await expect(page).toHaveURL('/en-US/bank-access?result=connected')
+    await expect(page.getByText('Bank connected')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 3, name: /Stub Bank/ })).toBeVisible()
+  })
+
+  test.describe('the limit of syncs', () => {
+    test.use({ allowStatuses: [401, 429] })
+    test('names when the next one is possible', async ({ page, request }) => {
+      await mock(request, 'limit')
+      await page.goto('/en-US/bank-access')
+      await page.getByRole('button', { name: 'Sync now' }).click()
+      await expect(page.getByText(/At most 4 syncs in 24 hours/)).toBeVisible()
+    })
+  })
+
+  test('deletes the own account after a confirmation', async ({ page }) => {
+    await page.goto('/de-DE/settings')
+    await expectAccessible(page)
+    await page.getByRole('button', { name: 'Konto löschen' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Konto löschen' }).click()
+    await expect(page).toHaveURL('/de-DE/sign-in')
+  })
+
+  test.describe('on a phone', () => {
+    test.use({ viewport: { width: 360, height: 800 } })
+    for (const locale of ['en-US', 'de-DE']) {
+      test(`no page scrolls sideways in ${locale}`, async ({ page }) => {
+        for (const path of [
+          '',
+          `/accounts/${joint}`,
+          '/transactions',
+          '/household',
+          '/bank-access',
+          '/settings',
+        ]) {
+          await page.goto(`/${locale}${path}`)
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+          await page.waitForLoadState('load')
+          await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
+          await expectNoSidewaysScroll(page)
+        }
+        await page.goto(`/${locale}/bank-access`)
+        await expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible()
+        await expectAccessible(page)
+      })
+    }
+
+    test('opens the menu and closes it after a choice', async ({ page }) => {
+      await page.goto('/en-US')
+      await page.getByRole('button', { name: 'Toggle the sidebar' }).click()
+      const menu = page.getByRole('dialog')
+      await expect(menu.getByRole('link', { name: /Imprint/ })).toBeVisible()
+      await menu.getByRole('link', { name: 'Household' }).click()
+      await expect(menu).toBeHidden()
+      await expect(page).toHaveURL('/en-US/household')
+    })
+  })
+})

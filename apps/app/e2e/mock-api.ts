@@ -1,0 +1,323 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+// A small stand-in for the fintrack API, for the browser tests. It answers the calls of the web app
+// and keeps the changes in memory. It is not a server.
+// `POST /__mock/<action>` changes the data: reset, empty, no-household, invitation, limit, fail and
+// new-transaction. `GET /__mock/sent` returns the body of the last writing request.
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { alex, householdSpace, id, personalSpace, seed, type State } from './data.ts'
+
+const port = Number(process.env.E2E_API_PORT ?? 0)
+const appOrigin = process.env.E2E_APP_ORIGIN ?? ''
+const self = `http://127.0.0.1:${port}`
+const cookie = 'mock_session'
+
+let state: State = seed(Date.now())
+let counter = 5000
+let sent: unknown = null
+/** While set, the next syncs answer that the limit is reached. */
+let limited: string | null = null
+/** While true, the list of accounts fails. */
+let failing = false
+const streams = new Set<ServerResponse>()
+
+function publish() {
+  for (const stream of streams) stream.write('event: accounts\ndata: {}\n\n')
+}
+
+function send(response: ServerResponse, status: number, body?: unknown) {
+  if (body === undefined) {
+    response.writeHead(status).end()
+    return
+  }
+  const type = status >= 400 ? 'application/problem+json' : 'application/json'
+  response.writeHead(status, { 'Content-Type': type }).end(JSON.stringify(body))
+}
+
+const problem = (response: ServerResponse, status: number, code: string, extra: object = {}) =>
+  send(response, status, { title: code, status, code, ...extra })
+
+async function read(request: IncomingMessage): Promise<Record<string, unknown>> {
+  let text = ''
+  for await (const chunk of request) text += chunk
+  return text ? (JSON.parse(text) as Record<string, unknown>) : {}
+}
+
+const page = <T>(items: T[]) => ({ items, next_cursor: null })
+
+function me() {
+  const household = state.household && { id: state.household.id, name: state.household.name }
+  return {
+    id: alex.user_id,
+    email: alex.email,
+    name: alex.name,
+    personal_space_id: personalSpace.id,
+    household,
+  }
+}
+
+function act(action: string) {
+  if (action === 'reset') {
+    state = seed(Date.now())
+    limited = null
+    failing = false
+    sent = null
+  }
+  if (action === 'empty') {
+    state = { ...state, accounts: [], transactions: [], applications: [], connections: [] }
+  }
+  if (action === 'no-household') {
+    state.household = null
+    state.accounts = state.accounts.filter((account) => account.space.kind === 'personal')
+  }
+  if (action === 'invitation') {
+    state.received = [
+      {
+        id: id(60),
+        household_id: id(61),
+        household_name: 'Flat share',
+        invited_by_name: 'Robin',
+        invited_by_email: 'robin@example.com',
+        expires_at: new Date(Date.now() + 14 * 86_400_000).toISOString(),
+      },
+    ]
+  }
+  if (action === 'limit') limited = new Date(Date.now() + 3 * 3_600_000).toISOString()
+  if (action === 'fail') failing = true
+  if (action === 'recover') failing = false
+  if (action === 'new-transaction') {
+    state.transactions.unshift({
+      ...state.transactions[0]!,
+      id: id(counter++),
+      counterparty_name: 'Flower Stall',
+    })
+    publish()
+  }
+}
+
+createServer(async (request, response) => {
+  const url = new URL(request.url ?? '/', self)
+  const path = url.pathname
+  const method = request.method ?? 'GET'
+
+  response.setHeader('Access-Control-Allow-Origin', appOrigin)
+  response.setHeader('Access-Control-Allow-Credentials', 'true')
+  response.setHeader('Vary', 'Origin')
+  if (method === 'OPTIONS') {
+    response.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE')
+    response.setHeader('Access-Control-Allow-Headers', 'Content-Type')
+    return send(response, 204)
+  }
+
+  if (path === '/health') return send(response, 200, {})
+  if (path === '/__mock/sent') return send(response, 200, sent)
+  if (path.startsWith('/__mock/')) {
+    act(path.slice('/__mock/'.length))
+    return send(response, 204)
+  }
+
+  if (path === '/v1/auth/login') {
+    response.writeHead(302, {
+      'Set-Cookie': `${cookie}=1; Path=/; HttpOnly; SameSite=Lax`,
+      Location: `${appOrigin}/${url.searchParams.get('locale') ?? 'en-US'}`,
+    })
+    return response.end()
+  }
+  if (!request.headers.cookie?.includes(`${cookie}=1`)) return problem(response, 401, 'unauthenticated')
+
+  const body = method === 'GET' ? {} : await read(request)
+  if (method !== 'GET') sent = body
+  const signOut = () => response.setHeader('Set-Cookie', `${cookie}=; Path=/; Max-Age=0`)
+  const [, , resource, item, action, sub] = path.split('/')
+
+  if (path === '/v1/auth/logout') {
+    signOut()
+    return send(response, 204)
+  }
+  if (resource === 'me') {
+    if (method === 'DELETE') {
+      signOut()
+      return send(response, 204)
+    }
+    return send(response, 200, me())
+  }
+  if (resource === 'events') {
+    response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
+    response.write(': connected\n\n')
+    streams.add(response)
+    request.on('close', () => streams.delete(response))
+    return
+  }
+
+  if (resource === 'households') {
+    if (!item) {
+      if (state.household) return problem(response, 409, 'household_exists')
+      state.household = { id: id(counter++), name: String(body.name), members: [alex] }
+      state.invitations = []
+      return send(response, 201, state.household)
+    }
+    if (!state.household || item !== state.household.id) return problem(response, 404, 'not_found')
+    if (action === 'leave') {
+      state.household = null
+      state.accounts = state.accounts.filter((account) => account.managed_by.user_id === alex.user_id)
+      for (const account of state.accounts) Object.assign(account, { space: personalSpace, shares: [] })
+      return send(response, 204)
+    }
+    if (action === 'invitations') {
+      if (method === 'GET') return send(response, 200, page(state.invitations))
+      if (method === 'DELETE') {
+        const invitation = state.invitations.find((entry) => entry.id === sub)
+        if (invitation) invitation.state = 'withdrawn'
+        return send(response, 204)
+      }
+      const invitation = {
+        id: id(counter++),
+        email: String(body.email),
+        state: 'open' as const,
+        invited_by_name: alex.name,
+        expires_at: new Date(Date.now() + 14 * 86_400_000).toISOString(),
+      }
+      state.invitations.unshift(invitation)
+      return send(response, 201, invitation)
+    }
+    if (method === 'PATCH') state.household.name = String(body.name)
+    return send(response, 200, state.household)
+  }
+
+  if (resource === 'invitations') {
+    if (!item) return send(response, 200, page(state.received))
+    const invitation = state.received.find((entry) => entry.id === item)
+    if (!invitation) return problem(response, 404, 'not_found')
+    if (action === 'accept') {
+      if (state.household) return problem(response, 409, 'household_exists')
+      state.household = { id: invitation.household_id, name: invitation.household_name, members: [alex] }
+      state.invitations = []
+    }
+    state.received = state.received.filter((entry) => entry !== invitation)
+    return action === 'accept' ? send(response, 200, state.household) : send(response, 204)
+  }
+
+  if (resource === 'accounts') {
+    if (!item) {
+      if (failing) return problem(response, 500, 'internal')
+      return send(response, 200, page(state.accounts))
+    }
+    const account = state.accounts.find((entry) => entry.id === item)
+    if (!account) return problem(response, 404, 'not_found')
+    if (action === 'assignment') {
+      const shares = (body.shares ?? []) as { user_id: string; percent: string }[]
+      if (body.household_id === null) Object.assign(account, { space: personalSpace, shares: [] })
+      else {
+        account.space = householdSpace
+        const members = state.household?.members ?? []
+        account.shares = members.map((member) => ({
+          user_id: member.user_id,
+          name: member.name,
+          email: member.email,
+          percent: body.shares
+            ? (shares.find((share) => share.user_id === member.user_id)?.percent ?? '0')
+            : '50',
+        }))
+        const total = account.shares.reduce((sum, share) => sum + Math.round(Number(share.percent) * 100), 0)
+        if (total > 10_000) return problem(response, 422, 'shares_exceed')
+        account.unassigned_percent = String((10_000 - total) / 100)
+        account.my_share_percent =
+          account.shares.find((share) => share.user_id === alex.user_id)?.percent ?? '0'
+      }
+      return send(response, 200, account)
+    }
+    if (method === 'PATCH') account.name = String(body.name)
+    if (method === 'DELETE') {
+      if (account.connected) return problem(response, 409, 'account_connected')
+      state.accounts = state.accounts.filter((entry) => entry !== account)
+      return send(response, 204)
+    }
+    return send(response, 200, account)
+  }
+
+  if (resource === 'transactions') {
+    const query = url.searchParams
+    const text = (query.get('q') ?? '').toLowerCase()
+    const items = state.transactions.filter(
+      (entry) =>
+        (!query.get('account_id') || entry.account_id === query.get('account_id')) &&
+        (!query.get('space_id') || entry.space_id === query.get('space_id')) &&
+        (!query.get('from') || entry.booking_date >= query.get('from')!) &&
+        (!query.get('to') || entry.booking_date <= query.get('to')!) &&
+        `${entry.counterparty_name} ${entry.purpose}`.toLowerCase().includes(text),
+    )
+    const start = Number(query.get('cursor') ?? 0)
+    const end = start + Number(query.get('limit') ?? 50)
+    return send(response, 200, {
+      items: items.slice(start, end),
+      next_cursor: end < items.length ? String(end) : null,
+    })
+  }
+
+  if (resource === 'bank-applications') {
+    if (method === 'GET') {
+      return send(response, 200, {
+        ...page(state.applications),
+        redirect_url: 'https://api.example.com/v1/bank-callback',
+      })
+    }
+    if (method === 'DELETE') {
+      if (state.connections.length > 0) return problem(response, 409, 'application_in_use')
+      state.applications = []
+      return send(response, 204)
+    }
+    if (String(body.application_id).startsWith('wrong')) {
+      return problem(response, 422, 'application_rejected')
+    }
+    const application = {
+      id: id(counter++),
+      provider: 'enablebanking',
+      application_id: String(body.application_id),
+      created_at: new Date().toISOString(),
+    }
+    state.applications = [application]
+    return send(response, 201, application)
+  }
+
+  if (resource === 'banks') {
+    const country = url.searchParams.get('country')!
+    const names = country === 'DE' ? ['Demo Bank', 'Sample Savings Bank', 'Stub Bank'] : []
+    return send(response, 200, page(names.map((name) => ({ name, country }))))
+  }
+
+  if (resource === 'bank-connections') {
+    if (!item) {
+      if (method === 'GET') return send(response, 200, page(state.connections))
+      const connection = {
+        id: id(counter++),
+        bank_name: String(body.bank_name),
+        bank_country: String(body.bank_country),
+        state: 'pending' as const,
+        consent_expires_at: null,
+        last_synced_at: null,
+        last_run: null,
+        next_sync_possible_at: null,
+      }
+      state.connections.push(connection)
+      return send(response, 201, connection)
+    }
+    const connection = state.connections.find((entry) => entry.id === item)
+    if (!connection) return problem(response, 404, 'not_found')
+    if (action === 'authorize') {
+      // The bank is not part of the test: its page is the return to the app.
+      return send(response, 200, {
+        authorization_url: `${appOrigin}/${String(body.locale)}/bank-access?result=connected`,
+      })
+    }
+    if (action === 'sync') {
+      if (limited) return problem(response, 429, 'sync_limit_reached', { retry_at: limited })
+      return send(response, 202)
+    }
+    state.connections = state.connections.filter((entry) => entry !== connection)
+    return send(response, 204)
+  }
+
+  return problem(response, 404, 'not_found')
+}).listen(port, '127.0.0.1', () => {
+  console.log(`Mock API on ${self}`)
+})

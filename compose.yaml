@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: Elastic-2.0
+#
+# The local environment. `task up` builds the images and runs the whole application from them.
+# `task dev` starts PostgreSQL, the migration and the two stubs through Compose and runs the server
+# on the host with reload. The values here are for this machine only.
+#
+# The stubs stand for the sign-in provider and for Enable Banking, so no outside account is needed.
+#
+# Ports are bound to 127.0.0.1: API 8080, metrics 9090, sign-in stub 8090, bank stub 8091, web app
+# 3000, PostgreSQL 5432.
+
+x-api-build: &api-build
+  context: .
+  dockerfile: build/api/Containerfile
+  args:
+    VERSION: ${VERSION:-dev}
+    REVISION: ${REVISION:-unknown}
+
+x-api-environment: &api-environment
+  # The server connects as a role that row-level security binds, the migration as the owner.
+  FINTRACK_DATABASE_URL: postgres://fintrack_app:fintrack_app@postgres:5432/fintrack?sslmode=disable
+  FINTRACK_MIGRATE_DATABASE_URL: postgres://fintrack:fintrack@postgres:5432/fintrack?sslmode=disable
+  FINTRACK_LISTEN_ADDR: ":8080"
+  FINTRACK_METRICS_ADDR: ":9090"
+  FINTRACK_LOG_LEVEL: info
+  FINTRACK_PUBLIC_URL: http://localhost:${HTTP_PORT:-8080}
+  FINTRACK_APP_URL: http://localhost:${WEB_PORT:-3000}
+  FINTRACK_ALLOWED_HOSTS: 127.0.0.1
+  # The server reads this address, the browser is sent to STUB_BROWSER_URL.
+  FINTRACK_OIDC_ISSUER: http://oidc-stub:8090
+  FINTRACK_OIDC_CLIENT_ID: fintrack-local
+  FINTRACK_OIDC_CLIENT_SECRET: fintrack-local-secret
+  # The stub signs in the first address. Set STUB_EMAIL to sign in as the second person.
+  FINTRACK_ALLOWED_EMAILS: user@example.com,second@example.com
+  # 32 zero bytes. A real installation makes its own with `openssl rand -base64 32`.
+  FINTRACK_SECRETS_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  FINTRACK_ENABLEBANKING_URL: http://bank-stub:8091
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  postgres:
+    image: postgres:18.7-alpine3.25@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
+    environment:
+      POSTGRES_USER: fintrack
+      POSTGRES_PASSWORD: fintrack
+      POSTGRES_DB: fintrack
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      # The role of the server. An operator creates it with a password of its own.
+      - ./build/postgres/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fintrack -d fintrack"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *hardening
+    image: fintrack-api:local
+    build: *api-build
+    command: ["migrate"]
+    environment: *api-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  oidc-stub:
+    <<: *hardening
+    image: fintrack-oidc-stub:local
+    build:
+      context: .
+      dockerfile: build/oidc-stub/Containerfile
+    environment:
+      STUB_ISSUER: ${STUB_ISSUER:-http://oidc-stub:8090}
+      STUB_BROWSER_URL: http://localhost:${STUB_PORT:-8090}
+      STUB_REDIRECT_URLS: http://localhost:${HTTP_PORT:-8080}/v1/auth/callback
+      STUB_EMAIL: ${STUB_EMAIL:-user@example.com}
+      STUB_NAME: ${STUB_NAME:-Local User}
+    ports:
+      - "127.0.0.1:${STUB_PORT:-8090}:8090"
+    healthcheck:
+      test: ["CMD", "/oidc-stub", "healthcheck"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  bank-stub:
+    <<: *hardening
+    image: fintrack-bank-stub:local
+    build:
+      context: .
+      dockerfile: build/bank-stub/Containerfile
+    environment:
+      STUB_BROWSER_URL: http://localhost:${BANK_STUB_PORT:-8091}
+    ports:
+      - "127.0.0.1:${BANK_STUB_PORT:-8091}:8091"
+    healthcheck:
+      test: ["CMD", "/bank-stub", "healthcheck"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  api:
+    <<: *hardening
+    profiles: [app]
+    image: fintrack-api:local
+    build: *api-build
+    environment: *api-environment
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:8080"
+      - "127.0.0.1:${METRICS_PORT:-9090}:9090"
+    healthcheck:
+      test: ["CMD", "/fintrack", "healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      oidc-stub:
+        condition: service_healthy
+      bank-stub:
+        condition: service_healthy
+
+  app:
+    <<: *hardening
+    profiles: [app]
+    image: fintrack-app:local
+    build:
+      context: .
+      dockerfile: build/app/Containerfile
+    environment:
+      STATIC_SERVER_LISTEN_ADDR: ":8080"
+      STATIC_SERVER_VAR_API_URL: http://localhost:${HTTP_PORT:-8080}
+      STATIC_SERVER_VAR_IMPRINT_URL: ${IMPRINT_URL:-https://simon-ostendorf.de/imprint}
+      STATIC_SERVER_VAR_PRIVACY_URL: ${PRIVACY_URL:-https://simon-ostendorf.de/privacy}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:8080"
+    healthcheck:
+      test: ["CMD", "/static-server", "healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
