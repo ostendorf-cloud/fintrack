@@ -17,12 +17,13 @@ export function useCategories() {
     return parent ? `${label(parent)} › ${label(category)}` : label(category)
   }
 
-  /** The name of the category with this id, Unsorted for none. */
+  /** The name of the category with this id, Unsorted for none. It says when the list is missing. */
   function name(id: string | null): string {
     if (id === null) return t('category.unsorted')
     const found = items.value.find((item) => item.id === id)
-    // The list is not there yet, or older than the transaction.
-    return found ? path(found) : t('states.loading')
+    if (found) return path(found)
+    // The list did not load, is not there yet, or is older than the transaction.
+    return query.status.value === 'error' ? t('category.unavailable') : t('states.loading')
   }
 
   const inSpace = (spaceId: string) => items.value.filter((item) => item.space_id === spaceId)

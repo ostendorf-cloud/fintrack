@@ -562,6 +562,7 @@
   },
   "category": {
     "unsorted": "Unsorted",
+    "unavailable": "Not loaded",
     "notSorted": "Not sorted: no rule matches.",
     "of": "Category:",
     "saved": "The category is saved.",

@@ -88,10 +88,12 @@ async function save() {
     <UiAlert v-if="errors.conditions" variant="destructive" role="alert">
       <UiAlertDescription>{{ t(errors.conditions) }}</UiAlertDescription>
     </UiAlert>
-    <SelectField v-model="form.category_id" :label="t('rule.field.category')" :options="choices" />
-    <p v-if="errors.category_id" role="alert" class="text-sm text-destructive">
-      {{ t(errors.category_id) }}
-    </p>
+    <SelectField
+      v-model="form.category_id"
+      :label="t('rule.field.category')"
+      :options="choices"
+      :error="errors.category_id"
+    />
     <TextField v-model="form.counterparty" :label="t('rule.field.counterparty')" :maxlength="200" />
     <TextField
       v-model="form.counterparty_iban"

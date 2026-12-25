@@ -188,6 +188,27 @@ test.describe('signed in', () => {
     ).toHaveCount(1)
   })
 
+  test('ties the missing category of a rule to its select', async ({ page }) => {
+    await page.goto('/en-US/rules')
+    await page.getByRole('button', { name: 'Create rule' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'Save rule' }).click()
+    const select = dialog.getByRole('combobox', { name: 'Sort into' })
+    await expect(select).toHaveAttribute('aria-invalid', 'true')
+    await expect(select).toHaveAccessibleDescription('Choose a category.')
+    await expectAccessible(page)
+  })
+
+  test.describe('when the categories do not load', () => {
+    test.use({ allowStatuses: [401, 500] })
+
+    test('says so on the button of a transaction', async ({ page }) => {
+      await page.route(/\/v1\/categories/, (route) => route.fulfill({ status: 500, json: {} }))
+      await page.goto('/en-US/transactions')
+      await expect(page.getByRole('button', { name: /^Category: Not loaded/ }).first()).toBeVisible()
+    })
+  })
+
   test('takes a manual value back', async ({ page }) => {
     await page.goto('/en-US/transactions')
     await page

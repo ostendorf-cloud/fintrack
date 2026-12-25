@@ -562,6 +562,7 @@
   },
   "category": {
     "unsorted": "Unsortiert",
+    "unavailable": "Nicht geladen",
     "notSorted": "Nicht sortiert: Keine Regel passt.",
     "of": "Kategorie:",
     "saved": "Die Kategorie ist gespeichert.",
