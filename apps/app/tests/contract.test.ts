@@ -62,6 +62,11 @@ describe('the form of a contract', () => {
     expect(input?.name).toHaveLength(100)
   })
 
+  it('refuses a due date more than 10 years back', () => {
+    const form = { ...contractForm('en-US', contract), next_due_on: '1925-01-01' }
+    expect(contractInput('en-US', form, accounts).errors.next_due_on).toBe('contracts.error.dueTooOld')
+  })
+
   it('takes the currency of the account by hand and after a change of the account', () => {
     const form = {
       ...emptyContract(),

@@ -99,13 +99,17 @@ func normalizeName(name string) string {
 	return strings.ToLower(shorten(name, maxCounterparty))
 }
 
+// compared is a counterparty normalized once, to compare it many times.
+type compared struct{ name, iban string }
+
+func (p Party) compared() compared { return compared{name: normalizeName(p.Name), iban: p.IBAN} }
+
 // same says that two counterparties are one: by the IBAN when both have one, else by the name.
-func (p Party) same(other Party) bool {
-	if p.IBAN != "" && other.IBAN != "" {
-		return p.IBAN == other.IBAN
+func (p compared) same(other compared) bool {
+	if p.iban != "" && other.iban != "" {
+		return p.iban == other.iban
 	}
-	name := normalizeName(p.Name)
-	return name != "" && name == normalizeName(other.Name)
+	return p.name != "" && p.name == other.name
 }
 
 // group is the key detection collects the charges of a counterparty by, empty without name and IBAN.
@@ -126,6 +130,8 @@ type Series struct {
 	Interval Interval
 	// Unconfirmed marks a yearly series that rests on two charges only.
 	Unconfirmed bool
+	// next holds the amounts that extend the series.
+	next band
 }
 
 func (s *Series) first() *Charge { return s.Charges[0] }
@@ -136,10 +142,19 @@ func days(from, to time.Time) int { return int(to.Sub(from).Hours() / 24) }
 
 func distance(a, b *big.Rat) *big.Rat { return new(big.Rat).Abs(new(big.Rat).Sub(a, b)) }
 
-// within says that amount differs by at most percent from base.
-func within(amount, base *big.Rat, percent int64) bool {
-	return distance(amount, base).Cmp(new(big.Rat).Mul(base, big.NewRat(percent, 100))) <= 0
+// band is the range of the amounts that differ by at most some percent from a base. It is computed
+// once and compared with many amounts.
+type band struct{ low, high *big.Rat }
+
+func around(base *big.Rat, percent int64) band {
+	diff := new(big.Rat).Mul(base, big.NewRat(percent, 100))
+	return band{low: new(big.Rat).Sub(base, diff), high: new(big.Rat).Add(base, diff)}
 }
+
+func (b band) has(amount *big.Rat) bool { return amount.Cmp(b.low) >= 0 && amount.Cmp(b.high) <= 0 }
+
+// within says that amount differs by at most percent from base.
+func within(amount, base *big.Rat, percent int64) bool { return around(base, percent).has(amount) }
 
 func compareCharges(a, b *Charge) int {
 	return cmp.Or(a.Date.Compare(b.Date), slices.Compare(a.ID[:], b.ID[:]))
@@ -177,9 +192,16 @@ func Detect(charges []*Charge, today time.Time) []*Series {
 
 // detectGroup finds the series among the sorted charges of one counterparty.
 func detectGroup(group []*Charge) []*Series {
-	var all []*Series
+	var all, open []*Series
 	for _, c := range group {
-		extend(&all, c)
+		// A series whose latest charge is older than any interval cannot grow any more.
+		open = slices.DeleteFunc(open, func(s *Series) bool {
+			return days(s.last().Date, c.Date) > intervalRules[Yearly].maxDays
+		})
+		if s := extend(open, c); s == nil {
+			s = &Series{Charges: []*Charge{c}, next: around(c.Amount, 10)}
+			all, open = append(all, s), append(open, s)
+		}
 	}
 	counted := map[*Charge]*Series{}
 	var series []*Series
@@ -193,31 +215,40 @@ func detectGroup(group []*Charge) []*Series {
 	}
 	return slices.DeleteFunc(series, func(s *Series) bool {
 		s.Unconfirmed = s.Interval == Yearly && len(s.Charges) == 2
-		similar := 0
-		for _, c := range group {
-			if slices.Contains(s.Charges, c) || c.Date.Before(s.first().Date) || c.Date.After(s.last().Date) {
+		similar, near := 0, around(s.last().Amount, 10)
+		from, _ := slices.BinarySearchFunc(group, s.first().Date, byDate)
+		for _, c := range group[from:] {
+			if c.Date.After(s.last().Date) {
+				break
+			}
+			if counted[c] == s {
 				continue
 			}
 			// A shop with many different amounts, where two happen to be a year apart.
 			if s.Unconfirmed && counted[c] == nil {
 				return true
 			}
-			if within(c.Amount, s.last().Amount, 10) {
-				similar++
+			// Weekly shopping: more charges like these than the series has.
+			if near.has(c.Amount) {
+				if similar++; similar > len(s.Charges) {
+					return true
+				}
 			}
 		}
-		// Weekly shopping: more charges like these than the series has.
-		return similar > len(s.Charges)
+		return false
 	})
 }
 
-// extend adds a charge to the open series that fits it best, or starts a new one.
-func extend(all *[]*Series, c *Charge) {
+// byDate finds the first charge of a day in charges sorted by date.
+func byDate(c *Charge, day time.Time) int { return c.Date.Compare(day) }
+
+// extend adds a charge to the open series that fits it best and returns it, or nil when none fits.
+func extend(open []*Series, c *Charge) *Series {
 	var best *Series
 	var bestInterval Interval
-	for _, s := range *all {
+	for _, s := range open {
 		interval, ok := follows(s, c)
-		if !ok || !within(c.Amount, s.last().Amount, 10) {
+		if !ok || !s.next.has(c.Amount) {
 			continue
 		}
 		// The series are in the order they started, so an equal one does not replace an older one.
@@ -229,12 +260,12 @@ func extend(all *[]*Series, c *Charge) {
 		}
 		best, bestInterval = s, interval
 	}
-	if best == nil {
-		*all = append(*all, &Series{Charges: []*Charge{c}})
-		return
+	if best != nil {
+		best.Interval = bestInterval
+		best.Charges = append(best.Charges, c)
+		best.next = around(c.Amount, 10)
 	}
-	best.Interval = bestInterval
-	best.Charges = append(best.Charges, c)
+	return best
 }
 
 // follows says which interval lies between the latest charge of a series and c. The second charge

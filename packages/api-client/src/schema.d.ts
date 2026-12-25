@@ -2391,7 +2391,7 @@ export interface components {
             currency: string;
             interval: components["schemas"]["ContractInterval"];
             /**
-             * @description The next due date. The payments are followed from it.
+             * @description The next due date, at most 10 years in the past. The payments are followed from it.
              * @example 2026-01-15
              */
             next_due_on: string;

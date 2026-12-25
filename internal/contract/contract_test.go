@@ -138,7 +138,7 @@ func TestParty(t *testing.T) {
 		{"the own IBAN counts as none", NewParty("one", "DE11", "de11"), true},
 		{"other name without IBAN", NewParty("Two", "", ""), false},
 	} {
-		if got := a.same(tc.other); got != tc.want {
+		if got := a.compared().same(tc.other.compared()); got != tc.want {
 			t.Errorf("%s: %v", tc.name, got)
 		}
 	}
@@ -396,5 +396,41 @@ func TestSummarizeHalfOfAYear(t *testing.T) {
 	got := Summarize(states, Person, date(t, "2026-03-10"))
 	if got.Totals[0].FixedPerYear != "77.94" || got.Totals[0].FixedPerMonth != "6.50" || got.Expected[0].Amount != "6.50" {
 		t.Errorf("%+v", got)
+	}
+}
+
+// A due date far back and many payments must not make a read slow.
+func TestFollowStaysFastWithManyPaymentsAndOldDueDates(t *testing.T) {
+	t.Parallel()
+	today := date(t, "2026-06-30")
+	var charges []*Charge
+	for i := range 3000 {
+		text := "10"
+		charges = append(charges, &Charge{
+			ID: uuid.Must(uuid.NewV7()), AccountID: testAccount, Currency: "EUR", Text: text, Amount: rat(text),
+			Date: today.AddDate(0, 0, -(i % 1000)), Party: Party{Name: "Shop " + string(rune('A'+i%26))},
+		})
+	}
+	// The one contract with payments of its own.
+	charges = append(charges, payments(t, "2026-04-15 12.99", "2026-05-15 12.99", "2026-06-15 13.99")...)
+	contracts := make([]Contract, 200)
+	for i := range contracts {
+		name := "Nobody"
+		if i == 0 {
+			name = " streaming "
+		}
+		contracts[i] = Contract{ID: uuid.Must(uuid.NewV7()), Share: big.NewRat(1, 1), Terms: Terms{
+			AccountID: testAccount, Currency: "EUR", Amount: "12.99", Interval: Monthly,
+			Due: date(t, "1901-01-15"), Party: Party{Name: name},
+		}}
+	}
+	start := time.Now()
+	states, _ := Follow(contracts, charges, nil, today)
+	// Without an index this takes minutes, with one well under a second.
+	if took := time.Since(start); took > 30*time.Second {
+		t.Errorf("following took %s", took)
+	}
+	if got := states[0]; got.Amount != "13.99" || got.NextDue() != date(t, "2026-07-15") {
+		t.Errorf("got %s due %s", got.Amount, got.NextDue().Format(time.DateOnly))
 	}
 }

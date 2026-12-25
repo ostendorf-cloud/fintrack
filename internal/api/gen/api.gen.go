@@ -1233,7 +1233,7 @@ type ContractInput struct {
 	// Examples: Streaming
 	Name string `json:"name"`
 
-	// NextDueOn The next due date. The payments are followed from it.
+	// NextDueOn The next due date, at most 10 years in the past. The payments are followed from it.
 	//
 	// Examples: 2026-01-15
 	NextDueOn string `json:"next_due_on"`

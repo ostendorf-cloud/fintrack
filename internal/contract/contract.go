@@ -39,6 +39,10 @@ const (
 	maxCounterparty = 200
 	maxIBAN         = 34
 	maxNote         = 1000
+
+	// maxDueAgeYears bounds how far back a due date can be entered, and so how many due dates one
+	// read follows.
+	maxDueAgeYears = 10
 )
 
 var (
@@ -308,7 +312,7 @@ func validText(value string, limit int) bool {
 func validDay(day time.Time) bool { return day.Year() >= 1900 && day.Year() <= 2200 }
 
 // check returns the terms in the form they are stored in.
-func (t Terms) check() (Terms, error) {
+func (t Terms) check(today time.Time) (Terms, error) {
 	t.Name = strings.TrimSpace(t.Name)
 	t.Party = Party{Name: strings.TrimSpace(t.Party.Name), IBAN: normalizeIBAN(t.Party.IBAN)}
 	_, interval := intervalRules[t.Interval]
@@ -318,7 +322,7 @@ func (t Terms) check() (Terms, error) {
 		!amountPattern.MatchString(t.Amount) || rat(t.Amount).Sign() <= 0,
 		!currencyPattern.MatchString(t.Currency),
 		!interval,
-		!validDay(t.Due),
+		!validDay(t.Due) || t.Due.Before(addMonths(today, -12*maxDueAgeYears)),
 		!t.Ends.IsZero() && !validDay(t.Ends),
 		t.NoticeCount < 0 || t.NoticeCount > 365,
 		(t.NoticeCount == 0) != (t.NoticeUnit == ""),
@@ -398,7 +402,7 @@ func params(id, spaceID uuid.UUID, t Terms) sqlcgen.InsertContractParams {
 
 // Create adds a contract, by hand or from a suggestion.
 func (s *Service) Create(ctx context.Context, userID uuid.UUID, in Terms) (out State, err error) {
-	if in, err = in.check(); err != nil {
+	if in, err = in.check(s.today()); err != nil {
 		return out, err
 	}
 	id := uuid.Must(uuid.NewV7())
@@ -439,7 +443,7 @@ func find(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) (sqlcge
 
 // Update replaces the values of a contract.
 func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, in Terms) (out State, err error) {
-	if in, err = in.check(); err != nil {
+	if in, err = in.check(s.today()); err != nil {
 		return out, err
 	}
 	err = s.write(ctx, userID, func(q *sqlcgen.Queries) error {

@@ -91,6 +91,12 @@ export function suggestionForm(locale: string, suggestion: ContractSuggestion): 
 const isDay = (value: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value) && value >= '1900-01-01' && value <= '2200-12-31'
 
+// The API takes a next due date of at most 10 years ago.
+function isTooOld(value: string): boolean {
+  const now = new Date().toISOString()
+  return value < `${Number(now.slice(0, 4)) - 10}${now.slice(4, 10)}`
+}
+
 // A whole number from 1 to max, or null.
 function count(value: string, max: number): number | null {
   const text = value.trim()
@@ -117,6 +123,7 @@ export function contractInput(
   if (!name) errors.name = messageKey('form.required')
   if (!amount || !/[1-9]/.test(amount)) errors.amount = messageKey('contracts.error.amount')
   if (!isDay(form.next_due_on)) errors.next_due_on = messageKey('contracts.error.date')
+  else if (isTooOld(form.next_due_on)) errors.next_due_on = messageKey('contracts.error.dueTooOld')
   if (!/^[A-Z0-9]{0,34}$/.test(iban)) errors.counterparty_iban = messageKey('contracts.error.iban')
   if (noticed && notice === null) errors.notice_count = messageKey('contracts.error.notice')
   if (form.ends_on && !isDay(form.ends_on)) errors.ends_on = messageKey('contracts.error.date')

@@ -948,6 +948,7 @@
       "date": "Enter a date.",
       "iban": "An IBAN has only letters and digits, at most 34.",
       "notice": "Enter a whole number from 1 to 365.",
+      "dueTooOld": "Enter a date no more than 10 years ago.",
       "endNeeded": "A contract that renews by itself needs an end date.",
       "renewal": "Enter a whole number from 1 to 120."
     }

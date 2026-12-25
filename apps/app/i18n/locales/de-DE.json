@@ -948,6 +948,7 @@
       "date": "Gib ein Datum ein.",
       "iban": "Eine IBAN hat nur Buchstaben und Ziffern, höchstens 34.",
       "notice": "Gib eine ganze Zahl von 1 bis 365 ein.",
+      "dueTooOld": "Gib ein Datum ein, das höchstens 10 Jahre zurückliegt.",
       "endNeeded": "Ein Vertrag, der sich selbst verlängert, braucht ein Enddatum.",
       "renewal": "Gib eine ganze Zahl von 1 bis 120 ein."
     }

@@ -288,6 +288,9 @@ func TestInvalidContracts(t *testing.T) {
 		p.refused(http.MethodPost, "/v1/contracts", body, 400, "invalid_request")
 	}
 	body := valid()
+	body["next_due_on"] = ago(11 * 366)
+	p.refused(http.MethodPost, "/v1/contracts", body, 400, "invalid_request")
+	body = valid()
 	body["account_id"] = uuid.New()
 	p.refused(http.MethodPost, "/v1/contracts", body, 404, "not_found")
 	p.refused(http.MethodPost, "/v1/contract-suggestions/"+uuid.NewString()+"/reject", nil, 404, "not_found")
