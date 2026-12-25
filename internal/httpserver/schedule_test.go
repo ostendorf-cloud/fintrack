@@ -219,3 +219,25 @@ func TestAMemberSeesThePendingEntriesOfHouseholdAccountsOnly(t *testing.T) {
 		t.Errorf("a household account: %+v", got)
 	}
 }
+
+func TestTheWorkerRunsTheSchedule(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	p := f.signIn(t, ada)
+	p.connect()
+	f.hoursPass(t, 9)
+
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		f.worker.Run(ctx)
+	}()
+	defer func() {
+		stop()
+		<-done
+	}()
+	until(t, func() bool {
+		return f.count(t, "SELECT count(*) FROM sync_runs WHERE scheduled AND state = 'succeeded'") == 1
+	})
+}
