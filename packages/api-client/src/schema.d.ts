@@ -709,6 +709,154 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The contracts
+         * @description The contracts of the own spaces, ended ones included, oldest first. The amount and the next due date are followed from the transactions on each read.
+         */
+        get: operations["listContracts"];
+        put?: never;
+        /**
+         * Add a contract
+         * @description By hand, or to confirm a suggestion with its values. A space holds at most 200.
+         */
+        post: operations["createContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contracts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a contract
+         * @description Replaces the values. The payments are followed from the new due date.
+         */
+        put: operations["updateContract"];
+        post?: never;
+        /**
+         * Delete a contract
+         * @description For a contract that was added by mistake. Its payments can be suggested again.
+         */
+        delete: operations["deleteContract"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contract-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggested contracts
+         * @description Recurring payments of the last three years that are no contract and were not rejected.
+         */
+        get: operations["listContractSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contract-suggestions/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a suggestion
+         * @description The payments are not suggested again until the rejection is removed. 404 when the suggestion is no longer offered.
+         */
+        post: operations["rejectContractSuggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contract-rejections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rejected suggestions
+         * @description The rejected suggestions of the own spaces, oldest first.
+         */
+        get: operations["listContractRejections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contract-rejections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Bring a suggestion back
+         * @description Removes the rejection, so the payments can be suggested again.
+         */
+        delete: operations["deleteContractRejection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/contract-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fixed costs and expected payments
+         * @description The fixed costs per month and year and the payments expected until the end of the month, per currency. Ended contracts and suggestions do not count. 404 for household without one.
+         */
+        get: operations["getContractSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exports/accounts": {
         parameters: {
             query?: never;
@@ -2203,6 +2351,517 @@ export interface components {
              */
             undone_at: string | null;
         };
+        /**
+         * @description How often a contract is paid.
+         * @enum {string}
+         */
+        ContractInterval: "monthly" | "quarterly" | "yearly";
+        /**
+         * @description The unit of a notice period.
+         * @enum {string}
+         */
+        NoticeUnit: "day" | "week" | "month";
+        /**
+         * @description Whose contracts are summed up.
+         * @enum {string}
+         */
+        ContractScope: "person" | "household";
+        /** @description A contract. The counterparty may be empty: then no payment is recognized and the due date moves by the calendar. */
+        ContractInput: {
+            /**
+             * Format: uuid
+             * @description The account that pays.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            account_id: string;
+            /**
+             * @description A name of 1 to 100 characters.
+             * @example Streaming
+             */
+            name: string;
+            /**
+             * @description The amount of one payment, above zero.
+             * @example 12.99
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            interval: components["schemas"]["ContractInterval"];
+            /**
+             * @description The next due date, at most 10 years in the past. The payments are followed from it.
+             * @example 2026-01-15
+             */
+            next_due_on: string;
+            /**
+             * @description The notice period, together with notice_unit, or null.
+             * @example 1
+             */
+            notice_count?: number | null;
+            /** @description The unit of the notice period, or null. */
+            notice_unit?: components["schemas"]["NoticeUnit"] | null;
+            /**
+             * @description The end of the contract, or of its current term when it renews by itself, or null.
+             * @example 2026-01-15
+             */
+            ends_on?: string | null;
+            /**
+             * @description The months the contract renews by itself after ends_on, or null when the end date is final. It needs ends_on.
+             * @example 12
+             */
+            renewal_months?: number | null;
+            /**
+             * @description A free note about price changes.
+             * @example 12.99 since January
+             */
+            price_note: string;
+            /**
+             * @description Money saved and not spent: it has its own sums.
+             * @example false
+             */
+            saving: boolean;
+            /**
+             * @description The name the payments carry, or empty.
+             * @example Streaming Ltd
+             */
+            counterparty_name: string;
+            /**
+             * @description The IBAN the payments carry, or empty.
+             * @example DE02120300000000202051
+             */
+            counterparty_iban: string;
+        };
+        /** @description A contract with its current amount and due date. */
+        Contract: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The space of the account.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            space_id: string;
+            /**
+             * Format: uuid
+             * @description The account that pays.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            account_id: string;
+            /**
+             * @description A name of 1 to 100 characters.
+             * @example Streaming
+             */
+            name: string;
+            /**
+             * @description The current amount of one payment.
+             * @example 12.99
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            interval: components["schemas"]["ContractInterval"];
+            /**
+             * @description The next due date.
+             * @example 2026-01-15
+             */
+            next_due_on: string;
+            /**
+             * @description The notice period, together with notice_unit, or null.
+             * @example 1
+             */
+            notice_count: number | null;
+            /** @description The unit of the notice period, or null. */
+            notice_unit: components["schemas"]["NoticeUnit"] | null;
+            /**
+             * @description The end of the contract, or of its current term when it renews by itself, or null.
+             * @example 2026-01-15
+             */
+            ends_on: string | null;
+            /**
+             * @description The months the contract renews by itself after ends_on, or null when the end date is final. It needs ends_on.
+             * @example 12
+             */
+            renewal_months: number | null;
+            /**
+             * @description A free note about price changes.
+             * @example 12.99 since January
+             */
+            price_note: string;
+            /**
+             * @description Money saved and not spent: it has its own sums.
+             * @example false
+             */
+            saving: boolean;
+            /**
+             * @description The name the payments carry, or empty.
+             * @example Streaming Ltd
+             */
+            counterparty_name: string;
+            /**
+             * @description The IBAN the payments carry, or empty.
+             * @example DE02120300000000202051
+             */
+            counterparty_iban: string;
+            /**
+             * @description The own part of one payment.
+             * @example 6.50
+             */
+            my_amount: string;
+            /**
+             * @description The day of the last payment that was recognized, or null.
+             * @example 2026-01-15
+             */
+            last_charge_on: string | null;
+            /**
+             * @description The latest day to give notice, or null without end date or notice period.
+             * @example 2026-01-15
+             */
+            cancel_by: string | null;
+            /**
+             * @description The end date is over and the contract does not renew itself.
+             * @example false
+             */
+            ended: boolean;
+        };
+        /** @description A page of Contract entries. */
+        ContractList: {
+            /** @description The entries of this page. */
+            items: components["schemas"]["Contract"][];
+            /**
+             * @description The cursor of the next page, or null on the last one.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            next_cursor: string | null;
+        };
+        /** @description A recurring payment that is no contract yet. */
+        ContractSuggestion: {
+            /**
+             * Format: uuid
+             * @description The id of its latest transaction.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The space of the account.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            space_id: string;
+            /**
+             * Format: uuid
+             * @description The account that pays.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            account_id: string;
+            /**
+             * @description The name of the counterparty, else its IBAN, cut to 100 characters.
+             * @example Streaming Ltd
+             */
+            name: string;
+            /**
+             * @description The name the payments carry, or empty.
+             * @example Streaming Ltd
+             */
+            counterparty_name: string;
+            /**
+             * @description The IBAN the payments carry, or empty.
+             * @example DE02120300000000202051
+             */
+            counterparty_iban: string;
+            /**
+             * @description The amount of the latest payment.
+             * @example 12.99
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            interval: components["schemas"]["ContractInterval"];
+            /**
+             * @description The number of payments.
+             * @example 3
+             */
+            charges: number;
+            /**
+             * @description The day of the latest payment.
+             * @example 2026-01-15
+             */
+            last_charge_on: string;
+            /**
+             * @description The expected day of the next one.
+             * @example 2026-01-15
+             */
+            next_due_on: string;
+            /**
+             * @description A yearly series that rests on two payments only.
+             * @example false
+             */
+            unconfirmed: boolean;
+            /**
+             * @description The category of the latest payment is one of saving.
+             * @example false
+             */
+            saving: boolean;
+        };
+        /** @description A page of ContractSuggestion entries. */
+        ContractSuggestionList: {
+            /** @description The entries of this page. */
+            items: components["schemas"]["ContractSuggestion"][];
+            /**
+             * @description The cursor of the next page, or null on the last one.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            next_cursor: string | null;
+        };
+        /** @description A rejected suggestion. */
+        ContractRejection: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The space of the account.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            space_id: string;
+            /**
+             * Format: uuid
+             * @description The account that paid.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            account_id: string;
+            /**
+             * @description The name the payments carry, or empty.
+             * @example Streaming Ltd
+             */
+            counterparty_name: string;
+            /**
+             * @description The IBAN the payments carry, or empty.
+             * @example DE02120300000000202051
+             */
+            counterparty_iban: string;
+            /**
+             * @description The amount when it was rejected.
+             * @example 12.99
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            interval: components["schemas"]["ContractInterval"];
+            /**
+             * @description The day of the latest payment when it was rejected.
+             * @example 2026-01-15
+             */
+            last_charge_on: string;
+        };
+        /** @description A page of ContractRejection entries. */
+        ContractRejectionList: {
+            /** @description The entries of this page. */
+            items: components["schemas"]["ContractRejection"][];
+            /**
+             * @description The cursor of the next page, or null on the last one.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            next_cursor: string | null;
+        };
+        /** @description The sums of one currency. */
+        ContractTotal: {
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description The fixed costs per month.
+             * @example 12.99
+             */
+            fixed_per_month: string;
+            /**
+             * @description The fixed costs per year.
+             * @example 155.88
+             */
+            fixed_per_year: string;
+            /**
+             * @description The contracts marked as saving, per month.
+             * @example 50.00
+             */
+            saving_per_month: string;
+            /**
+             * @description The same per year.
+             * @example 600.00
+             */
+            saving_per_year: string;
+            /**
+             * @description The payments expected until the end of the month, savings included.
+             * @example 62.99
+             */
+            expected: string;
+        };
+        /** @description A payment expected until the end of the month. */
+        ContractExpected: {
+            /**
+             * Format: uuid
+             * @description The contract.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            contract_id: string;
+            /**
+             * @description Its name.
+             * @example Streaming
+             */
+            name: string;
+            /**
+             * @description The due date.
+             * @example 2026-01-15
+             */
+            due_on: string;
+            /**
+             * @description The amount that counts.
+             * @example 12.99
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description Saved and not spent.
+             * @example false
+             */
+            saving: boolean;
+        };
+        /** @description Fixed costs and expected payments. */
+        ContractSummary: {
+            /**
+             * @description The last day of the month.
+             * @example 2026-01-15
+             */
+            until: string;
+            /** @description The sums per currency. */
+            totals: components["schemas"]["ContractTotal"][];
+            /** @description The expected payments, by date. */
+            expected: components["schemas"]["ContractExpected"][];
+        };
+        /** @description A stored contract. The amount and the due date are the ones that were entered. */
+        ExportContract: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * @description A name of 1 to 100 characters.
+             * @example Streaming
+             */
+            name: string;
+            /**
+             * @description The stored amount.
+             * @example 12.99
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            interval: components["schemas"]["ContractInterval"];
+            /**
+             * @description The stored due date.
+             * @example 2026-01-15
+             */
+            due_on: string;
+            /**
+             * @description The notice period, together with notice_unit, or null.
+             * @example 1
+             */
+            notice_count: number | null;
+            /** @description The unit of the notice period, or null. */
+            notice_unit: components["schemas"]["NoticeUnit"] | null;
+            /**
+             * @description The end of the contract, or of its current term when it renews by itself, or null.
+             * @example 2026-01-15
+             */
+            ends_on: string | null;
+            /**
+             * @description The months the contract renews by itself after ends_on, or null when the end date is final. It needs ends_on.
+             * @example 12
+             */
+            renewal_months: number | null;
+            /**
+             * @description A free note about price changes.
+             * @example 12.99 since January
+             */
+            price_note: string;
+            /**
+             * @description Money saved and not spent: it has its own sums.
+             * @example false
+             */
+            saving: boolean;
+            /**
+             * @description The name the payments carry, or empty.
+             * @example Streaming Ltd
+             */
+            counterparty_name: string;
+            /**
+             * @description The IBAN the payments carry, or empty.
+             * @example DE02120300000000202051
+             */
+            counterparty_iban: string;
+        };
+        /** @description A rejected suggestion. */
+        ExportContractRejection: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * @description The name the payments carry, or empty.
+             * @example Streaming Ltd
+             */
+            counterparty_name: string;
+            /**
+             * @description The IBAN the payments carry, or empty.
+             * @example DE02120300000000202051
+             */
+            counterparty_iban: string;
+            /**
+             * @description The amount when it was rejected.
+             * @example 12.99
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            interval: components["schemas"]["ContractInterval"];
+            /**
+             * @description The day of the latest payment when it was rejected.
+             * @example 2026-01-15
+             */
+            last_charge_on: string;
+        };
         /** @description A managed account with its rows. */
         ExportAccount: {
             /**
@@ -2236,6 +2895,10 @@ export interface components {
             imports: components["schemas"]["ExportImport"][];
             /** @description The kept CSV mapping, or null. */
             csv_mapping: components["schemas"]["CsvMapping"] | null;
+            /** @description The stored contracts. */
+            contracts: components["schemas"]["ExportContract"][];
+            /** @description The rejected suggestions. */
+            contract_rejections: components["schemas"]["ExportContractRejection"][];
         };
         /** @description The own share of a household account. */
         ExportShare: {
@@ -4432,6 +5095,300 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    listContracts: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this space.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                space_id?: string;
+                /**
+                 * @description The most entries of a page.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description The next_cursor of the page before.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    createContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contract"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    updateContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contract"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    deleteContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    listContractSuggestions: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this space.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                space_id?: string;
+                /**
+                 * @description The most entries of a page.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description The next_cursor of the page before.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractSuggestionList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    rejectContractSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    listContractRejections: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this space.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                space_id?: string;
+                /**
+                 * @description The most entries of a page.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description The next_cursor of the page before.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractRejectionList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+        };
+    };
+    deleteContractRejection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getContractSummary: {
+        parameters: {
+            query: {
+                /**
+                 * @description person: the own contracts and the own part of the household ones. household: the household contracts in full.
+                 * @example person
+                 */
+                scope: components["schemas"]["ContractScope"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractSummary"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
         };
     };
     exportAccounts: {

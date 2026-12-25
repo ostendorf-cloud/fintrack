@@ -17,6 +17,8 @@ The people the operator admits by email address: the operator, their partner, a 
 - fintrack reads the banks on a schedule and when a person asks.
 - The manager of an account imports its CAMT.053 and CSV files and can take a whole import back.
 - A person keeps an account by hand, for example cash, and enters its transactions and balance.
+- fintrack suggests subscriptions and contracts from recurring outgoing payments, and a person confirms, rejects or adds them.
+- fintrack shows the payments expected until the end of the month and the fixed costs per month and year, for a person and for the household.
 - A person downloads their accounts and transactions as CSV and their data as JSON.
 - The web app installs on a phone or computer.
 - A person switches push on per device. A message goes out when a consent ends within 14 days, or when the last 3 syncs of a connection failed and none succeeded for 24 hours.

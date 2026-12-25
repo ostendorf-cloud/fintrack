@@ -64,6 +64,14 @@ func (a *api) ExportData(ctx context.Context, _ gen.ExportDataRequestObject) (ge
 	}, nil
 }
 
+func exportNumber(n *int32) *int {
+	if n == nil {
+		return nil
+	}
+	v := int(*n)
+	return &v
+}
+
 func toDataExport(data export.Data) gen.DataExport {
 	out := gen.DataExport{
 		BankApplications: []gen.BankApplication{}, BankConnections: []gen.ExportConnection{},
@@ -90,6 +98,21 @@ func toDataExport(data export.Data) gen.DataExport {
 			Space:    gen.SpaceRef{Id: x.SpaceID, Kind: gen.SpaceKind(x.SpaceKind), Name: x.SpaceName},
 			Balances: []gen.Balance{}, Transactions: []gen.ExportTransaction{}, Imports: []gen.ExportImport{},
 			CsvMapping: toMapping(x.Mapping),
+			Contracts:  []gen.ExportContract{}, ContractRejections: []gen.ExportContractRejection{},
+		}
+		for _, c := range x.Contracts {
+			acc.Contracts = append(acc.Contracts, gen.ExportContract{
+				Id: c.ID, Name: c.Name, Amount: c.Amount, Currency: c.Currency, Interval: gen.ContractInterval(c.BillingInterval),
+				DueOn: c.DueOn, NoticeCount: exportNumber(c.NoticeCount), NoticeUnit: (*gen.NoticeUnit)(c.NoticeUnit),
+				EndsOn: optional(c.EndsOn), RenewalMonths: exportNumber(c.RenewalMonths), PriceNote: c.PriceNote,
+				Saving: c.IsSaving, CounterpartyName: c.CounterpartyName, CounterpartyIban: c.CounterpartyIban,
+			})
+		}
+		for _, r := range x.Rejections {
+			acc.ContractRejections = append(acc.ContractRejections, gen.ExportContractRejection{
+				Id: r.ID, CounterpartyName: r.CounterpartyName, CounterpartyIban: r.CounterpartyIban, Amount: r.Amount,
+				Currency: r.Currency, Interval: gen.ContractInterval(r.BillingInterval), LastChargeOn: r.LastChargeOn,
+			})
 		}
 		for _, b := range x.Balances {
 			acc.Balances = append(acc.Balances, gen.Balance{Amount: b.Amount, AsOf: b.AsOf})

@@ -118,6 +118,61 @@ function me() {
   }
 }
 
+/** A rough sum: the real rules are tested in the server. */
+function summaryOf(scope: string) {
+  const counted = state.contracts.filter(
+    (entry) => !entry.ended && (scope === 'person' || entry.space_id === householdSpace.id),
+  )
+  const amount = (entry: Schemas['Contract']) => (scope === 'person' ? entry.my_amount : entry.amount)
+  const year = counted.reduce((sum, entry) => {
+    const times = { monthly: 12, quarterly: 4, yearly: 1 }[entry.interval]
+    return sum + Math.round(Number(amount(entry)) * 100) * times
+  }, 0)
+  const end = new Date()
+  const until = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).toISOString().slice(0, 10)
+  const expected = counted
+    .filter((entry) => entry.next_due_on <= until)
+    .map((entry) => ({
+      contract_id: entry.id,
+      name: entry.name,
+      due_on: entry.next_due_on,
+      amount: amount(entry),
+      currency: entry.currency,
+      saving: entry.saving,
+    }))
+  const cents = (value: number) => (value / 100).toFixed(2)
+  const total = expected.reduce((sum, entry) => sum + Math.round(Number(entry.amount) * 100), 0)
+  return {
+    until,
+    totals: counted.length
+      ? [
+          {
+            currency: 'EUR',
+            fixed_per_month: cents(Math.round(year / 12)),
+            fixed_per_year: cents(year),
+            saving_per_month: '0.00',
+            saving_per_year: '0.00',
+            expected: cents(total),
+          },
+        ]
+      : [],
+    expected,
+  }
+}
+
+function contractOf(body: Record<string, unknown>, contractId: string): Schemas['Contract'] {
+  const account = state.accounts.find((entry) => entry.id === body.account_id)!
+  return {
+    ...(body as unknown as Schemas['ContractInput']),
+    id: contractId,
+    space_id: account.space.id,
+    my_amount: String(body.amount),
+    last_charge_on: null,
+    cancel_by: null,
+    ended: false,
+  } as Schemas['Contract']
+}
+
 function act(action: string) {
   if (action === 'reset') {
     state = seed(Date.now())
@@ -127,10 +182,12 @@ function act(action: string) {
   }
   if (action === 'empty') {
     state = { ...state, accounts: [], transactions: [], pending: [], applications: [], connections: [] }
+    Object.assign(state, { contracts: [], suggestions: [], rejections: [] })
   }
   if (action === 'no-household') {
     state.household = null
     state.accounts = state.accounts.filter((account) => account.space.kind === 'personal')
+    state.contracts = state.contracts.filter((entry) => entry.space_id === personalSpace.id)
   }
   if (action === 'invitation') {
     state.received = [
@@ -385,6 +442,62 @@ createServer(async (request, response) => {
         `${entry.counterparty_name} ${entry.purpose}`.toLowerCase().includes(text),
     )
     return send(response, 200, page(items))
+  }
+
+  if (resource === 'contract-summary') {
+    return send(response, 200, summaryOf(url.searchParams.get('scope')!))
+  }
+
+  if (resource === 'contracts') {
+    if (method === 'GET') return send(response, 200, page(state.contracts))
+    if (!item) {
+      const created = contractOf(body, id(counter++))
+      state.contracts.push(created)
+      // A contract takes the suggestion of the same recipient with it.
+      state.suggestions = state.suggestions.filter(
+        (entry) => entry.counterparty_name !== created.counterparty_name,
+      )
+      return send(response, 201, created)
+    }
+    const index = state.contracts.findIndex((entry) => entry.id === item)
+    if (index < 0) return problem(response, 404, 'not_found')
+    if (method === 'DELETE') {
+      state.contracts.splice(index, 1)
+      return send(response, 204)
+    }
+    state.contracts[index] = contractOf(body, item)
+    return send(response, 200, state.contracts[index])
+  }
+
+  if (resource === 'contract-suggestions') {
+    if (!item) return send(response, 200, page(state.suggestions))
+    const suggestion = state.suggestions.find((entry) => entry.id === item)
+    if (!suggestion) return problem(response, 404, 'not_found')
+    const { space_id, account_id, counterparty_name, counterparty_iban } = suggestion
+    const { amount, currency, interval, last_charge_on } = suggestion
+    state.suggestions = state.suggestions.filter((entry) => entry !== suggestion)
+    state.rejections.push({
+      id: id(counter++),
+      space_id,
+      account_id,
+      counterparty_name,
+      counterparty_iban,
+      amount,
+      currency,
+      interval,
+      last_charge_on,
+      suggestion,
+    })
+    return send(response, 204)
+  }
+
+  if (resource === 'contract-rejections') {
+    if (!item) return send(response, 200, page(state.rejections))
+    const rejection = state.rejections.find((entry) => entry.id === item)
+    if (!rejection) return problem(response, 404, 'not_found')
+    state.rejections = state.rejections.filter((entry) => entry !== rejection)
+    state.suggestions.push(rejection.suggestion)
+    return send(response, 204)
   }
 
   if (resource === 'categories') {

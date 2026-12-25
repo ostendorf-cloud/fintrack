@@ -245,3 +245,53 @@ export function useStatisticsTransactionsQuery(
     getNextPageParam: (lastPage) => lastPage.next_cursor,
   })
 }
+
+// Every read about contracts is under the root `contracts`.
+
+/** The contracts of every space of the person, ended ones included. */
+export function useContractsQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['contracts', 'list'],
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(await $api.GET('/v1/contracts', { params: { query: { limit, cursor } }, signal })),
+      ),
+  })
+}
+
+export function useContractSuggestionsQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['contracts', 'suggestions'],
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(await $api.GET('/v1/contract-suggestions', { params: { query: { limit, cursor } }, signal })),
+      ),
+  })
+}
+
+export function useContractRejectionsQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['contracts', 'rejections'],
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(await $api.GET('/v1/contract-rejections', { params: { query: { limit, cursor } }, signal })),
+      ),
+  })
+}
+
+export function useContractSummaryQuery(scope: MaybeRefOrGetter<'person' | 'household'>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['contracts', 'summary', toValue(scope)],
+    query: async ({ signal }) =>
+      body(
+        await $api.GET('/v1/contract-summary', {
+          params: { query: { scope: toValue(scope) } },
+          signal,
+        }),
+      ),
+  })
+}

@@ -25,6 +25,9 @@ export interface State {
   imports: (Schemas['Import'] & { account_id: string })[]
   categories: Schemas['Category'][]
   rules: Schemas['CategoryRule'][]
+  contracts: Schemas['Contract'][]
+  suggestions: Schemas['ContractSuggestion'][]
+  rejections: (Schemas['ContractRejection'] & { suggestion: Schemas['ContractSuggestion'] })[]
 }
 
 type Seeded = [n: number, key: string, kind: Schemas['CategoryKind'], parent?: number]
@@ -51,6 +54,51 @@ function categoriesOf(space: string): Schemas['Category'][] {
     name: null,
     kind,
   }))
+}
+
+function contract(
+  input: Pick<Schemas['Contract'], 'id' | 'name' | 'amount' | 'next_due_on'> & Partial<Schemas['Contract']>,
+): Schemas['Contract'] {
+  return {
+    space_id: personalSpace.id,
+    account_id: id(101),
+    my_amount: input.amount,
+    currency: 'EUR',
+    interval: 'monthly',
+    notice_count: null,
+    notice_unit: null,
+    ends_on: null,
+    renewal_months: null,
+    price_note: '',
+    saving: false,
+    counterparty_name: input.name,
+    counterparty_iban: '',
+    last_charge_on: null,
+    cancel_by: null,
+    ended: false,
+    ...input,
+  }
+}
+
+function suggestion(
+  input: Pick<Schemas['ContractSuggestion'], 'id' | 'name' | 'amount'> &
+    Partial<Schemas['ContractSuggestion']>,
+  now: number,
+): Schemas['ContractSuggestion'] {
+  return {
+    space_id: personalSpace.id,
+    account_id: id(101),
+    counterparty_name: input.name,
+    counterparty_iban: '',
+    currency: 'EUR',
+    interval: 'monthly',
+    charges: 3,
+    last_charge_on: day(now, -10),
+    next_due_on: day(now, 20),
+    unconfirmed: false,
+    saving: false,
+    ...input,
+  }
 }
 
 const days = (now: number, n: number) => new Date(now + n * 86_400_000).toISOString()
@@ -218,6 +266,51 @@ export function seed(now: number): State {
     ],
     received: [],
     imports: [],
+    contracts: [
+      contract({
+        id: id(400),
+        name: 'Phone plan',
+        amount: '12.99',
+        next_due_on: day(now, 0),
+        ends_on: day(now, 200),
+        renewal_months: 12,
+        notice_count: 1,
+        notice_unit: 'month',
+        cancel_by: day(now, 170),
+      }),
+      contract({
+        id: id(401),
+        name: 'Home internet',
+        amount: '40.00',
+        my_amount: '20.00',
+        next_due_on: day(now, 45),
+        space_id: householdSpace.id,
+        account_id: id(103),
+      }),
+      contract({
+        id: id(402),
+        name: 'Old gym',
+        amount: '30.00',
+        next_due_on: day(now, -40),
+        ends_on: day(now, -50),
+        ended: true,
+      }),
+    ],
+    suggestions: [
+      suggestion({ id: id(500), name: 'Streaming Box', amount: '9.99' }, now),
+      suggestion(
+        {
+          id: id(501),
+          name: 'Bike Insurance',
+          amount: '99.00',
+          interval: 'yearly',
+          charges: 2,
+          unconfirmed: true,
+        },
+        now,
+      ),
+    ],
+    rejections: [],
     accounts,
     transactions,
     applications: [

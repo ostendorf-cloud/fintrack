@@ -628,6 +628,83 @@ test.describe('signed in', () => {
     })
   })
 
+  test('confirms, rejects and brings back a suggestion', async ({ page, request }) => {
+    await page.goto('/en-US/contracts')
+    const suggestions = page.getByRole('region', { name: 'Suggestions', exact: true })
+    await expect(suggestions.getByRole('listitem').filter({ hasText: 'Bike Insurance' })).toContainText(
+      'Rests on 2 payments only',
+    )
+    await expectAccessible(page)
+
+    await page.getByRole('button', { name: 'Confirm Streaming Box' }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel('Amount of one payment')).toHaveValue('9.99')
+    await expectAccessible(page)
+    await dialog.getByRole('button', { name: 'Add contract' }).click()
+    await expect(dialog).toBeHidden()
+    expect(await sent(request)).toMatchObject({ amount: '9.99', counterparty_name: 'Streaming Box' })
+    await expect(page.getByRole('region', { name: 'Running contracts' })).toContainText('Streaming Box')
+
+    await page.getByRole('button', { name: 'Reject Bike Insurance' }).click()
+    const ask = page.getByRole('alertdialog')
+    await expect(ask).toContainText('does not suggest it again')
+    await ask.getByRole('button', { name: 'Reject' }).click()
+    await expect(suggestions).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByRole('region', { name: 'Rejected suggestions' })).toContainText('Bike Insurance')
+    await page.getByRole('button', { name: 'Bring back Bike Insurance' }).click()
+    await expect(suggestions).toContainText('Bike Insurance')
+  })
+
+  test('adds, changes and deletes a contract by hand', async ({ page, request }) => {
+    await page.goto('/de-DE/contracts')
+    await page.getByRole('button', { name: 'Vertrag anlegen' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'Vertrag anlegen' }).click()
+    await expect(dialog.getByText('Wähle ein Konto.')).toBeVisible()
+    await expectAccessible(page)
+    await dialog.getByLabel('Name', { exact: true }).fill('Zeitung')
+    await dialog.getByLabel('Bezahlt von').selectOption({ label: 'Everyday account' })
+    await dialog.getByLabel('Betrag einer Zahlung').fill('24,50')
+    await dialog.getByLabel('Nächste Fälligkeit').fill('2027-01-15')
+    await dialog.getByLabel('Verlängert sich nach dem Enddatum von selbst').check()
+    await dialog.getByLabel('Enddatum', { exact: true }).fill('2027-12-31')
+    await dialog.getByRole('button', { name: 'Vertrag anlegen' }).click()
+    await expect(dialog).toBeHidden()
+    expect(await sent(request)).toMatchObject({ amount: '24.50', currency: 'EUR', renewal_months: 12 })
+
+    await page.getByRole('button', { name: 'Bearbeiten Zeitung' }).click()
+    await dialog.getByLabel('Name', { exact: true }).fill('Wochenzeitung')
+    await dialog.getByRole('button', { name: 'Speichern' }).click()
+    await expect(dialog).toBeHidden()
+    await page.getByRole('button', { name: 'Löschen Wochenzeitung' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Löschen' }).click()
+    await expect(page.getByRole('heading', { name: 'Wochenzeitung' })).toHaveCount(0)
+  })
+
+  test('sums the own part and the household apart', async ({ page }) => {
+    await page.goto('/en-US/contracts')
+    const costs = page.getByRole('region', { name: 'Costs' })
+    await expect(costs).toContainText('€395.88')
+    await expect(page.getByRole('region', { name: 'Running contracts' })).toContainText('Your part: €20.00')
+    await expect(page.getByRole('region', { name: 'Ended contracts' })).toContainText('Old gym')
+    await page.getByLabel('View').selectOption('household')
+    await expect(page).toHaveURL('/en-US/contracts?view=household')
+    await expect(costs).toContainText('€480.00')
+    await page.reload()
+    await expect(page.getByRole('region', { name: 'Running contracts' })).toContainText('Home internet')
+    await expect(page.getByText('Phone plan')).toHaveCount(0)
+  })
+
+  test('offers to add a contract when there is none', async ({ page, request }) => {
+    await mock(request, 'empty')
+    await page.goto('/en-US/contracts')
+    await expect(page.getByText('No contracts yet')).toBeVisible()
+    await expectAccessible(page)
+    await page.getByRole('button', { name: 'Add contract' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+  })
+
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 360, height: 800 } })
     for (const locale of ['en-US', 'de-DE']) {
@@ -641,6 +718,7 @@ test.describe('signed in', () => {
           '/statistics',
           '/statistics?view=household&compare=average',
           '/statistics/transactions?currency=EUR&figure=spending',
+          '/contracts',
           '/categories',
           '/rules',
           '/household',
@@ -653,7 +731,7 @@ test.describe('signed in', () => {
           await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
           await expectNoSidewaysScroll(page)
         }
-        for (const path of ['/categories', '/rules', '/bank-access']) {
+        for (const path of ['/contracts', '/categories', '/rules', '/bank-access']) {
           await page.goto(`/${locale}${path}`)
           await expect(
             page.getByRole('heading', { level: path === '/bank-access' ? 3 : 2 }).first(),

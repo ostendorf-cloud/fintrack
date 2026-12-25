@@ -16,7 +16,8 @@
     "bankAccess": "Bank access",
     "settings": "Settings",
     "categories": "Categories",
-    "rules": "Rules"
+    "rules": "Rules",
+    "contracts": "Contracts"
   },
   "userMenu": {
     "label": "Open your menu",
@@ -177,7 +178,7 @@
       "ownPart": "Your part",
       "add": "Add to {name}",
       "addTitle": "Add {account} to {name}?",
-      "addText": "All members then see the account with its transactions. Each gets an equal share, which you can change afterwards.",
+      "addText": "All members then see the account with its transactions and contracts. Each gets an equal share, which you can change afterwards.",
       "addConfirm": "Add account",
       "added": "The account belongs to the household.",
       "takeBack": "Take back",
@@ -510,7 +511,7 @@
       "importTooManyRows": "The file has more than 10,000 rows. Export a shorter period from your bank.",
       "categoryInUse": "Transactions or rules use this category. Choose a category that takes over.",
       "categoryFixed": "Transfers and contributions have no subcategories and cannot be deleted.",
-      "limitReached": "An area holds at most 200 categories and 200 rules. Delete one first."
+      "limitReached": "An area holds at most 200 categories, 200 rules and 200 contracts. Delete one first."
     }
   },
   "categoryName": {
@@ -844,5 +845,112 @@
       }
     },
     "booked": "Booked: {amount}"
+  },
+  "contracts": {
+    "title": "Contracts",
+    "description": "Payments that come back: what is due this month, and what they cost per month and year.",
+    "add": "Add contract",
+    "edit": "Change",
+    "saving": "Saving",
+    "ownPart": "Your part: {amount}",
+    "nextDue": "Next due {date}",
+    "lastCharge": "Last payment {date}",
+    "noCharge": "No payment recognized yet",
+    "endsOn": "Ends on {date}",
+    "renews": "Renews by itself every month | Renews by itself every {count} months",
+    "cancelBy": "Give notice by {date}",
+    "view": {
+      "label": "View",
+      "person": "My contracts"
+    },
+    "empty": {
+      "title": "No contracts yet",
+      "text": "fintrack suggests a contract after three payments to the same recipient at a regular interval, or two a year apart. You can also add one by hand."
+    },
+    "sums": {
+      "title": "Costs",
+      "fixedPerMonth": "Fixed costs per month",
+      "fixedPerYear": "Fixed costs per year",
+      "savingPerMonth": "Saved per month",
+      "savingPerYear": "Saved per year",
+      "expected": "Still expected this month"
+    },
+    "expected": {
+      "title": "Due until the end of the month"
+    },
+    "suggestions": {
+      "title": "Suggestions",
+      "text": "Suggestions count in no sum until you confirm them.",
+      "confirm": "Confirm",
+      "reject": "Reject",
+      "unconfirmed": "Rests on 2 payments only",
+      "rejectTitle": "Reject the suggestion {name}?",
+      "rejectText": "fintrack does not suggest it again unless you bring it back from the list of rejected suggestions. You can still add the contract by hand.",
+      "rejected": "The suggestion is rejected."
+    },
+    "list": {
+      "title": "Running contracts"
+    },
+    "ended": {
+      "title": "Ended contracts"
+    },
+    "rejected": {
+      "title": "Rejected suggestions",
+      "restore": "Bring back",
+      "restored": "The rejection is removed."
+    },
+    "delete": {
+      "action": "Delete",
+      "title": "Delete the contract {name}?",
+      "text": "Its notes, notice period and end date are lost. fintrack can suggest the payments again. For a contract that is over, set an end date instead.",
+      "done": "The contract is deleted."
+    },
+    "interval": {
+      "monthly": "Monthly",
+      "quarterly": "Quarterly",
+      "yearly": "Yearly"
+    },
+    "unit": {
+      "day": "Days",
+      "week": "Weeks",
+      "month": "Months"
+    },
+    "dialog": {
+      "description": "fintrack follows the payments from the next due date and takes over a changed amount.",
+      "chooseAccount": "Choose an account",
+      "editTitle": "Change {name}",
+      "confirmTitle": "Confirm {name}",
+      "saved": "The contract is saved."
+    },
+    "field": {
+      "name": "Name",
+      "account": "Paid from",
+      "amount": "Amount of one payment",
+      "interval": "Interval",
+      "nextDue": "Next due date",
+      "counterparty": "Name of the recipient",
+      "counterpartyHint": "As it appears in the transactions. Without name and IBAN, no payment is recognized and the due date moves by the calendar.",
+      "iban": "IBAN of the recipient",
+      "noticeCount": "Notice period",
+      "noticeHint": "Leave empty if there is none.",
+      "noticeUnit": "Counted in",
+      "endsOn": "End date",
+      "endsOnHint": "The last day of the contract or of its current term. Leave empty if it runs without end.",
+      "renews": "Renews by itself after the end date",
+      "renewalMonths": "Renews for how many months",
+      "renewalHint": "For example 12 for a yearly renewal.",
+      "priceNote": "Note on price changes",
+      "saving": "This is money saved, not a fixed cost"
+    },
+    "error": {
+      "account": "Choose an account.",
+      "amount": "Enter an amount above zero, such as 12.50.",
+      "date": "Enter a date.",
+      "iban": "An IBAN has only letters and digits, at most 34.",
+      "notice": "Enter a whole number from 1 to 365.",
+      "dueTooOld": "Enter a date no more than 10 years ago.",
+      "endNeeded": "A contract that renews by itself needs an end date.",
+      "renewal": "Enter a whole number from 1 to 120."
+    }
   }
 }

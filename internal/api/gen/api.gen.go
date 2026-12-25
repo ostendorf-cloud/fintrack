@@ -145,6 +145,45 @@ func (e ConnectionState) Valid() bool {
 	}
 }
 
+// Defines values for ContractInterval.
+const (
+	Monthly   ContractInterval = "monthly"
+	Quarterly ContractInterval = "quarterly"
+	Yearly    ContractInterval = "yearly"
+)
+
+// Valid indicates whether the value is a known member of the ContractInterval enum.
+func (e ContractInterval) Valid() bool {
+	switch e {
+	case Monthly:
+		return true
+	case Quarterly:
+		return true
+	case Yearly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ContractScope.
+const (
+	ContractScopeHousehold ContractScope = "household"
+	ContractScopePerson    ContractScope = "person"
+)
+
+// Valid indicates whether the value is a known member of the ContractScope enum.
+func (e ContractScope) Valid() bool {
+	switch e {
+	case ContractScopeHousehold:
+		return true
+	case ContractScopePerson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ImportFormat.
 const (
 	Camt053 ImportFormat = "camt053"
@@ -202,6 +241,27 @@ func (e Language) Valid() bool {
 	case DeDE:
 		return true
 	case EnUS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NoticeUnit.
+const (
+	Day   NoticeUnit = "day"
+	Month NoticeUnit = "month"
+	Week  NoticeUnit = "week"
+)
+
+// Valid indicates whether the value is a known member of the NoticeUnit enum.
+func (e NoticeUnit) Valid() bool {
+	switch e {
+	case Day:
+		return true
+	case Month:
+		return true
+	case Week:
 		return true
 	default:
 		return false
@@ -1001,6 +1061,410 @@ type CategoryUpdate struct {
 // ConnectionState pending: no consent yet. active: fintrack can read. expired: the consent ended. revoked: the bank closed it.
 type ConnectionState string
 
+// Contract A contract with its current amount and due date.
+type Contract struct {
+	// AccountId The account that pays.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	AccountId openapi_types.UUID `json:"account_id"`
+
+	// Amount The current amount of one payment.
+	//
+	// Examples: 12.99
+	Amount string `json:"amount"`
+
+	// CancelBy The latest day to give notice, or null without end date or notice period.
+	//
+	// Examples: 2026-01-15
+	CancelBy *string `json:"cancel_by"`
+
+	// CounterpartyIban The IBAN the payments carry, or empty.
+	//
+	// Examples: DE02120300000000202051
+	CounterpartyIban string `json:"counterparty_iban"`
+
+	// CounterpartyName The name the payments carry, or empty.
+	//
+	// Examples: Streaming Ltd
+	CounterpartyName string `json:"counterparty_name"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Ended The end date is over and the contract does not renew itself.
+	//
+	// Examples: false
+	Ended bool `json:"ended"`
+
+	// EndsOn The end of the contract, or of its current term when it renews by itself, or null.
+	//
+	// Examples: 2026-01-15
+	EndsOn *string `json:"ends_on"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Interval How often a contract is paid.
+	Interval ContractInterval `json:"interval"`
+
+	// LastChargeOn The day of the last payment that was recognized, or null.
+	//
+	// Examples: 2026-01-15
+	LastChargeOn *string `json:"last_charge_on"`
+
+	// MyAmount The own part of one payment.
+	//
+	// Examples: 6.50
+	MyAmount string `json:"my_amount"`
+
+	// Name A name of 1 to 100 characters.
+	//
+	// Examples: Streaming
+	Name string `json:"name"`
+
+	// NextDueOn The next due date.
+	//
+	// Examples: 2026-01-15
+	NextDueOn string `json:"next_due_on"`
+
+	// NoticeCount The notice period, together with notice_unit, or null.
+	//
+	// Examples: 1
+	NoticeCount *int `json:"notice_count"`
+
+	// NoticeUnit The unit of the notice period, or null.
+	NoticeUnit *NoticeUnit `json:"notice_unit"`
+
+	// PriceNote A free note about price changes.
+	//
+	// Examples: 12.99 since January
+	PriceNote string `json:"price_note"`
+
+	// RenewalMonths The months the contract renews by itself after ends_on, or null when the end date is final. It needs ends_on.
+	//
+	// Examples: 12
+	RenewalMonths *int `json:"renewal_months"`
+
+	// Saving Money saved and not spent: it has its own sums.
+	//
+	// Examples: false
+	Saving bool `json:"saving"`
+
+	// SpaceId The space of the account.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	SpaceId openapi_types.UUID `json:"space_id"`
+}
+
+// ContractExpected A payment expected until the end of the month.
+type ContractExpected struct {
+	// Amount The amount that counts.
+	//
+	// Examples: 12.99
+	Amount string `json:"amount"`
+
+	// ContractId The contract.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	ContractId openapi_types.UUID `json:"contract_id"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// DueOn The due date.
+	//
+	// Examples: 2026-01-15
+	DueOn string `json:"due_on"`
+
+	// Name Its name.
+	//
+	// Examples: Streaming
+	Name string `json:"name"`
+
+	// Saving Saved and not spent.
+	//
+	// Examples: false
+	Saving bool `json:"saving"`
+}
+
+// ContractInput A contract. The counterparty may be empty: then no payment is recognized and the due date moves by the calendar.
+type ContractInput struct {
+	// AccountId The account that pays.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	AccountId openapi_types.UUID `json:"account_id"`
+
+	// Amount The amount of one payment, above zero.
+	//
+	// Examples: 12.99
+	Amount string `json:"amount"`
+
+	// CounterpartyIban The IBAN the payments carry, or empty.
+	//
+	// Examples: DE02120300000000202051
+	CounterpartyIban string `json:"counterparty_iban"`
+
+	// CounterpartyName The name the payments carry, or empty.
+	//
+	// Examples: Streaming Ltd
+	CounterpartyName string `json:"counterparty_name"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// EndsOn The end of the contract, or of its current term when it renews by itself, or null.
+	//
+	// Examples: 2026-01-15
+	EndsOn *string `json:"ends_on"`
+
+	// Interval How often a contract is paid.
+	Interval ContractInterval `json:"interval"`
+
+	// Name A name of 1 to 100 characters.
+	//
+	// Examples: Streaming
+	Name string `json:"name"`
+
+	// NextDueOn The next due date, at most 10 years in the past. The payments are followed from it.
+	//
+	// Examples: 2026-01-15
+	NextDueOn string `json:"next_due_on"`
+
+	// NoticeCount The notice period, together with notice_unit, or null.
+	//
+	// Examples: 1
+	NoticeCount *int `json:"notice_count"`
+
+	// NoticeUnit The unit of the notice period, or null.
+	NoticeUnit *NoticeUnit `json:"notice_unit"`
+
+	// PriceNote A free note about price changes.
+	//
+	// Examples: 12.99 since January
+	PriceNote string `json:"price_note"`
+
+	// RenewalMonths The months the contract renews by itself after ends_on, or null when the end date is final. It needs ends_on.
+	//
+	// Examples: 12
+	RenewalMonths *int `json:"renewal_months"`
+
+	// Saving Money saved and not spent: it has its own sums.
+	//
+	// Examples: false
+	Saving bool `json:"saving"`
+}
+
+// ContractInterval How often a contract is paid.
+type ContractInterval string
+
+// ContractList A page of Contract entries.
+type ContractList struct {
+	// Items The entries of this page.
+	Items []Contract `json:"items"`
+
+	// NextCursor The cursor of the next page, or null on the last one.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	NextCursor *string `json:"next_cursor"`
+}
+
+// ContractRejection A rejected suggestion.
+type ContractRejection struct {
+	// AccountId The account that paid.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	AccountId openapi_types.UUID `json:"account_id"`
+
+	// Amount The amount when it was rejected.
+	//
+	// Examples: 12.99
+	Amount string `json:"amount"`
+
+	// CounterpartyIban The IBAN the payments carry, or empty.
+	//
+	// Examples: DE02120300000000202051
+	CounterpartyIban string `json:"counterparty_iban"`
+
+	// CounterpartyName The name the payments carry, or empty.
+	//
+	// Examples: Streaming Ltd
+	CounterpartyName string `json:"counterparty_name"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Interval How often a contract is paid.
+	Interval ContractInterval `json:"interval"`
+
+	// LastChargeOn The day of the latest payment when it was rejected.
+	//
+	// Examples: 2026-01-15
+	LastChargeOn string `json:"last_charge_on"`
+
+	// SpaceId The space of the account.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	SpaceId openapi_types.UUID `json:"space_id"`
+}
+
+// ContractRejectionList A page of ContractRejection entries.
+type ContractRejectionList struct {
+	// Items The entries of this page.
+	Items []ContractRejection `json:"items"`
+
+	// NextCursor The cursor of the next page, or null on the last one.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	NextCursor *string `json:"next_cursor"`
+}
+
+// ContractScope Whose contracts are summed up.
+type ContractScope string
+
+// ContractSuggestion A recurring payment that is no contract yet.
+type ContractSuggestion struct {
+	// AccountId The account that pays.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	AccountId openapi_types.UUID `json:"account_id"`
+
+	// Amount The amount of the latest payment.
+	//
+	// Examples: 12.99
+	Amount string `json:"amount"`
+
+	// Charges The number of payments.
+	//
+	// Examples: 3
+	Charges int `json:"charges"`
+
+	// CounterpartyIban The IBAN the payments carry, or empty.
+	//
+	// Examples: DE02120300000000202051
+	CounterpartyIban string `json:"counterparty_iban"`
+
+	// CounterpartyName The name the payments carry, or empty.
+	//
+	// Examples: Streaming Ltd
+	CounterpartyName string `json:"counterparty_name"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Id The id of its latest transaction.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Interval How often a contract is paid.
+	Interval ContractInterval `json:"interval"`
+
+	// LastChargeOn The day of the latest payment.
+	//
+	// Examples: 2026-01-15
+	LastChargeOn string `json:"last_charge_on"`
+
+	// Name The name of the counterparty, else its IBAN, cut to 100 characters.
+	//
+	// Examples: Streaming Ltd
+	Name string `json:"name"`
+
+	// NextDueOn The expected day of the next one.
+	//
+	// Examples: 2026-01-15
+	NextDueOn string `json:"next_due_on"`
+
+	// Saving The category of the latest payment is one of saving.
+	//
+	// Examples: false
+	Saving bool `json:"saving"`
+
+	// SpaceId The space of the account.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	SpaceId openapi_types.UUID `json:"space_id"`
+
+	// Unconfirmed A yearly series that rests on two payments only.
+	//
+	// Examples: false
+	Unconfirmed bool `json:"unconfirmed"`
+}
+
+// ContractSuggestionList A page of ContractSuggestion entries.
+type ContractSuggestionList struct {
+	// Items The entries of this page.
+	Items []ContractSuggestion `json:"items"`
+
+	// NextCursor The cursor of the next page, or null on the last one.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	NextCursor *string `json:"next_cursor"`
+}
+
+// ContractSummary Fixed costs and expected payments.
+type ContractSummary struct {
+	// Expected The expected payments, by date.
+	Expected []ContractExpected `json:"expected"`
+
+	// Totals The sums per currency.
+	Totals []ContractTotal `json:"totals"`
+
+	// Until The last day of the month.
+	//
+	// Examples: 2026-01-15
+	Until string `json:"until"`
+}
+
+// ContractTotal The sums of one currency.
+type ContractTotal struct {
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Expected The payments expected until the end of the month, savings included.
+	//
+	// Examples: 62.99
+	Expected string `json:"expected"`
+
+	// FixedPerMonth The fixed costs per month.
+	//
+	// Examples: 12.99
+	FixedPerMonth string `json:"fixed_per_month"`
+
+	// FixedPerYear The fixed costs per year.
+	//
+	// Examples: 155.88
+	FixedPerYear string `json:"fixed_per_year"`
+
+	// SavingPerMonth The contracts marked as saving, per month.
+	//
+	// Examples: 50.00
+	SavingPerMonth string `json:"saving_per_month"`
+
+	// SavingPerYear The same per year.
+	//
+	// Examples: 600.00
+	SavingPerYear string `json:"saving_per_year"`
+}
+
 // CsvMapping How a CSV file is read. booking_date and either amount or both debit and credit are needed. Left out means not chosen.
 type CsvMapping struct {
 	// Amount The column of the signed amount.
@@ -1100,6 +1564,12 @@ type ExportAccount struct {
 	// Balances Every stored balance.
 	Balances []Balance `json:"balances"`
 
+	// ContractRejections The rejected suggestions.
+	ContractRejections []ExportContractRejection `json:"contract_rejections"`
+
+	// Contracts The stored contracts.
+	Contracts []ExportContract `json:"contracts"`
+
 	// CsvMapping The kept CSV mapping, or null.
 	CsvMapping *CsvMapping `json:"csv_mapping"`
 
@@ -1165,6 +1635,111 @@ type ExportConnection struct {
 
 	// State pending: no consent yet. active: fintrack can read. expired: the consent ended. revoked: the bank closed it.
 	State ConnectionState `json:"state"`
+}
+
+// ExportContract A stored contract. The amount and the due date are the ones that were entered.
+type ExportContract struct {
+	// Amount The stored amount.
+	//
+	// Examples: 12.99
+	Amount string `json:"amount"`
+
+	// CounterpartyIban The IBAN the payments carry, or empty.
+	//
+	// Examples: DE02120300000000202051
+	CounterpartyIban string `json:"counterparty_iban"`
+
+	// CounterpartyName The name the payments carry, or empty.
+	//
+	// Examples: Streaming Ltd
+	CounterpartyName string `json:"counterparty_name"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// DueOn The stored due date.
+	//
+	// Examples: 2026-01-15
+	DueOn string `json:"due_on"`
+
+	// EndsOn The end of the contract, or of its current term when it renews by itself, or null.
+	//
+	// Examples: 2026-01-15
+	EndsOn *string `json:"ends_on"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Interval How often a contract is paid.
+	Interval ContractInterval `json:"interval"`
+
+	// Name A name of 1 to 100 characters.
+	//
+	// Examples: Streaming
+	Name string `json:"name"`
+
+	// NoticeCount The notice period, together with notice_unit, or null.
+	//
+	// Examples: 1
+	NoticeCount *int `json:"notice_count"`
+
+	// NoticeUnit The unit of the notice period, or null.
+	NoticeUnit *NoticeUnit `json:"notice_unit"`
+
+	// PriceNote A free note about price changes.
+	//
+	// Examples: 12.99 since January
+	PriceNote string `json:"price_note"`
+
+	// RenewalMonths The months the contract renews by itself after ends_on, or null when the end date is final. It needs ends_on.
+	//
+	// Examples: 12
+	RenewalMonths *int `json:"renewal_months"`
+
+	// Saving Money saved and not spent: it has its own sums.
+	//
+	// Examples: false
+	Saving bool `json:"saving"`
+}
+
+// ExportContractRejection A rejected suggestion.
+type ExportContractRejection struct {
+	// Amount The amount when it was rejected.
+	//
+	// Examples: 12.99
+	Amount string `json:"amount"`
+
+	// CounterpartyIban The IBAN the payments carry, or empty.
+	//
+	// Examples: DE02120300000000202051
+	CounterpartyIban string `json:"counterparty_iban"`
+
+	// CounterpartyName The name the payments carry, or empty.
+	//
+	// Examples: Streaming Ltd
+	CounterpartyName string `json:"counterparty_name"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Interval How often a contract is paid.
+	Interval ContractInterval `json:"interval"`
+
+	// LastChargeOn The day of the latest payment when it was rejected.
+	//
+	// Examples: 2026-01-15
+	LastChargeOn string `json:"last_charge_on"`
 }
 
 // ExportHousehold The household of the person.
@@ -1672,6 +2247,9 @@ type Me struct {
 	// Examples: 01970000-0000-7000-8000-000000000001
 	PersonalSpaceId openapi_types.UUID `json:"personal_space_id"`
 }
+
+// NoticeUnit The unit of a notice period.
+type NoticeUnit string
 
 // PendingTransaction A transaction the bank has announced and not booked.
 type PendingTransaction struct {
@@ -2377,6 +2955,48 @@ type ListCategoryRulesParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListContractRejectionsParams defines parameters for ListContractRejections.
+type ListContractRejectionsParams struct {
+	// SpaceId Only this space.
+	SpaceId *openapi_types.UUID `form:"space_id,omitempty" json:"space_id,omitempty"`
+
+	// Limit The most entries of a page.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The next_cursor of the page before.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListContractSuggestionsParams defines parameters for ListContractSuggestions.
+type ListContractSuggestionsParams struct {
+	// SpaceId Only this space.
+	SpaceId *openapi_types.UUID `form:"space_id,omitempty" json:"space_id,omitempty"`
+
+	// Limit The most entries of a page.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The next_cursor of the page before.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetContractSummaryParams defines parameters for GetContractSummary.
+type GetContractSummaryParams struct {
+	// Scope person: the own contracts and the own part of the household ones. household: the household contracts in full.
+	Scope ContractScope `form:"scope" json:"scope"`
+}
+
+// ListContractsParams defines parameters for ListContracts.
+type ListContractsParams struct {
+	// SpaceId Only this space.
+	SpaceId *openapi_types.UUID `form:"space_id,omitempty" json:"space_id,omitempty"`
+
+	// Limit The most entries of a page.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The next_cursor of the page before.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListInvitationsParams defines parameters for ListInvitations.
 type ListInvitationsParams struct {
 	// Limit The most entries of a page.
@@ -2533,6 +3153,12 @@ type PreviewCategoryRuleJSONRequestBody = CategoryRulePreviewInput
 // UpdateCategoryRuleJSONRequestBody defines body for UpdateCategoryRule for application/json ContentType.
 type UpdateCategoryRuleJSONRequestBody = CategoryRuleInput
 
+// CreateContractJSONRequestBody defines body for CreateContract for application/json ContentType.
+type CreateContractJSONRequestBody = ContractInput
+
+// UpdateContractJSONRequestBody defines body for UpdateContract for application/json ContentType.
+type UpdateContractJSONRequestBody = ContractInput
+
 // CreateHouseholdJSONRequestBody defines body for CreateHousehold for application/json ContentType.
 type CreateHouseholdJSONRequestBody = HouseholdInput
 
@@ -2643,6 +3269,33 @@ type ServerInterface interface {
 	// UpdateCategoryRule Change a rule
 	// (PUT /v1/category-rules/{id})
 	UpdateCategoryRule(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListContractRejections Rejected suggestions
+	// (GET /v1/contract-rejections)
+	ListContractRejections(w http.ResponseWriter, r *http.Request, params ListContractRejectionsParams)
+	// DeleteContractRejection Bring a suggestion back
+	// (DELETE /v1/contract-rejections/{id})
+	DeleteContractRejection(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListContractSuggestions Suggested contracts
+	// (GET /v1/contract-suggestions)
+	ListContractSuggestions(w http.ResponseWriter, r *http.Request, params ListContractSuggestionsParams)
+	// RejectContractSuggestion Reject a suggestion
+	// (POST /v1/contract-suggestions/{id}/reject)
+	RejectContractSuggestion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetContractSummary Fixed costs and expected payments
+	// (GET /v1/contract-summary)
+	GetContractSummary(w http.ResponseWriter, r *http.Request, params GetContractSummaryParams)
+	// ListContracts The contracts
+	// (GET /v1/contracts)
+	ListContracts(w http.ResponseWriter, r *http.Request, params ListContractsParams)
+	// CreateContract Add a contract
+	// (POST /v1/contracts)
+	CreateContract(w http.ResponseWriter, r *http.Request)
+	// DeleteContract Delete a contract
+	// (DELETE /v1/contracts/{id})
+	DeleteContract(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateContract Change a contract
+	// (PUT /v1/contracts/{id})
+	UpdateContract(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ExportAccounts The accounts as CSV
 	// (GET /v1/exports/accounts)
 	ExportAccounts(w http.ResponseWriter, r *http.Request)
@@ -3624,6 +4277,334 @@ func (siw *ServerInterfaceWrapper) UpdateCategoryRule(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCategoryRule(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListContractRejections operation middleware
+func (siw *ServerInterfaceWrapper) ListContractRejections(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListContractRejectionsParams
+
+	// ------------- Optional query parameter "space_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "space_id", r.URL.Query(), &params.SpaceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "space_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "space_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListContractRejections(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteContractRejection operation middleware
+func (siw *ServerInterfaceWrapper) DeleteContractRejection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteContractRejection(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListContractSuggestions operation middleware
+func (siw *ServerInterfaceWrapper) ListContractSuggestions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListContractSuggestionsParams
+
+	// ------------- Optional query parameter "space_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "space_id", r.URL.Query(), &params.SpaceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "space_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "space_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListContractSuggestions(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectContractSuggestion operation middleware
+func (siw *ServerInterfaceWrapper) RejectContractSuggestion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectContractSuggestion(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetContractSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetContractSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetContractSummaryParams
+
+	// ------------- Required query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetContractSummary(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListContracts operation middleware
+func (siw *ServerInterfaceWrapper) ListContracts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListContractsParams
+
+	// ------------- Optional query parameter "space_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "space_id", r.URL.Query(), &params.SpaceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "space_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "space_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListContracts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateContract operation middleware
+func (siw *ServerInterfaceWrapper) CreateContract(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateContract(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteContract operation middleware
+func (siw *ServerInterfaceWrapper) DeleteContract(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteContract(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateContract operation middleware
+func (siw *ServerInterfaceWrapper) UpdateContract(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateContract(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4820,6 +5801,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/category-rules/{id}", wrapper.UpdateCategoryRule)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/transactions/{id}/category", wrapper.ResetTransactionCategory)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/transactions/{id}/category", wrapper.SetTransactionCategory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/contracts", wrapper.ListContracts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/contracts", wrapper.CreateContract)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/contracts/{id}", wrapper.DeleteContract)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/contracts/{id}", wrapper.UpdateContract)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/contract-suggestions", wrapper.ListContractSuggestions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/contract-suggestions/{id}/reject", wrapper.RejectContractSuggestion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/contract-rejections", wrapper.ListContractRejections)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/contract-rejections/{id}", wrapper.DeleteContractRejection)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/contract-summary", wrapper.GetContractSummary)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/accounts", wrapper.ExportAccounts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/transactions", wrapper.ExportTransactions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/data", wrapper.ExportData)
@@ -7207,6 +8197,681 @@ func (response UpdateCategoryRule404ApplicationProblemPlusJSONResponse) VisitUpd
 	return err
 }
 
+type ListContractRejectionsRequestObject struct {
+	Params ListContractRejectionsParams
+}
+
+type ListContractRejectionsResponseObject interface {
+	VisitListContractRejectionsResponse(w http.ResponseWriter) error
+}
+
+type ListContractRejections200JSONResponse ContractRejectionList
+
+func (response ListContractRejections200JSONResponse) VisitListContractRejectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContractRejections400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListContractRejections400ApplicationProblemPlusJSONResponse) VisitListContractRejectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContractRejections401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListContractRejections401ApplicationProblemPlusJSONResponse) VisitListContractRejectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContractRejectionRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteContractRejectionResponseObject interface {
+	VisitDeleteContractRejectionResponse(w http.ResponseWriter) error
+}
+
+type DeleteContractRejection204Response struct {
+}
+
+func (response DeleteContractRejection204Response) VisitDeleteContractRejectionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteContractRejection401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteContractRejection401ApplicationProblemPlusJSONResponse) VisitDeleteContractRejectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContractRejection403ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteContractRejection403ApplicationProblemPlusJSONResponse) VisitDeleteContractRejectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContractRejection404ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteContractRejection404ApplicationProblemPlusJSONResponse) VisitDeleteContractRejectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContractSuggestionsRequestObject struct {
+	Params ListContractSuggestionsParams
+}
+
+type ListContractSuggestionsResponseObject interface {
+	VisitListContractSuggestionsResponse(w http.ResponseWriter) error
+}
+
+type ListContractSuggestions200JSONResponse ContractSuggestionList
+
+func (response ListContractSuggestions200JSONResponse) VisitListContractSuggestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContractSuggestions400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListContractSuggestions400ApplicationProblemPlusJSONResponse) VisitListContractSuggestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContractSuggestions401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListContractSuggestions401ApplicationProblemPlusJSONResponse) VisitListContractSuggestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContractSuggestions429ApplicationProblemPlusJSONResponse Problem
+
+func (response ListContractSuggestions429ApplicationProblemPlusJSONResponse) VisitListContractSuggestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectContractSuggestionRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type RejectContractSuggestionResponseObject interface {
+	VisitRejectContractSuggestionResponse(w http.ResponseWriter) error
+}
+
+type RejectContractSuggestion204Response struct {
+}
+
+func (response RejectContractSuggestion204Response) VisitRejectContractSuggestionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RejectContractSuggestion401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RejectContractSuggestion401ApplicationProblemPlusJSONResponse) VisitRejectContractSuggestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectContractSuggestion403ApplicationProblemPlusJSONResponse Problem
+
+func (response RejectContractSuggestion403ApplicationProblemPlusJSONResponse) VisitRejectContractSuggestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectContractSuggestion404ApplicationProblemPlusJSONResponse Problem
+
+func (response RejectContractSuggestion404ApplicationProblemPlusJSONResponse) VisitRejectContractSuggestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectContractSuggestion429ApplicationProblemPlusJSONResponse Problem
+
+func (response RejectContractSuggestion429ApplicationProblemPlusJSONResponse) VisitRejectContractSuggestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContractSummaryRequestObject struct {
+	Params GetContractSummaryParams
+}
+
+type GetContractSummaryResponseObject interface {
+	VisitGetContractSummaryResponse(w http.ResponseWriter) error
+}
+
+type GetContractSummary200JSONResponse ContractSummary
+
+func (response GetContractSummary200JSONResponse) VisitGetContractSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContractSummary400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetContractSummary400ApplicationProblemPlusJSONResponse) VisitGetContractSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContractSummary401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetContractSummary401ApplicationProblemPlusJSONResponse) VisitGetContractSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContractSummary404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetContractSummary404ApplicationProblemPlusJSONResponse) VisitGetContractSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetContractSummary429ApplicationProblemPlusJSONResponse Problem
+
+func (response GetContractSummary429ApplicationProblemPlusJSONResponse) VisitGetContractSummaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContractsRequestObject struct {
+	Params ListContractsParams
+}
+
+type ListContractsResponseObject interface {
+	VisitListContractsResponse(w http.ResponseWriter) error
+}
+
+type ListContracts200JSONResponse ContractList
+
+func (response ListContracts200JSONResponse) VisitListContractsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContracts400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListContracts400ApplicationProblemPlusJSONResponse) VisitListContractsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContracts401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListContracts401ApplicationProblemPlusJSONResponse) VisitListContractsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContracts429ApplicationProblemPlusJSONResponse Problem
+
+func (response ListContracts429ApplicationProblemPlusJSONResponse) VisitListContractsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContractRequestObject struct {
+	Body *CreateContractJSONRequestBody
+}
+
+type CreateContractResponseObject interface {
+	VisitCreateContractResponse(w http.ResponseWriter) error
+}
+
+type CreateContract201JSONResponse Contract
+
+func (response CreateContract201JSONResponse) VisitCreateContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContract400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateContract400ApplicationProblemPlusJSONResponse) VisitCreateContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContract401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateContract401ApplicationProblemPlusJSONResponse) VisitCreateContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContract403ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateContract403ApplicationProblemPlusJSONResponse) VisitCreateContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContract404ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateContract404ApplicationProblemPlusJSONResponse) VisitCreateContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContract409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateContract409ApplicationProblemPlusJSONResponse) VisitCreateContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateContract429ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateContract429ApplicationProblemPlusJSONResponse) VisitCreateContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContractRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteContractResponseObject interface {
+	VisitDeleteContractResponse(w http.ResponseWriter) error
+}
+
+type DeleteContract204Response struct {
+}
+
+func (response DeleteContract204Response) VisitDeleteContractResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteContract401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteContract401ApplicationProblemPlusJSONResponse) VisitDeleteContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContract403ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteContract403ApplicationProblemPlusJSONResponse) VisitDeleteContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteContract404ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteContract404ApplicationProblemPlusJSONResponse) VisitDeleteContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContractRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateContractJSONRequestBody
+}
+
+type UpdateContractResponseObject interface {
+	VisitUpdateContractResponse(w http.ResponseWriter) error
+}
+
+type UpdateContract200JSONResponse Contract
+
+func (response UpdateContract200JSONResponse) VisitUpdateContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContract400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateContract400ApplicationProblemPlusJSONResponse) VisitUpdateContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContract401ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateContract401ApplicationProblemPlusJSONResponse) VisitUpdateContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContract403ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateContract403ApplicationProblemPlusJSONResponse) VisitUpdateContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContract404ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateContract404ApplicationProblemPlusJSONResponse) VisitUpdateContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContract409ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateContract409ApplicationProblemPlusJSONResponse) VisitUpdateContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateContract429ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateContract429ApplicationProblemPlusJSONResponse) VisitUpdateContractResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ExportAccountsRequestObject struct {
 }
 
@@ -9122,6 +10787,33 @@ type StrictServerInterface interface {
 	// UpdateCategoryRule Change a rule
 	// (PUT /v1/category-rules/{id})
 	UpdateCategoryRule(ctx context.Context, request UpdateCategoryRuleRequestObject) (UpdateCategoryRuleResponseObject, error)
+	// ListContractRejections Rejected suggestions
+	// (GET /v1/contract-rejections)
+	ListContractRejections(ctx context.Context, request ListContractRejectionsRequestObject) (ListContractRejectionsResponseObject, error)
+	// DeleteContractRejection Bring a suggestion back
+	// (DELETE /v1/contract-rejections/{id})
+	DeleteContractRejection(ctx context.Context, request DeleteContractRejectionRequestObject) (DeleteContractRejectionResponseObject, error)
+	// ListContractSuggestions Suggested contracts
+	// (GET /v1/contract-suggestions)
+	ListContractSuggestions(ctx context.Context, request ListContractSuggestionsRequestObject) (ListContractSuggestionsResponseObject, error)
+	// RejectContractSuggestion Reject a suggestion
+	// (POST /v1/contract-suggestions/{id}/reject)
+	RejectContractSuggestion(ctx context.Context, request RejectContractSuggestionRequestObject) (RejectContractSuggestionResponseObject, error)
+	// GetContractSummary Fixed costs and expected payments
+	// (GET /v1/contract-summary)
+	GetContractSummary(ctx context.Context, request GetContractSummaryRequestObject) (GetContractSummaryResponseObject, error)
+	// ListContracts The contracts
+	// (GET /v1/contracts)
+	ListContracts(ctx context.Context, request ListContractsRequestObject) (ListContractsResponseObject, error)
+	// CreateContract Add a contract
+	// (POST /v1/contracts)
+	CreateContract(ctx context.Context, request CreateContractRequestObject) (CreateContractResponseObject, error)
+	// DeleteContract Delete a contract
+	// (DELETE /v1/contracts/{id})
+	DeleteContract(ctx context.Context, request DeleteContractRequestObject) (DeleteContractResponseObject, error)
+	// UpdateContract Change a contract
+	// (PUT /v1/contracts/{id})
+	UpdateContract(ctx context.Context, request UpdateContractRequestObject) (UpdateContractResponseObject, error)
 	// ExportAccounts The accounts as CSV
 	// (GET /v1/exports/accounts)
 	ExportAccounts(ctx context.Context, request ExportAccountsRequestObject) (ExportAccountsResponseObject, error)
@@ -10086,6 +11778,252 @@ func (sh *strictHandler) UpdateCategoryRule(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateCategoryRuleResponseObject); ok {
 		if err := validResponse.VisitUpdateCategoryRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListContractRejections operation middleware
+func (sh *strictHandler) ListContractRejections(w http.ResponseWriter, r *http.Request, params ListContractRejectionsParams) {
+	var request ListContractRejectionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListContractRejections(ctx, request.(ListContractRejectionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListContractRejections")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListContractRejectionsResponseObject); ok {
+		if err := validResponse.VisitListContractRejectionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteContractRejection operation middleware
+func (sh *strictHandler) DeleteContractRejection(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteContractRejectionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteContractRejection(ctx, request.(DeleteContractRejectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteContractRejection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteContractRejectionResponseObject); ok {
+		if err := validResponse.VisitDeleteContractRejectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListContractSuggestions operation middleware
+func (sh *strictHandler) ListContractSuggestions(w http.ResponseWriter, r *http.Request, params ListContractSuggestionsParams) {
+	var request ListContractSuggestionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListContractSuggestions(ctx, request.(ListContractSuggestionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListContractSuggestions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListContractSuggestionsResponseObject); ok {
+		if err := validResponse.VisitListContractSuggestionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejectContractSuggestion operation middleware
+func (sh *strictHandler) RejectContractSuggestion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request RejectContractSuggestionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RejectContractSuggestion(ctx, request.(RejectContractSuggestionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejectContractSuggestion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejectContractSuggestionResponseObject); ok {
+		if err := validResponse.VisitRejectContractSuggestionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetContractSummary operation middleware
+func (sh *strictHandler) GetContractSummary(w http.ResponseWriter, r *http.Request, params GetContractSummaryParams) {
+	var request GetContractSummaryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetContractSummary(ctx, request.(GetContractSummaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetContractSummary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetContractSummaryResponseObject); ok {
+		if err := validResponse.VisitGetContractSummaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListContracts operation middleware
+func (sh *strictHandler) ListContracts(w http.ResponseWriter, r *http.Request, params ListContractsParams) {
+	var request ListContractsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListContracts(ctx, request.(ListContractsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListContracts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListContractsResponseObject); ok {
+		if err := validResponse.VisitListContractsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateContract operation middleware
+func (sh *strictHandler) CreateContract(w http.ResponseWriter, r *http.Request) {
+	var request CreateContractRequestObject
+
+	var body CreateContractJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateContract(ctx, request.(CreateContractRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateContract")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateContractResponseObject); ok {
+		if err := validResponse.VisitCreateContractResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteContract operation middleware
+func (sh *strictHandler) DeleteContract(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteContractRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteContract(ctx, request.(DeleteContractRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteContract")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteContractResponseObject); ok {
+		if err := validResponse.VisitDeleteContractResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateContract operation middleware
+func (sh *strictHandler) UpdateContract(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateContractRequestObject
+
+	request.Id = id
+
+	var body UpdateContractJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateContract(ctx, request.(UpdateContractRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateContract")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateContractResponseObject); ok {
+		if err := validResponse.VisitUpdateContractResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
