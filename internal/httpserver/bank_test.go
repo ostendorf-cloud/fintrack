@@ -228,6 +228,78 @@ func TestRenewalDuringASync(t *testing.T) {
 	}
 }
 
+// A sync that is claimed while a renewal stores its session waits for it and reads with the new one.
+func TestASyncClaimedDuringARenewalReadsTheNewSession(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	p := f.signIn(t, ada)
+	id := p.connect().Id.String()
+	p.do(http.MethodPost, "/v1/bank-connections/"+id+"/sync", nil, http.StatusAccepted, nil)
+
+	// The renewal stops at its last statement, before it commits.
+	f.exec(t, `CREATE FUNCTION test_wait() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN PERFORM pg_advisory_xact_lock(1); RETURN NEW; END $$`)
+	f.exec(t, `CREATE TRIGGER test_wait BEFORE INSERT ON sync_runs FOR EACH ROW EXECUTE FUNCTION test_wait()`)
+	ctx := context.WithoutCancel(t.Context())
+	gate, err := f.owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = gate.Rollback(ctx) }()
+	if _, err := gate.Exec(ctx, "SELECT pg_advisory_xact_lock(1)"); err != nil {
+		t.Fatal(err)
+	}
+	back := p.authorize(id)
+	renewed := make(chan string, 1)
+	go func() { renewed <- p.send(http.MethodGet, back.RequestURI(), nil).Header().Get("Location") }()
+	waiting := func(n int) func() bool {
+		return func() bool {
+			return f.count(t, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") >= n
+		}
+	}
+	until(t, waiting(1))
+
+	// The sync does not reach the bank before the renewal is done.
+	reached, release := make(chan struct{}, 100), make(chan struct{})
+	hold := func(r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/accounts/") {
+			reached <- struct{}{}
+			<-release
+		}
+	}
+	f.hold.Store(&hold)
+	synced := make(chan error, 1)
+	go func() {
+		_, err := f.worker.Once(ctx)
+		synced <- err
+	}()
+	until(t, func() bool { return len(reached) > 0 || waiting(2)() })
+	if err := gate.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if to := <-renewed; !strings.HasSuffix(to, "result=connected") {
+		t.Errorf("the renewal leads to %s", to)
+	}
+	close(release)
+	if err := <-synced; err != nil {
+		t.Fatal(err)
+	}
+	if c := p.connection(); c.State != "active" || c.LastRun.State != "succeeded" {
+		t.Errorf("connection %s, run %+v, log: %s", c.State, c.LastRun, f.log)
+	}
+}
+
+func until(t *testing.T, done func() bool) {
+	t.Helper()
+	for range 1000 {
+		if done() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the wait has no end")
+}
+
 // The old session can still answer, when the bank did not end it. The old sync stores nothing more.
 func TestAReplacedSyncWritesNothing(t *testing.T) {
 	t.Parallel()

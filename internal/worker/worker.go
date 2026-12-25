@@ -184,7 +184,7 @@ var errBank = errors.New("the bank request failed")
 func fromBank(err error) error { return fmt.Errorf("%w: %w", errBank, err) }
 
 func (w *Worker) sync(ctx context.Context, r *run) error {
-	var conn sqlcgen.ListConnectionsRow
+	var conn sqlcgen.LockConnectionRow
 	var links []sqlcgen.ListLinksRow
 	err := db.InUserTx(ctx, w.o.Pool, r.userID, func(q *sqlcgen.Queries) error {
 		var err error
@@ -193,14 +193,17 @@ func (w *Worker) sync(ctx context.Context, r *run) error {
 		} else if err != nil {
 			return fmt.Errorf("find the sync: %w", err)
 		}
-		rows, err := q.ListConnections(ctx, sqlcgen.ListConnectionsParams{UserID: r.userID, ID: &r.connectionID})
-		if err != nil {
-			return fmt.Errorf("find the connection: %w", err)
-		}
-		if len(rows) == 0 || rows[0].State != "active" || rows[0].KeyID == nil {
+		// The lock waits for a renewal that stores a new session, so the links below are the new ones.
+		conn, err = q.LockConnection(ctx, sqlcgen.LockConnectionParams{UserID: r.userID, ID: r.connectionID})
+		if db.IsNoRows(err) {
 			return errGone
 		}
-		conn = rows[0]
+		if err != nil {
+			return fmt.Errorf("lock the connection: %w", err)
+		}
+		if conn.State != "active" || conn.KeyID == nil {
+			return errGone
+		}
 		links, err = q.ListLinks(ctx, sqlcgen.ListLinksParams{UserID: r.userID, BankConnectionID: r.connectionID})
 		return err
 	})
