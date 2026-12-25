@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: Elastic-2.0
+
+// Package fault names what a person can do wrong, with the code the API answers.
+package fault
+
+import "time"
+
+// Error is a refusal with a stable code. It never holds data of a person.
+type Error struct {
+	Status int
+	Code   string
+	// Detail is a fixed text for a person.
+	Detail string
+	// RetryAt is set when the same request can work from that time on.
+	RetryAt *time.Time
+}
+
+func (e *Error) Error() string { return e.Code }
+
+// Is matches errors of the same code.
+func (e *Error) Is(target error) bool {
+	other, ok := target.(*Error)
+	return ok && other.Code == e.Code
+}
+
+// The refusals.
+var (
+	NotFound                  = &Error{Status: 404, Code: "not_found"}
+	Invalid                   = &Error{Status: 400, Code: "invalid_request"}
+	HouseholdExists           = &Error{Status: 409, Code: "household_exists", Detail: "A person is in at most one household."}
+	AccountAlreadyInHousehold = &Error{Status: 409, Code: "account_already_in_household", Detail: "This bank account is already in the household."}
+	AccountConnected          = &Error{Status: 409, Code: "account_connected", Detail: "Remove the bank connection first."}
+	NotManager                = &Error{Status: 403, Code: "not_manager", Detail: "Only the person who manages the account may do this."}
+	SharesExceed              = &Error{Status: 422, Code: "shares_exceed", Detail: "The shares add up to more than 100 percent."}
+	SharesInvalid             = &Error{Status: 422, Code: "invalid_request", Detail: "Each share is for one member of the household, from 0 to 100 percent."}
+	ApplicationExists         = &Error{Status: 409, Code: "application_exists"}
+	ApplicationInUse          = &Error{Status: 409, Code: "application_in_use", Detail: "Remove its bank connections first."}
+	ApplicationMissing        = &Error{Status: 409, Code: "application_missing", Detail: "Add your bank application first."}
+	ApplicationRejected       = &Error{Status: 422, Code: "application_rejected", Detail: "The provider does not accept this application id and key."}
+	ConnectionNotActive       = &Error{Status: 409, Code: "connection_not_active", Detail: "Give the consent again."}
+	SyncLimitReached          = &Error{Status: 429, Code: "sync_limit_reached", Detail: "Banks allow few reads a day."}
+	BankUnavailable           = &Error{Status: 502, Code: "bank_unavailable", Detail: "The bank provider does not answer."}
+	BankRateLimited           = &Error{Status: 429, Code: "bank_rate_limited", Detail: "The bank allows no further request for now."}
+	UnknownBank               = &Error{Status: 404, Code: "not_found", Detail: "The provider has no bank of this name."}
+)
+
+// SyncLimit is SyncLimitReached with the time from which a sync can start again.
+func SyncLimit(retry time.Time) *Error {
+	e := *SyncLimitReached
+	e.RetryAt = &retry
+	return &e
+}

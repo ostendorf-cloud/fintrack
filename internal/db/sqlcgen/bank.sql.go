@@ -156,6 +156,23 @@ func (q *Queries) DeleteLinksOfConnection(ctx context.Context, arg DeleteLinksOf
 	return err
 }
 
+const deleteStaleLinks = `-- name: DeleteStaleLinks :exec
+DELETE FROM account_links
+WHERE user_id = $1 AND bank_connection_id = $2 AND NOT (account_id = ANY($3::uuid[]))
+`
+
+type DeleteStaleLinksParams struct {
+	UserID           uuid.UUID
+	BankConnectionID uuid.UUID
+	AccountIds       []uuid.UUID
+}
+
+// The accounts a renewed consent no longer names.
+func (q *Queries) DeleteStaleLinks(ctx context.Context, arg DeleteStaleLinksParams) error {
+	_, err := q.db.Exec(ctx, deleteStaleLinks, arg.UserID, arg.BankConnectionID, arg.AccountIds)
+	return err
+}
+
 const deleteSyncRunsOfUser = `-- name: DeleteSyncRunsOfUser :exec
 DELETE FROM sync_runs WHERE user_id = $1
 `

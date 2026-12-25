@@ -175,3 +175,8 @@ WHERE user_id = @user_id AND id = @id AND state = 'running';
 UPDATE sync_runs
 SET state = @state, error_code = @error_code, lease_expires_at = NULL, finished_at = now(), updated_at = now()
 WHERE user_id = @user_id AND id = @id;
+
+-- name: DeleteStaleLinks :exec
+-- The accounts a renewed consent no longer names.
+DELETE FROM account_links
+WHERE user_id = @user_id AND bank_connection_id = @bank_connection_id AND NOT (account_id = ANY(@account_ids::uuid[]));
