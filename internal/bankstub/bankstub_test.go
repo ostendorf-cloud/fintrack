@@ -46,3 +46,18 @@ func TestAddTransactionRejectsBadInput(t *testing.T) {
 		t.Error("bad amount passed")
 	}
 }
+
+func TestBookPendingNeedsAPendingEntry(t *testing.T) {
+	t.Parallel()
+
+	stub := bankstub.New(bankstub.Options{})
+	if stub.BookPending(2, "a") == nil {
+		t.Error("unknown account passed")
+	}
+	if err := stub.BookPending(bankstub.CurrentAccount, "a"); err != nil {
+		t.Fatal(err)
+	}
+	if stub.BookPending(bankstub.CurrentAccount, "b") == nil {
+		t.Error("the entry is booked twice")
+	}
+}

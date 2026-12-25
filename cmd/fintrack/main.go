@@ -177,7 +177,7 @@ func serve(ctx context.Context, logger *slog.Logger, getenv config.Getenv, cfg c
 	bus := events.NewBus(pool, logger)
 	connections := connection.New(connection.Options{
 		Pool: pool, Cipher: cipher, Provider: enablebanking.New(service.EnableBankingURL, nil),
-		PublicURL: service.PublicURL, Logger: logger,
+		PublicURL: service.PublicURL, Logger: logger, Allowed: signIn.Allowed,
 	})
 	syncs := worker.New(worker.Options{Pool: pool, Cipher: cipher, Connections: connections, Metrics: counters, Logger: logger})
 

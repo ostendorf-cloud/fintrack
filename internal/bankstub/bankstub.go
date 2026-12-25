@@ -179,6 +179,25 @@ func (s *Server) AddTransaction(accountIndex int, e Entry) error {
 	return nil
 }
 
+// BookPending books the oldest pending entry of an account under a new reference, as a bank does.
+func (s *Server) BookPending(accountIndex int, reference string) error {
+	if accountIndex < 0 || accountIndex >= len(s.accounts) {
+		return errors.New("bankstub: unknown account")
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.accounts[accountIndex] {
+		if e := &s.accounts[accountIndex][i]; e.Pending {
+			e.Pending, e.Reference = false, reference
+
+			return nil
+		}
+	}
+
+	return errors.New("bankstub: no pending entry")
+}
+
 var amountPattern = regexp.MustCompile(`^-?[0-9]{1,12}(\.[0-9]{1,2})?$`)
 
 func parseCents(amount string) (int64, error) {

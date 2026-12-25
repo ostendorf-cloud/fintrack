@@ -93,6 +93,7 @@ type fixture struct {
 	stubURL     string
 	bank        *bankstub.Server
 	worker      *worker.Worker
+	connections *connection.Service
 	bus         *events.Bus
 	clock       *clock
 	log         *lockedBuffer
@@ -154,6 +155,7 @@ func newFixture(t *testing.T) *fixture {
 		Pool: f.pool, Cipher: f.cipher, Provider: enablebanking.New(bankServer.URL, nil),
 		PublicURL: apiURL, Logger: f.logger, Now: f.clock.Now,
 	})
+	f.connections = connections
 	f.worker = worker.New(worker.Options{Pool: f.pool, Cipher: f.cipher, Connections: connections, Logger: f.logger, Now: f.clock.Now})
 	f.bus = events.NewBus(f.pool, f.logger)
 	f.handler = f.build(connections, ada, grace, eve)
@@ -442,4 +444,11 @@ func makeHousehold(t *testing.T, first, second *person) gen.Household {
 	}
 	second.do(http.MethodPost, "/v1/invitations/"+received.Items[0].Id.String()+"/accept", nil, http.StatusOK, &h)
 	return h
+}
+
+func (p *person) pending() []gen.PendingTransaction {
+	p.t.Helper()
+	var list gen.PendingTransactionList
+	p.get("/v1/pending-transactions?limit=200", &list)
+	return list.Items
 }

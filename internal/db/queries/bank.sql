@@ -146,13 +146,19 @@ ON CONFLICT (account_id, source_key) DO NOTHING;
 SELECT space_id FROM accounts WHERE id = @id FOR SHARE;
 
 -- name: InsertSyncRun :execrows
-INSERT INTO sync_runs (id, user_id, bank_connection_id)
-VALUES (@id, @user_id, @bank_connection_id)
+INSERT INTO sync_runs (id, user_id, bank_connection_id, scheduled)
+VALUES (@id, @user_id, @bank_connection_id, @scheduled)
 ON CONFLICT (bank_connection_id) WHERE state IN ('queued', 'running') DO NOTHING;
 
--- name: CountRecentRuns :one
-SELECT count(*) AS runs, COALESCE(min(created_at), now())::timestamptz AS oldest FROM sync_runs
-WHERE user_id = @user_id AND bank_connection_id = @bank_connection_id AND created_at > @since;
+-- name: ListRecentRuns :many
+SELECT created_at, scheduled, state, error_code, finished_at FROM sync_runs
+WHERE user_id = @user_id AND bank_connection_id = @bank_connection_id
+ORDER BY created_at DESC, id DESC
+LIMIT @max_rows;
+
+-- name: ListIdleConnections :many
+-- Without a person: the active connections that had no sync for a while, and whose they are.
+SELECT id::uuid AS id, user_id::uuid AS user_id FROM fintrack_idle_connections(@idle_seconds::integer);
 
 -- name: ListLatestRuns :many
 SELECT DISTINCT ON (bank_connection_id) bank_connection_id, state, error_code, inserted, finished_at
@@ -187,3 +193,21 @@ WHERE user_id = @user_id AND id = @id AND state = 'running';
 -- The accounts a renewed consent no longer names.
 DELETE FROM account_links
 WHERE user_id = @user_id AND bank_connection_id = @bank_connection_id AND NOT (account_id = ANY(@account_ids::uuid[]));
+
+-- name: DeletePendingOfAccount :exec
+DELETE FROM pending_transactions WHERE account_id = @account_id;
+
+-- name: InsertPendingTransaction :exec
+INSERT INTO pending_transactions (id, space_id, account_id, entry_date, amount, currency,
+    counterparty_name, counterparty_iban, purpose)
+VALUES (sqlc.arg(id), sqlc.arg(space_id), sqlc.arg(account_id), CAST(CAST(sqlc.arg(entry_date) AS text) AS date),
+    CAST(CAST(sqlc.arg(amount) AS text) AS numeric), sqlc.arg(currency), sqlc.arg(counterparty_name),
+    sqlc.arg(counterparty_iban), sqlc.arg(purpose));
+
+-- name: DeletePendingOfConnection :exec
+-- The pending rows of the accounts a connection reads, except the kept ones. kept_account_ids is an
+-- empty list and never NULL, which would delete nothing.
+DELETE FROM pending_transactions p
+WHERE p.account_id IN (SELECT l.account_id FROM account_links l
+                       WHERE l.user_id = @user_id AND l.bank_connection_id = @bank_connection_id)
+  AND NOT (p.account_id = ANY(@kept_account_ids::uuid[]));

@@ -15,6 +15,9 @@ RETURNING id;
 -- name: LockUser :one
 SELECT id FROM users WHERE id = @id FOR UPDATE;
 
+-- name: GetUserEmail :one
+SELECT email FROM users WHERE id = @id;
+
 -- name: DeleteUser :exec
 DELETE FROM users WHERE id = @id;
 

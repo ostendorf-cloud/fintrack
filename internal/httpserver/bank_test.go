@@ -45,7 +45,7 @@ func TestSyncReadsEveryBookedEntryOnce(t *testing.T) {
 		t.Errorf("inserted %d, listed %d", c.LastRun.Inserted, len(first))
 	}
 	for _, x := range first {
-		if x.Purpose == bankstub.PendingAmount {
+		if strings.TrimRight(x.Amount, "0") == bankstub.PendingAmount {
 			t.Error("a pending entry is stored")
 		}
 	}
@@ -462,7 +462,7 @@ func TestSecretsAndPersonalDataStayInside(t *testing.T) {
 	}
 	sessionIDs = append(sessionIDs, session.Reveal())
 
-	for _, path := range []string{"/v1/bank-applications", "/v1/bank-connections", "/v1/accounts", "/v1/transactions", "/v1/me"} {
+	for _, path := range []string{"/v1/bank-applications", "/v1/bank-connections", "/v1/accounts", "/v1/transactions", "/v1/pending-transactions", "/v1/me"} {
 		body := p.send(http.MethodGet, path, nil).Body.String()
 		for _, secret := range append(slices.Clone(sessionIDs), keyLine, "PRIVATE KEY") {
 			if strings.Contains(body, secret) {

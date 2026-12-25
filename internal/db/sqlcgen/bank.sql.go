@@ -84,29 +84,6 @@ func (q *Queries) CountLiveConnectionsOfApplication(ctx context.Context, arg Cou
 	return count, err
 }
 
-const countRecentRuns = `-- name: CountRecentRuns :one
-SELECT count(*) AS runs, COALESCE(min(created_at), now())::timestamptz AS oldest FROM sync_runs
-WHERE user_id = $1 AND bank_connection_id = $2 AND created_at > $3
-`
-
-type CountRecentRunsParams struct {
-	UserID           uuid.UUID
-	BankConnectionID uuid.UUID
-	Since            time.Time
-}
-
-type CountRecentRunsRow struct {
-	Runs   int64
-	Oldest time.Time
-}
-
-func (q *Queries) CountRecentRuns(ctx context.Context, arg CountRecentRunsParams) (CountRecentRunsRow, error) {
-	row := q.db.QueryRow(ctx, countRecentRuns, arg.UserID, arg.BankConnectionID, arg.Since)
-	var i CountRecentRunsRow
-	err := row.Scan(&i.Runs, &i.Oldest)
-	return i, err
-}
-
 const deleteBankApplication = `-- name: DeleteBankApplication :execrows
 DELETE FROM bank_applications WHERE id = $1 AND user_id = $2
 `
@@ -153,6 +130,35 @@ type DeleteLinksOfConnectionParams struct {
 
 func (q *Queries) DeleteLinksOfConnection(ctx context.Context, arg DeleteLinksOfConnectionParams) error {
 	_, err := q.db.Exec(ctx, deleteLinksOfConnection, arg.UserID, arg.BankConnectionID)
+	return err
+}
+
+const deletePendingOfAccount = `-- name: DeletePendingOfAccount :exec
+DELETE FROM pending_transactions WHERE account_id = $1
+`
+
+func (q *Queries) DeletePendingOfAccount(ctx context.Context, accountID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deletePendingOfAccount, accountID)
+	return err
+}
+
+const deletePendingOfConnection = `-- name: DeletePendingOfConnection :exec
+DELETE FROM pending_transactions p
+WHERE p.account_id IN (SELECT l.account_id FROM account_links l
+                       WHERE l.user_id = $1 AND l.bank_connection_id = $2)
+  AND NOT (p.account_id = ANY($3::uuid[]))
+`
+
+type DeletePendingOfConnectionParams struct {
+	UserID           uuid.UUID
+	BankConnectionID uuid.UUID
+	KeptAccountIds   []uuid.UUID
+}
+
+// The pending rows of the accounts a connection reads, except the kept ones. kept_account_ids is an
+// empty list and never NULL, which would delete nothing.
+func (q *Queries) DeletePendingOfConnection(ctx context.Context, arg DeletePendingOfConnectionParams) error {
+	_, err := q.db.Exec(ctx, deletePendingOfConnection, arg.UserID, arg.BankConnectionID, arg.KeptAccountIds)
 	return err
 }
 
@@ -445,9 +451,44 @@ func (q *Queries) InsertConnection(ctx context.Context, arg InsertConnectionPara
 	return err
 }
 
+const insertPendingTransaction = `-- name: InsertPendingTransaction :exec
+INSERT INTO pending_transactions (id, space_id, account_id, entry_date, amount, currency,
+    counterparty_name, counterparty_iban, purpose)
+VALUES ($1, $2, $3, CAST(CAST($4 AS text) AS date),
+    CAST(CAST($5 AS text) AS numeric), $6, $7,
+    $8, $9)
+`
+
+type InsertPendingTransactionParams struct {
+	ID               uuid.UUID
+	SpaceID          uuid.UUID
+	AccountID        uuid.UUID
+	EntryDate        string
+	Amount           string
+	Currency         string
+	CounterpartyName string
+	CounterpartyIban string
+	Purpose          string
+}
+
+func (q *Queries) InsertPendingTransaction(ctx context.Context, arg InsertPendingTransactionParams) error {
+	_, err := q.db.Exec(ctx, insertPendingTransaction,
+		arg.ID,
+		arg.SpaceID,
+		arg.AccountID,
+		arg.EntryDate,
+		arg.Amount,
+		arg.Currency,
+		arg.CounterpartyName,
+		arg.CounterpartyIban,
+		arg.Purpose,
+	)
+	return err
+}
+
 const insertSyncRun = `-- name: InsertSyncRun :execrows
-INSERT INTO sync_runs (id, user_id, bank_connection_id)
-VALUES ($1, $2, $3)
+INSERT INTO sync_runs (id, user_id, bank_connection_id, scheduled)
+VALUES ($1, $2, $3, $4)
 ON CONFLICT (bank_connection_id) WHERE state IN ('queued', 'running') DO NOTHING
 `
 
@@ -455,10 +496,16 @@ type InsertSyncRunParams struct {
 	ID               uuid.UUID
 	UserID           uuid.UUID
 	BankConnectionID uuid.UUID
+	Scheduled        bool
 }
 
 func (q *Queries) InsertSyncRun(ctx context.Context, arg InsertSyncRunParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertSyncRun, arg.ID, arg.UserID, arg.BankConnectionID)
+	result, err := q.db.Exec(ctx, insertSyncRun,
+		arg.ID,
+		arg.UserID,
+		arg.BankConnectionID,
+		arg.Scheduled,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -611,6 +658,36 @@ func (q *Queries) ListConnections(ctx context.Context, arg ListConnectionsParams
 	return items, nil
 }
 
+const listIdleConnections = `-- name: ListIdleConnections :many
+SELECT id::uuid AS id, user_id::uuid AS user_id FROM fintrack_idle_connections($1::integer)
+`
+
+type ListIdleConnectionsRow struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// Without a person: the active connections that had no sync for a while, and whose they are.
+func (q *Queries) ListIdleConnections(ctx context.Context, idleSeconds int32) ([]ListIdleConnectionsRow, error) {
+	rows, err := q.db.Query(ctx, listIdleConnections, idleSeconds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListIdleConnectionsRow{}
+	for rows.Next() {
+		var i ListIdleConnectionsRow
+		if err := rows.Scan(&i.ID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLatestRuns = `-- name: ListLatestRuns :many
 SELECT DISTINCT ON (bank_connection_id) bank_connection_id, state, error_code, inserted, finished_at
 FROM sync_runs
@@ -693,6 +770,53 @@ func (q *Queries) ListLinks(ctx context.Context, arg ListLinksParams) ([]ListLin
 			&i.SyncedUntil,
 			&i.SpaceID,
 			&i.Currency,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRecentRuns = `-- name: ListRecentRuns :many
+SELECT created_at, scheduled, state, error_code, finished_at FROM sync_runs
+WHERE user_id = $1 AND bank_connection_id = $2
+ORDER BY created_at DESC, id DESC
+LIMIT $3
+`
+
+type ListRecentRunsParams struct {
+	UserID           uuid.UUID
+	BankConnectionID uuid.UUID
+	MaxRows          int32
+}
+
+type ListRecentRunsRow struct {
+	CreatedAt  time.Time
+	Scheduled  bool
+	State      string
+	ErrorCode  *string
+	FinishedAt *time.Time
+}
+
+func (q *Queries) ListRecentRuns(ctx context.Context, arg ListRecentRunsParams) ([]ListRecentRunsRow, error) {
+	rows, err := q.db.Query(ctx, listRecentRuns, arg.UserID, arg.BankConnectionID, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRecentRunsRow{}
+	for rows.Next() {
+		var i ListRecentRunsRow
+		if err := rows.Scan(
+			&i.CreatedAt,
+			&i.Scheduled,
+			&i.State,
+			&i.ErrorCode,
+			&i.FinishedAt,
 		); err != nil {
 			return nil, err
 		}

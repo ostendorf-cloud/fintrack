@@ -276,6 +276,82 @@ func (q *Queries) ListManagedAccounts(ctx context.Context, arg ListManagedAccoun
 	return items, nil
 }
 
+const listPendingTransactions = `-- name: ListPendingTransactions :many
+SELECT p.id, p.account_id, a.name AS account_name, p.space_id, p.entry_date::text AS entry_date,
+       p.amount::text AS amount, p.currency, p.counterparty_name, p.counterparty_iban, p.purpose
+FROM pending_transactions p
+JOIN accounts a ON a.id = p.account_id
+WHERE p.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = $1)
+  AND ($2::uuid IS NULL OR p.account_id = $2)
+  AND ($3::uuid IS NULL OR p.space_id = $3)
+  AND ($4::text IS NULL OR p.entry_date >= CAST(CAST($4 AS text) AS date))
+  AND ($5::text IS NULL OR p.entry_date <= CAST(CAST($5 AS text) AS date))
+  AND ($6::text IS NULL
+       OR p.counterparty_name ILIKE $6 OR p.purpose ILIKE $6)
+ORDER BY p.entry_date DESC, p.id DESC
+LIMIT 500
+`
+
+type ListPendingTransactionsParams struct {
+	UserID    uuid.UUID
+	AccountID *uuid.UUID
+	SpaceID   *uuid.UUID
+	FromDate  *string
+	ToDate    *string
+	Search    *string
+}
+
+type ListPendingTransactionsRow struct {
+	ID               uuid.UUID
+	AccountID        uuid.UUID
+	AccountName      string
+	SpaceID          uuid.UUID
+	EntryDate        string
+	Amount           string
+	Currency         string
+	CounterpartyName string
+	CounterpartyIban string
+	Purpose          string
+}
+
+func (q *Queries) ListPendingTransactions(ctx context.Context, arg ListPendingTransactionsParams) ([]ListPendingTransactionsRow, error) {
+	rows, err := q.db.Query(ctx, listPendingTransactions,
+		arg.UserID,
+		arg.AccountID,
+		arg.SpaceID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.Search,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPendingTransactionsRow{}
+	for rows.Next() {
+		var i ListPendingTransactionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.AccountName,
+			&i.SpaceID,
+			&i.EntryDate,
+			&i.Amount,
+			&i.Currency,
+			&i.CounterpartyName,
+			&i.CounterpartyIban,
+			&i.Purpose,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSharesOfSpaces = `-- name: ListSharesOfSpaces :many
 SELECT sh.account_id, sh.user_id, u.name, u.email, sh.percent::text AS percent
 FROM account_shares sh

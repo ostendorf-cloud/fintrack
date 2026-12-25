@@ -570,7 +570,7 @@ paths:
       operationId: "syncBankConnection"
       tags: ["connections"]
       summary: "Read the bank now"
-      description: "At most 4 syncs per connection in 24 hours. A sync that already waits or runs stays the only one."
+      description: "At most 4 syncs per connection in 24 hours, and none for 6 hours after the bank limited the requests. A sync that already waits or runs stays the only one."
       parameters:
         - name: "id"
           in: "path"
@@ -799,6 +799,66 @@ paths:
           $ref: "#/components/responses/Problem"
         "401":
           $ref: "#/components/responses/Problem"
+  "/v1/pending-transactions":
+    get:
+      operationId: "listPendingTransactions"
+      tags: ["transactions"]
+      summary: "The pending transactions"
+      description: "What the banks have announced and not booked, newest first. They count in no balance and no sum, and every sync replaces them."
+      parameters:
+        - name: "account_id"
+          in: "query"
+          required: false
+          description: "Only this account."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+        - name: "space_id"
+          in: "query"
+          required: false
+          description: "Only this space."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+        - name: "from"
+          in: "query"
+          required: false
+          description: "Dated on this day or later."
+          schema:
+            type: "string"
+            format: "date"
+          example: "2026-01-01"
+        - name: "to"
+          in: "query"
+          required: false
+          description: "Dated on this day or earlier."
+          schema:
+            type: "string"
+            format: "date"
+          example: "2026-01-31"
+        - name: "q"
+          in: "query"
+          required: false
+          description: "Text in the counterparty or the purpose."
+          schema:
+            type: "string"
+            maxLength: 200
+          example: "bakery"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PendingTransactionList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
   "/v1/transactions/{id}":
     get:
       operationId: "getTransaction"
@@ -994,7 +1054,7 @@ components:
           examples: ["The request could not be read."]
         retry_at:
           type: "string"
-          description: "From when a sync can start again, with sync_limit_reached."
+          description: "From when a sync can start again, with sync_limit_reached: the limit of syncs is reached, or the bank limited the requests."
           format: "date-time"
           examples: ["2026-01-15T08:00:00Z"]
     SpaceKind:
@@ -1325,7 +1385,7 @@ components:
     BankConnection:
       type: "object"
       description: "The connection of a person to a bank."
-      required: ["id", "bank_name", "bank_country", "state", "consent_expires_at", "last_synced_at", "last_run", "next_sync_possible_at"]
+      required: ["id", "bank_name", "bank_country", "state", "consent_expires_at", "last_synced_at", "last_run", "next_sync_possible_at", "next_scheduled_sync_at"]
       properties:
         id:
           type: "string"
@@ -1360,7 +1420,12 @@ components:
           description: "The latest sync, or null."
         next_sync_possible_at:
           type: ["string", "null"]
-          description: "Set while the limit of 4 syncs in 24 hours is reached."
+          description: "Set while no sync can start: the limit of 4 syncs in 24 hours is reached, or the bank limited the requests less than 6 hours ago."
+          format: "date-time"
+          examples: ["2026-01-15T08:00:00Z"]
+        next_scheduled_sync_at:
+          type: ["string", "null"]
+          description: "When the next scheduled sync is due. Null while no sync is planned: without an active consent, or while a sync waits or runs."
           format: "date-time"
           examples: ["2026-01-15T08:00:00Z"]
     BankConnectionList:
@@ -1651,6 +1716,70 @@ components:
           description: "The entries of this page."
           items:
             $ref: "#/components/schemas/Transaction"
+        next_cursor:
+          type: ["string", "null"]
+          description: "The cursor of the next page, or null on the last one."
+          examples: ["01970000-0000-7000-8000-000000000001"]
+    PendingTransaction:
+      type: "object"
+      description: "A transaction the bank has announced and not booked."
+      required: ["id", "account_id", "account_name", "space_id", "date", "amount", "currency", "counterparty_name", "counterparty_iban", "purpose"]
+      properties:
+        id:
+          type: "string"
+          description: "The id. It changes with every sync."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        account_id:
+          type: "string"
+          description: "The account."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        account_name:
+          type: "string"
+          description: "Its name."
+          examples: ["Current account"]
+        space_id:
+          type: "string"
+          description: "The space of the account."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        date:
+          type: "string"
+          description: "The day the bank names. It is not final."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-01-15"]
+        amount:
+          type: "string"
+          description: "Negative is spent."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["-12.34"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          examples: ["EUR"]
+        counterparty_name:
+          type: "string"
+          description: "The other side."
+          examples: ["Bakery"]
+        counterparty_iban:
+          type: "string"
+          description: "Its IBAN."
+          examples: ["DE02120300000000202051"]
+        purpose:
+          type: "string"
+          description: "The purpose text."
+          examples: ["Invoice 42"]
+    PendingTransactionList:
+      type: "object"
+      description: "A page of PendingTransaction entries."
+      required: ["items", "next_cursor"]
+      properties:
+        items:
+          type: "array"
+          description: "The entries of this page."
+          items:
+            $ref: "#/components/schemas/PendingTransaction"
         next_cursor:
           type: ["string", "null"]
           description: "The cursor of the next page, or null on the last one."
