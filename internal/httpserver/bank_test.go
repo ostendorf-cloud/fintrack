@@ -419,6 +419,9 @@ func TestSecretsAndPersonalDataStayInside(t *testing.T) {
 	for _, broken := range []string{"Date,Amount\n\"Secret Payee\n", "<Secret Payee></x>", "Secret Payee\x00"} {
 		p.refused(http.MethodPost, "/v1/accounts/"+current+"/import-preview", upload{file: broken}, 422, "import_unreadable")
 	}
+	// A date that the database would refuse and quote never reaches it.
+	early := camtFile("1.00", [2]string{"0000-01-12", "-1.00"})
+	p.refused(http.MethodPost, "/v1/accounts/"+current+"/import-preview", early, 422, "import_unreadable")
 	for _, path := range []string{"/v1/exports/accounts", "/v1/exports/transactions", "/v1/exports/data"} {
 		if rec := p.send(http.MethodGet, path, nil); rec.Code != http.StatusOK {
 			t.Errorf("%s = %d", path, rec.Code)
@@ -465,7 +468,7 @@ func TestSecretsAndPersonalDataStayInside(t *testing.T) {
 		}
 	}
 	log := searchable(t, f.log.String())
-	for _, secret := range append(append(bankstub.Sensitive(), sessionIDs...), keyLine, "PRIVATE KEY", "Secret Payee", "secret purpose", "7.77") {
+	for _, secret := range append(append(bankstub.Sensitive(), sessionIDs...), keyLine, "PRIVATE KEY", "Secret Payee", "secret purpose", "7.77", "0000-01-12") {
 		if strings.Contains(log, secret) {
 			t.Errorf("the log holds %q", secret)
 		}

@@ -205,8 +205,9 @@ func camtDay(d camtDate) (string, bool) {
 		return "", false
 	}
 	value = value[:len(time.DateOnly)]
-	_, err := time.Parse(time.DateOnly, value)
-	return value, err == nil
+	// An earlier year is refused, as in CSV: the database refuses some and quotes them.
+	t, err := time.Parse(time.DateOnly, value)
+	return value, err == nil && t.Year() >= 1900
 }
 
 func camtRow(entry camtEntry, currency string) (Row, error) {

@@ -89,11 +89,18 @@ func TestCAMTRefused(t *testing.T) {
 	t.Parallel()
 	good := statement(iban, entry("1", "DBIT", "", ""))
 	whole := string(camt("02", good))
+	// dated is a file with one of its three dates replaced.
+	dated := func(old, replacement string) []byte {
+		return []byte(strings.Replace(string(camt("02", statement(iban, entry("1", "DBIT", "", "")))), old, replacement, 1))
+	}
 	for name, tc := range map[string]struct {
 		data    []byte
 		account importer.Account
 		want    error
 	}{
+		"early booking day":  {dated("<BookgDt><Dt>2026-01-15", "<BookgDt><Dt>0001-01-01"), euro, fault.ImportUnreadable},
+		"early value day":    {dated("2026-01-16T", "0000-01-16T"), euro, fault.ImportUnreadable},
+		"early balance day":  {dated("2026-01-31", "1899-12-31"), euro, fault.ImportUnreadable},
 		"doctype":            {[]byte(strings.Replace(whole, "<Document", `<!DOCTYPE d [<!ENTITY x "y">]><Document`, 1)), euro, fault.ImportUnreadable},
 		"entity":             {camt("02", statement(iban, entry("1", "DBIT", "", "<AddtlNtryInf>&x;</AddtlNtryInf>"))), euro, fault.ImportUnreadable},
 		"other message":      {[]byte(strings.Replace(whole, "camt.053", "camt.052", 1)), euro, fault.ImportUnreadable},
