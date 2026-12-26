@@ -66,10 +66,11 @@ var largeNumbers = []string{"hundred", "thousand", "million", "billion", "hunder
 // percentSigns are the percent and per mille signs of Unicode.
 const percentSigns = "%٪‰‱﹪％"
 
-// ownFigure says that a text of the model holds a figure that no query gave it.
+// ownFigure says that a text of the model holds a figure that no query gave it, or a control of the
+// writing direction, which can show a filled value back to front.
 func ownFigure(text string) bool {
 	if strings.ContainsFunc(text, func(r rune) bool {
-		return unicode.IsNumber(r) || unicode.Is(unicode.Sc, r) || strings.ContainsRune(percentSigns, r)
+		return unicode.In(r, unicode.N, unicode.Sc, unicode.Bidi_Control) || strings.ContainsRune(percentSigns, r)
 	}) {
 		return true
 	}
@@ -89,7 +90,8 @@ func ownFigure(text string) bool {
 }
 
 // render turns a text of the model into parts and fills the placeholders. It refuses a text with a
-// name of no value, with a figure of its own, an empty one and a long one.
+// name of no value, with a figure of its own or a control of the writing direction, an empty one and a
+// long one.
 func render(text string, known values) ([]Part, bool) {
 	text = strings.TrimSpace(text)
 	if text == "" || !utf8.ValidString(text) || utf8.RuneCountInString(text) > maxAnswer || strings.ContainsRune(text, 0) {
