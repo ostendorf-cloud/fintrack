@@ -332,6 +332,14 @@ test.describe('signed in', () => {
     await expectAccessible(page)
   })
 
+  test('says that the contracts of an old answer leave the household out', async ({ page, request }) => {
+    await mock(request, 'limited')
+    await page.goto('/en-US/questions')
+    await page.getByLabel('Your question').fill('What are my fixed costs?')
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
+    await expect(page.getByText('My figures · Personal accounts only')).toBeVisible()
+  })
+
   test('says that questions are switched off and leads to the settings', async ({ page }) => {
     await page.goto('/en-US/questions')
     await expect(page.getByText('AI is off for your personal area')).toBeVisible()

@@ -32,7 +32,7 @@ const about = computed(() => {
     }
     if (category_ids.length > 0) parts.push(name(category_ids))
   }
-  if (props.query.space_id && tool !== 'contracts') parts.push(t('statistics.list.personalOnly'))
+  if (props.query.space_id) parts.push(t('statistics.list.personalOnly'))
   return parts.join(' · ')
 })
 

@@ -4,7 +4,7 @@
 // and keeps the changes in memory. It is not a server.
 // `POST /__mock/<action>` changes the data: reset, empty, no-household, invitation, limit, ending,
 // fail, new-transaction, suggest, no-model,
-// ask-on, no-sentence and failed. `GET /__mock/sent` returns the body of the last writing request.
+// ask-on, no-sentence, limited and failed. `GET /__mock/sent` returns the body of the last writing request.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { Schemas } from '../../../packages/api-client/src/index.ts'
 import {
@@ -31,7 +31,7 @@ let sent: unknown = null
 let limited: string | null = null
 /** While true, the list of accounts fails. */
 let failing = false
-let answers: 'sentence' | 'no-sentence' | 'failed' = 'sentence'
+let answers: 'sentence' | 'no-sentence' | 'limited' | 'failed' = 'sentence'
 const streams = new Set<ServerResponse>()
 
 function publish() {
@@ -233,9 +233,9 @@ function act(action: string) {
     // A switch that stayed on can still be switched off.
     state.ai.spaces[0]!.enabled = true
   }
-  // The person allowed the model. The answers of `no-sentence` and `failed` differ.
+  // The person allowed the model. The answers of `no-sentence`, `limited` and `failed` differ.
   if (action === 'ask-on') state.ai.spaces[0]!.enabled = true
-  if (action === 'no-sentence' || action === 'failed') {
+  if (action === 'no-sentence' || action === 'limited' || action === 'failed') {
     state.ai.spaces[0]!.enabled = true
     answers = action
   }
@@ -652,6 +652,15 @@ createServer(async (request, response) => {
     const ask = () => {
       const question = answeredQuestion(counter++, String(body.question))
       if (answers !== 'sentence') question.answer = null
+      if (answers === 'limited')
+        Object.assign(question.queries[0]!, {
+          tool: 'contracts',
+          from: '',
+          to: '',
+          category_ids: [],
+          categories: [],
+          space_id: personalSpace.id,
+        })
       if (answers === 'failed')
         Object.assign(question, { state: 'failed', error_code: 'budget_spent', queries: [] })
       return question
