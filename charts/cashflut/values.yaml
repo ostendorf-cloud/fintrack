@@ -71,6 +71,16 @@ api:
   vapidPrivateKeySecretName: ""
   # -- Key in that Secret.
   vapidPrivateKeySecretKey: "privateKey"
+  # -- Address of an OpenAI-compatible server, before `/chat/completions` (`CASHFLUT_AI_URL`). It switches the category suggestions on. Empty asks no model.
+  aiUrl: ""
+  # -- Name of the model (`CASHFLUT_AI_MODEL`). Required with `api.aiUrl`.
+  aiModel: ""
+  # -- Tokens a day for the whole installation, 10000 to 1000000000 (`CASHFLUT_AI_DAILY_TOKENS`). Required with `api.aiUrl`.
+  aiDailyTokens: ""
+  # -- Name of an existing Secret that holds the token of the server (`CASHFLUT_AI_TOKEN`). Empty sends none.
+  aiTokenSecretName: ""
+  # -- Key in that Secret.
+  aiTokenSecretKey: "token"
   # -- More environment variables of the server, in the form of a container `env` list. An entry may use `valueFrom`. Settings without a value of their own go here, such as `CASHFLUT_ENABLEBANKING_URL`, `CASHFLUT_DB_WAIT` and the `OTEL_*` variables of OpenTelemetry.
   extraEnv: []
   # -- Type of the Service.

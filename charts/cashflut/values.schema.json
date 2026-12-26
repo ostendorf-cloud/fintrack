@@ -284,6 +284,32 @@
         "vapidPrivateKeySecretKey": {
           "type": "string",
           "minLength": 1
+        },
+        "aiUrl": {
+          "type": "string",
+          "pattern": "^(https?://[^?#@]+)?$"
+        },
+        "aiModel": {
+          "type": "string"
+        },
+        "aiDailyTokens": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 10000,
+              "maximum": 1000000000
+            },
+            {
+              "const": ""
+            }
+          ]
+        },
+        "aiTokenSecretName": {
+          "type": "string"
+        },
+        "aiTokenSecretKey": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
