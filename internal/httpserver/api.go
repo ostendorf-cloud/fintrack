@@ -418,7 +418,7 @@ func toTransaction(t sqlcgen.ListTransactionsRow) gen.Transaction {
 		CounterpartyName: t.CounterpartyName, CounterpartyIban: t.CounterpartyIban, Purpose: t.Purpose,
 		BankCode: t.BankCode, MerchantCategoryCode: t.MerchantCategoryCode, Source: gen.TransactionSource(t.Source),
 		CategoryId: t.CategoryID, CategorySource: (*gen.CategorySource)(optional(t.CategorySource)),
-		Suggestion: toSuggestion(t),
+		Suggestion: toSuggestion(t), ProjectIds: nonNil(t.ProjectIds),
 	}
 }
 

@@ -26,6 +26,8 @@ export interface State {
   categories: Schemas['Category'][]
   budgets: Schemas['Budget'][]
   goals: Schemas['Goal'][]
+  /** Without what they cost: the mock adds that up from the transactions. */
+  projects: Schemas['Project'][]
   rules: Schemas['CategoryRule'][]
   contracts: Schemas['Contract'][]
   suggestions: Schemas['ContractSuggestion'][]
@@ -58,6 +60,22 @@ function categoriesOf(space: string): Schemas['Category'][] {
     name: null,
     kind,
   }))
+}
+
+function project(
+  input: Pick<Schemas['Project'], 'id' | 'name'> & Partial<Schemas['Project']>,
+): Schemas['Project'] {
+  return {
+    space_id: personalSpace.id,
+    starts_on: null,
+    ends_on: null,
+    budget: null,
+    budget_left: null,
+    closed_at: null,
+    transactions: 0,
+    spent: [],
+    ...input,
+  }
 }
 
 function contract(
@@ -253,6 +271,7 @@ export function seed(now: number): State {
       merchant_category_code: '',
       source: 'bank',
       suggestion: null,
+      project_ids: n === 1 ? [id(800)] : [],
       // The grocer is sorted by a rule, the bike shop by hand, the rest is not sorted.
       ...(name === 'Green Grocer'
         ? { category_id: categoryId(target.space.id, 3), category_source: 'rule' as const }
@@ -324,6 +343,11 @@ export function seed(now: number): State {
         left: '490.00',
         expected: '860.00',
       }),
+    ],
+    projects: [
+      project({ id: id(800), name: 'Summer trip', budget: { amount: '500.00', currency: 'EUR' } }),
+      project({ id: id(801), name: 'Kitchen', space_id: householdSpace.id }),
+      project({ id: id(802), name: 'Old move', closed_at: new Date(now).toISOString() }),
     ],
     goals: [
       goal({

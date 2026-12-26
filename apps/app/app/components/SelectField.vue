@@ -8,6 +8,7 @@ const props = defineProps<{
   options: { value: string; label: string }[]
   hint?: string
   error?: string
+  disabled?: boolean
 }>()
 
 const model = defineModel<string>({ required: true })
@@ -26,6 +27,7 @@ const describedBy = computed(
       :id="id"
       v-model="model"
       class="w-full max-md:h-11"
+      :disabled="disabled"
       :aria-invalid="!!error"
       :aria-describedby="describedBy"
     >

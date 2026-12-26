@@ -43,9 +43,10 @@ var (
 	BankRateLimited           = &Error{Status: 429, Code: "bank_rate_limited", Detail: "The bank allows no further request for now."}
 	CategoryInUse             = &Error{Status: 409, Code: "category_in_use", Detail: "Name a category that takes over its transactions and rules."}
 	CategoryFixed             = &Error{Status: 409, Code: "category_fixed", Detail: "Transfers and contributions have no subcategories and cannot be deleted."}
-	LimitReached              = &Error{Status: 409, Code: "limit_reached", Detail: "A space holds at most 200 categories, 200 rules, 200 contracts, 100 budgets and 100 goals, a person 200 conversations with 50 questions each."}
+	LimitReached              = &Error{Status: 409, Code: "limit_reached", Detail: "A space holds at most 200 categories, 200 rules, 200 contracts, 100 budgets, 100 goals and 100 projects, a person 200 conversations with 50 questions each."}
 	BudgetExists              = &Error{Status: 409, Code: "budget_exists", Detail: "This category has a budget for this period and currency."}
 	GoalAccountUsed           = &Error{Status: 409, Code: "goal_account_used", Detail: "This account serves another goal."}
+	ProjectClosed             = &Error{Status: 409, Code: "project_closed", Detail: "Reopen the project first."}
 	AIUnavailable             = &Error{Status: 409, Code: "ai_unavailable", Detail: "The operator has set up no model."}
 	AISwitchedOff             = &Error{Status: 409, Code: "ai_switched_off", Detail: "AI is switched off for your personal area."}
 	QuestionRunning           = &Error{Status: 409, Code: "question_running", Detail: "Wait for the answer to the question before."}

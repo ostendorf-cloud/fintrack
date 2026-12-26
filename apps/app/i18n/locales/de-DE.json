@@ -22,6 +22,7 @@
     "budgets": "Budgets",
     "questions": "Fragen",
     "goals": "Sparziele",
+    "projects": "Projekte",
     "forecast": "Prognose"
   },
   "userMenu": {
@@ -528,12 +529,13 @@
       "importTooManyRows": "Die Datei hat mehr als 10.000 Zeilen. Exportiere bei deiner Bank einen kürzeren Zeitraum.",
       "categoryInUse": "Umsätze oder Regeln benutzen diese Kategorie. Wähle eine Kategorie, die übernimmt.",
       "categoryFixed": "Umbuchungen und Beiträge haben keine Unterkategorien und lassen sich nicht löschen.",
-      "limitReached": "Die Grenze ist erreicht. Ein Bereich fasst je 200 Kategorien, Regeln und Verträge, 100 Budgets und 100 Sparziele, und du kannst 200 Gespräche mit je 50 Fragen behalten. Lösche, was du nicht mehr brauchst.",
+      "limitReached": "Die Grenze ist erreicht. Ein Bereich fasst je 200 Kategorien, Regeln und Verträge, 100 Budgets, 100 Sparziele und 100 Projekte, und du kannst 200 Gespräche mit je 50 Fragen behalten. Lösche, was du nicht mehr brauchst.",
       "budgetExists": "Diese Kategorie hat für Zeitraum und Währung schon ein Budget. Ändere das vorhandene.",
       "aiUnavailable": "Wer diese Installation betreibt, hat kein Modell eingerichtet. Deshalb gibt es keine Vorschläge und keine Fragen.",
       "aiSwitchedOff": "KI ist für deinen persönlichen Bereich aus. Schalte sie in den Einstellungen ein.",
       "questionRunning": "Eine Frage wird noch beantwortet. Warte darauf und frage dann erneut.",
-      "goalAccountUsed": "Dieses Konto dient schon einem anderen Ziel. Wähle ein anderes Konto."
+      "goalAccountUsed": "Dieses Konto dient schon einem anderen Ziel. Wähle ein anderes Konto.",
+      "projectClosed": "Dieses Projekt ist abgeschlossen. Öffne es zuerst wieder."
     }
   },
   "categoryName": {
@@ -1209,6 +1211,112 @@
       "short": "Das reicht nicht.",
       "noForecast": "Um die Ziele in {currency} zu beurteilen, braucht die Prognose mindestens 3 volle Monate an Umsätzen.",
       "open": "Prognose zeigen"
+    }
+  },
+  "projects": {
+    "title": "Projekte",
+    "description": "Fasse zusammengehörige Ausgaben zusammen, zum Beispiel einen Urlaub, und sieh, was er kostet.",
+    "create": "Projekt anlegen",
+    "space": "Projekte von",
+    "empty": {
+      "title": "Noch kein Projekt",
+      "text": "Ein Projekt addiert die Umsätze, die du hineinlegst. Ihre Kategorien bleiben."
+    },
+    "open": "Offen",
+    "closedList": "Abgeschlossen",
+    "closed": "Abgeschlossen",
+    "back": "Alle Projekte",
+    "notFound": {
+      "title": "Hier ist kein Projekt",
+      "text": "Es existiert nicht, oder du darfst es nicht sehen."
+    },
+    "period": {
+      "both": "{from} bis {to}",
+      "from": "Ab {from}",
+      "to": "Bis {to}"
+    },
+    "nothingSpent": "Noch nichts ausgegeben.",
+    "spent": "ausgegeben",
+    "left": "{amount} von {budget} übrig",
+    "over": "{amount} über {budget}",
+    "byCategory": "Nach Kategorie, {currency}",
+    "noTransactions": "In diesem Projekt ist kein Umsatz.",
+    "choose": "Umsätze auswählen",
+    "change": "Ändern",
+    "add": "Zu Projekt hinzufügen",
+    "of": "Projekt:",
+    "notCounted": "Zählt nicht",
+    "takeOut": "Herausnehmen",
+    "taken": "Der Umsatz ist herausgenommen.",
+    "field": {
+      "name": "Name",
+      "startsOn": "Erster Tag",
+      "endsOn": "Letzter Tag",
+      "periodHint": "Der Zeitraum dient nur der Information. Er begrenzt nicht, was du hinzufügen kannst.",
+      "budget": "Budget",
+      "budgetHint": "Leer lassen für ein Projekt ohne Budget.",
+      "currency": "Währung",
+      "currencyHint": "Drei Buchstaben. Nur Ausgaben in dieser Währung zählen gegen das Budget."
+    },
+    "dialog": {
+      "text": "Benenne, wozu die Ausgaben gehören.",
+      "editTitle": "{name} ändern",
+      "saved": "Das Projekt ist gespeichert."
+    },
+    "error": {
+      "name": "Gib einen Namen ein.",
+      "amount": "Gib einen Betrag über null ein.",
+      "currency": "Gib drei Buchstaben ein, zum Beispiel EUR.",
+      "period": "Der letzte Tag liegt vor dem ersten.",
+      "project": "Wähle ein Projekt."
+    },
+    "closing": {
+      "action": "Abschließen",
+      "done": "Das Projekt ist abgeschlossen."
+    },
+    "reopening": {
+      "action": "Wieder öffnen",
+      "done": "Das Projekt ist wieder offen."
+    },
+    "delete": {
+      "action": "Löschen",
+      "title": "Projekt {name} löschen?",
+      "text": "Seine Umsätze bleiben.",
+      "confirm": "Projekt löschen",
+      "done": "Das Projekt ist gelöscht."
+    },
+    "flow": {
+      "title": "Projekte dieses Umsatzes",
+      "personal": "Dein Projekt",
+      "household": "Projekt von {name}",
+      "none": "Kein Projekt",
+      "locked": "Sein Projekt ist abgeschlossen. Öffne es zuerst wieder.",
+      "saved": "Die Projekte sind gespeichert."
+    },
+    "selection": {
+      "row": "{name} vom {date} auswählen",
+      "all": "Alle angezeigten auswählen ({count})",
+      "count": "{count} Umsatz ausgewählt | {count} Umsätze ausgewählt",
+      "choose": "Projekt wählen",
+      "project": "Projekt",
+      "add": {
+        "title": "Zu Projekt hinzufügen",
+        "submit": "Hinzufügen",
+        "done": "{count} Umsatz zu {name} hinzugefügt. | {count} Umsätze zu {name} hinzugefügt."
+      },
+      "remove": {
+        "title": "Aus Projekt herausnehmen",
+        "submit": "Herausnehmen",
+        "done": "{count} Umsatz aus {name} herausgenommen. | {count} Umsätze aus {name} herausgenommen."
+      },
+      "moved": "{count} davon war vorher in einem anderen Projekt. | {count} davon waren vorher in einem anderen Projekt."
+    },
+    "skipped": {
+      "notVisible": "{count} übersprungen: Er ist nicht mehr da. | {count} übersprungen: Sie sind nicht mehr da.",
+      "notHousehold": "{count} übersprungen: Er stammt nicht von einem Haushaltskonto. | {count} übersprungen: Sie stammen nicht von einem Haushaltskonto.",
+      "alreadyInProject": "{count} übersprungen: Er war schon im Projekt. | {count} übersprungen: Sie waren schon im Projekt.",
+      "otherProjectClosed": "{count} übersprungen: Er ist in einem abgeschlossenen Projekt. | {count} übersprungen: Sie sind in einem abgeschlossenen Projekt.",
+      "notInProject": "{count} übersprungen: Er ist nicht in diesem Projekt. | {count} übersprungen: Sie sind nicht in diesem Projekt."
     }
   },
   "forecast": {

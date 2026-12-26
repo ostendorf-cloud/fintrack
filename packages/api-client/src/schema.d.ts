@@ -965,6 +965,182 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The projects
+         * @description The projects of the own spaces, those of the personal space first, open before closed, then the newest. What a project costs is added up on each read, per currency.
+         */
+        get: operations["listProjects"];
+        put?: never;
+        /**
+         * Add a project
+         * @description A project belongs to the personal space or to the household and groups transactions. It changes no category and no budget. A space holds at most 100, open and closed together.
+         */
+        post: operations["createProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A project
+         * @description The project with what it costs per currency and category.
+         */
+        get: operations["getProject"];
+        /**
+         * Change a project
+         * @description Replaces all values except the space. A closed project is refused.
+         */
+        put: operations["updateProject"];
+        post?: never;
+        /**
+         * Delete a project
+         * @description Its transactions stay.
+         */
+        delete: operations["deleteProject"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a project
+         * @description A closed project takes no change of its values and transactions until it is reopened. Closing a closed one changes nothing.
+         */
+        post: operations["closeProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen a project
+         * @description Reopening an open project changes nothing.
+         */
+        post: operations["reopenProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The transactions of a project
+         * @description Newest first, each with what it counts.
+         */
+        get: operations["listProjectTransactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/transactions/{transaction_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add a transaction to a project
+         * @description A transaction is in at most one project of a space: from another project of the same space it moves here. A project of the household takes only transactions of household accounts.
+         */
+        put: operations["addProjectTransaction"];
+        post?: never;
+        /**
+         * Take a transaction out of a project
+         * @description The transaction stays.
+         */
+        delete: operations["removeProjectTransaction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/add-transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add several transactions to a project
+         * @description Adds at most 100 transactions in one step, as adding one does. A transaction that cannot be added is skipped and counted with the reason, the others are added.
+         */
+        post: operations["addSelectionToProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{id}/remove-transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take several transactions out of a project
+         * @description Takes at most 100 transactions out in one step. A transaction that is not in the project is skipped and counted with the reason.
+         */
+        post: operations["removeSelectionFromProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/forecast": {
         parameters: {
             query?: never;
@@ -1389,7 +1565,7 @@ export interface components {
          * @description The stable name of an error.
          * @enum {string}
          */
-        ProblemCode: "invalid_request" | "unauthenticated" | "forbidden" | "not_found" | "method_not_allowed" | "too_large" | "rate_limited" | "internal" | "unavailable" | "household_exists" | "account_already_in_household" | "account_connected" | "not_manager" | "shares_exceed" | "application_exists" | "application_in_use" | "application_missing" | "application_rejected" | "connection_not_active" | "sync_limit_reached" | "bank_unavailable" | "bank_rate_limited" | "account_exists" | "transaction_not_manual" | "preview_changed" | "import_unreadable" | "import_wrong_account" | "import_too_many_rows" | "category_in_use" | "category_fixed" | "limit_reached" | "budget_exists" | "goal_account_used" | "ai_unavailable" | "ai_switched_off" | "question_running";
+        ProblemCode: "invalid_request" | "unauthenticated" | "forbidden" | "not_found" | "method_not_allowed" | "too_large" | "rate_limited" | "internal" | "unavailable" | "household_exists" | "account_already_in_household" | "account_connected" | "not_manager" | "shares_exceed" | "application_exists" | "application_in_use" | "application_missing" | "application_rejected" | "connection_not_active" | "sync_limit_reached" | "bank_unavailable" | "bank_rate_limited" | "account_exists" | "transaction_not_manual" | "preview_changed" | "import_unreadable" | "import_wrong_account" | "import_too_many_rows" | "category_in_use" | "category_fixed" | "limit_reached" | "budget_exists" | "goal_account_used" | "project_closed" | "ai_unavailable" | "ai_switched_off" | "question_running";
         /** @description An error, as application/problem+json. */
         Problem: {
             /**
@@ -2032,6 +2208,8 @@ export interface components {
             category_source: components["schemas"]["CategorySource"] | null;
             /** @description A category that waits for a person, or null. Only a transaction that nothing sorted has one. */
             suggestion: components["schemas"]["CategorySuggestion"] | null;
+            /** @description The projects of the own spaces that hold it, the personal one first. */
+            project_ids: string[];
         };
         /**
          * @description Who suggested the category.
@@ -3742,8 +3920,273 @@ export interface components {
             budgets: components["schemas"]["ExportBudget"][];
             /** @description The savings goals of the own spaces. */
             goals: components["schemas"]["ExportGoal"][];
+            /** @description The own projects and those of the household. */
+            projects: components["schemas"]["ExportProject"][];
             /** @description The questions to the own data with their answers, oldest first. */
             conversations: components["schemas"]["ConversationDetail"][];
+        };
+        /** @description What a project may cost. Only spending in this currency counts against it. */
+        ProjectBudget: {
+            /**
+             * @description Above zero.
+             * @example 500.00
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+        };
+        /** @description A project to add. */
+        ProjectInput: {
+            /**
+             * Format: uuid
+             * @description The space it belongs to.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            space_id: string;
+            /**
+             * @description What it is for.
+             * @example Holiday
+             */
+            name: string;
+            /**
+             * @description The first day of the period, or null. It restricts no transaction.
+             * @example 2026-07-01
+             */
+            starts_on: string | null;
+            /**
+             * @description The last day of the period, not before the first, or null.
+             * @example 2026-07-01
+             */
+            ends_on: string | null;
+            /** @description The budget, or null without one. */
+            budget: components["schemas"]["ProjectBudget"] | null;
+        };
+        /** @description What can change of a project. */
+        ProjectUpdate: {
+            /**
+             * @description What it is for.
+             * @example Holiday
+             */
+            name: string;
+            /**
+             * @description The first day of the period, or null. It restricts no transaction.
+             * @example 2026-07-01
+             */
+            starts_on: string | null;
+            /**
+             * @description The last day of the period, not before the first, or null.
+             * @example 2026-07-01
+             */
+            ends_on: string | null;
+            /** @description The budget, or null without one. */
+            budget: components["schemas"]["ProjectBudget"] | null;
+        };
+        /** @description A sum of one currency. */
+        ProjectAmount: {
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description Spent. A refund reduces it.
+             * @example 420.50
+             */
+            amount: string;
+        };
+        /** @description A project with what it costs. */
+        Project: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Its space.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            space_id: string;
+            /**
+             * @description What it is for.
+             * @example Holiday
+             */
+            name: string;
+            /**
+             * @description The first day of the period, or null. It restricts no transaction.
+             * @example 2026-07-01
+             */
+            starts_on: string | null;
+            /**
+             * @description The last day of the period, not before the first, or null.
+             * @example 2026-07-01
+             */
+            ends_on: string | null;
+            /** @description The budget, or null without one. */
+            budget: components["schemas"]["ProjectBudget"] | null;
+            /**
+             * @description The budget less the spending in its currency, negative when more is spent. Null without a budget.
+             * @example 79.50
+             */
+            budget_left: string | null;
+            /**
+             * Format: date-time
+             * @description When it was closed, or null while it is open.
+             * @example 2026-07-20T10:00:00Z
+             */
+            closed_at: string | null;
+            /**
+             * @description The number of its transactions, those that do not count too.
+             * @example 12
+             */
+            transactions: number;
+            /** @description What it costs per currency, empty without spending. */
+            spent: components["schemas"]["ProjectAmount"][];
+        };
+        /** @description A page of Project entries. */
+        ProjectList: {
+            /** @description The entries. */
+            items: components["schemas"]["Project"][];
+            /**
+             * @description The cursor of the next page, or null.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            next_cursor: string | null;
+        };
+        /** @description The spending of a subcategory in a project. */
+        ProjectSubcategory: {
+            /** @description Two when both spaces have the category. */
+            category_ids: string[];
+            /**
+             * @description Spent. A refund reduces it.
+             * @example 120.50
+             */
+            spent: string;
+        };
+        /** @description The spending of a main category in a project. */
+        ProjectCategory: {
+            /** @description Empty for Unsorted, two when both spaces have the category. */
+            category_ids: string[];
+            /**
+             * @description Spent. A refund reduces it.
+             * @example 120.50
+             */
+            spent: string;
+            /** @description The spending per subcategory, which the main category includes. */
+            subcategories: components["schemas"]["ProjectSubcategory"][];
+        };
+        /** @description What a project costs in one currency. */
+        ProjectCurrency: {
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description The total.
+             * @example 420.50
+             */
+            spent: string;
+            /** @description Per main category, the largest first. */
+            categories: components["schemas"]["ProjectCategory"][];
+        };
+        /** @description A project with its spending per currency and category. */
+        ProjectDetail: {
+            project: components["schemas"]["Project"];
+            /** @description One entry per currency with spending. */
+            currencies: components["schemas"]["ProjectCurrency"][];
+        };
+        /** @description A transaction of a project. */
+        ProjectTransaction: {
+            transaction: components["schemas"]["Transaction"];
+            /**
+             * @description What counts, with the sign of the booking. Null when it does not count as spending.
+             * @example -12.34
+             */
+            counted_amount: string | null;
+        };
+        /** @description A page of ProjectTransaction entries. */
+        ProjectTransactionList: {
+            /** @description The entries, newest first. */
+            items: components["schemas"]["ProjectTransaction"][];
+            /**
+             * @description The cursor of the next page, or null.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            next_cursor: string | null;
+        };
+        /** @description Several transactions. */
+        ProjectSelection: {
+            /** @description The transactions. */
+            transaction_ids: string[];
+        };
+        /**
+         * @description Why a transaction was skipped. not_visible: the person does not see it. not_household: a project of the household takes only transactions of household accounts. already_in_project: it is in this project. other_project_closed: it is in a closed project of the same space. not_in_project: it is not in this project.
+         * @enum {string}
+         */
+        ProjectSkipReason: "not_visible" | "not_household" | "already_in_project" | "other_project_closed" | "not_in_project";
+        /** @description The transactions skipped for one reason. */
+        ProjectSkipped: {
+            reason: components["schemas"]["ProjectSkipReason"];
+            /**
+             * @description How many.
+             * @example 2
+             */
+            count: number;
+        };
+        /** @description What happened to the transactions of a request. */
+        ProjectSelectionResult: {
+            /**
+             * @description How many were added or taken out.
+             * @example 12
+             */
+            changed: number;
+            /**
+             * @description How many of the added came from another project of the same space.
+             * @example 1
+             */
+            moved: number;
+            /** @description The skipped ones per reason. */
+            skipped: components["schemas"]["ProjectSkipped"][];
+        };
+        /** @description A project. */
+        ExportProject: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            space: components["schemas"]["SpaceRef"];
+            /**
+             * @description What it is for.
+             * @example Holiday
+             */
+            name: string;
+            /**
+             * @description The first day of the period, or null. It restricts no transaction.
+             * @example 2026-07-01
+             */
+            starts_on: string | null;
+            /**
+             * @description The last day of the period, not before the first, or null.
+             * @example 2026-07-01
+             */
+            ends_on: string | null;
+            /** @description The budget, or null without one. */
+            budget: components["schemas"]["ProjectBudget"] | null;
+            /**
+             * Format: date-time
+             * @description When it was closed, or null while it is open.
+             * @example 2026-07-20T10:00:00Z
+             */
+            closed_at: string | null;
+            /** @description Its transactions, only of accounts the person manages. */
+            transaction_ids: string[];
         };
         /** @description A transaction the bank has announced and not booked. */
         PendingTransaction: {
@@ -6882,6 +7325,407 @@ export interface operations {
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+        };
+    };
+    listProjects: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this space.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                space_id?: string;
+                /**
+                 * @description The most entries of a page.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description The next_cursor of the page before.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    createProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    getProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the project.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetail"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    updateProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the project.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectUpdate"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    deleteProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the project.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    closeProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the project.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    reopenProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the project.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    listProjectTransactions: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The most entries of a page.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description The next_cursor of the page before.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the project.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectTransactionList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    addProjectTransaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the project.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+                /**
+                 * @description The id of the transaction.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transaction"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    removeProjectTransaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the project.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+                /**
+                 * @description The id of the transaction.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                transaction_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    addSelectionToProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the project.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectSelection"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSelectionResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    removeSelectionFromProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id of the project.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectSelection"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSelectionResult"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
         };
     };
     getForecast: {

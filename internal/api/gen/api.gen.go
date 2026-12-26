@@ -442,6 +442,7 @@ const (
 	NotFound                  ProblemCode = "not_found"
 	NotManager                ProblemCode = "not_manager"
 	PreviewChanged            ProblemCode = "preview_changed"
+	ProjectClosed             ProblemCode = "project_closed"
 	QuestionRunning           ProblemCode = "question_running"
 	RateLimited               ProblemCode = "rate_limited"
 	SharesExceed              ProblemCode = "shares_exceed"
@@ -511,6 +512,8 @@ func (e ProblemCode) Valid() bool {
 		return true
 	case PreviewChanged:
 		return true
+	case ProjectClosed:
+		return true
 	case QuestionRunning:
 		return true
 	case RateLimited:
@@ -526,6 +529,33 @@ func (e ProblemCode) Valid() bool {
 	case Unauthenticated:
 		return true
 	case Unavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectSkipReason.
+const (
+	AlreadyInProject   ProjectSkipReason = "already_in_project"
+	NotHousehold       ProjectSkipReason = "not_household"
+	NotInProject       ProjectSkipReason = "not_in_project"
+	NotVisible         ProjectSkipReason = "not_visible"
+	OtherProjectClosed ProjectSkipReason = "other_project_closed"
+)
+
+// Valid indicates whether the value is a known member of the ProjectSkipReason enum.
+func (e ProjectSkipReason) Valid() bool {
+	switch e {
+	case AlreadyInProject:
+		return true
+	case NotHousehold:
+		return true
+	case NotInProject:
+		return true
+	case NotVisible:
+		return true
+	case OtherProjectClosed:
 		return true
 	default:
 		return false
@@ -2204,6 +2234,9 @@ type DataExport struct {
 	// Person The person.
 	Person ExportPerson `json:"person"`
 
+	// Projects The own projects and those of the household.
+	Projects []ExportProject `json:"projects"`
+
 	// Shares The own shares.
 	Shares []ExportShare `json:"shares"`
 }
@@ -2537,6 +2570,43 @@ type ExportPerson struct {
 	//
 	// Examples: Alex
 	Name string `json:"name"`
+}
+
+// ExportProject A project.
+type ExportProject struct {
+	// Budget The budget, or null without one.
+	Budget *ProjectBudget `json:"budget"`
+
+	// ClosedAt When it was closed, or null while it is open.
+	//
+	// Examples: 2026-07-20T10:00:00Z
+	ClosedAt *time.Time `json:"closed_at"`
+
+	// EndsOn The last day of the period, not before the first, or null.
+	//
+	// Examples: 2026-07-01
+	EndsOn *string `json:"ends_on"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Name What it is for.
+	//
+	// Examples: Holiday
+	Name string `json:"name"`
+
+	// Space A space.
+	Space SpaceRef `json:"space"`
+
+	// StartsOn The first day of the period, or null. It restricts no transaction.
+	//
+	// Examples: 2026-07-01
+	StartsOn *string `json:"starts_on"`
+
+	// TransactionIds Its transactions, only of accounts the person manages.
+	TransactionIds []openapi_types.UUID `json:"transaction_ids"`
 }
 
 // ExportShare The own share of a household account.
@@ -3453,6 +3523,247 @@ type Problem struct {
 // ProblemCode The stable name of an error.
 type ProblemCode string
 
+// Project A project with what it costs.
+type Project struct {
+	// Budget The budget, or null without one.
+	Budget *ProjectBudget `json:"budget"`
+
+	// BudgetLeft The budget less the spending in its currency, negative when more is spent. Null without a budget.
+	//
+	// Examples: 79.50
+	BudgetLeft *string `json:"budget_left"`
+
+	// ClosedAt When it was closed, or null while it is open.
+	//
+	// Examples: 2026-07-20T10:00:00Z
+	ClosedAt *time.Time `json:"closed_at"`
+
+	// EndsOn The last day of the period, not before the first, or null.
+	//
+	// Examples: 2026-07-01
+	EndsOn *string `json:"ends_on"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Name What it is for.
+	//
+	// Examples: Holiday
+	Name string `json:"name"`
+
+	// SpaceId Its space.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	SpaceId openapi_types.UUID `json:"space_id"`
+
+	// Spent What it costs per currency, empty without spending.
+	Spent []ProjectAmount `json:"spent"`
+
+	// StartsOn The first day of the period, or null. It restricts no transaction.
+	//
+	// Examples: 2026-07-01
+	StartsOn *string `json:"starts_on"`
+
+	// Transactions The number of its transactions, those that do not count too.
+	//
+	// Examples: 12
+	Transactions int `json:"transactions"`
+}
+
+// ProjectAmount A sum of one currency.
+type ProjectAmount struct {
+	// Amount Spent. A refund reduces it.
+	//
+	// Examples: 420.50
+	Amount string `json:"amount"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+}
+
+// ProjectBudget What a project may cost. Only spending in this currency counts against it.
+type ProjectBudget struct {
+	// Amount Above zero.
+	//
+	// Examples: 500.00
+	Amount string `json:"amount"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+}
+
+// ProjectCategory The spending of a main category in a project.
+type ProjectCategory struct {
+	// CategoryIds Empty for Unsorted, two when both spaces have the category.
+	CategoryIds []openapi_types.UUID `json:"category_ids"`
+
+	// Spent Spent. A refund reduces it.
+	//
+	// Examples: 120.50
+	Spent string `json:"spent"`
+
+	// Subcategories The spending per subcategory, which the main category includes.
+	Subcategories []ProjectSubcategory `json:"subcategories"`
+}
+
+// ProjectCurrency What a project costs in one currency.
+type ProjectCurrency struct {
+	// Categories Per main category, the largest first.
+	Categories []ProjectCategory `json:"categories"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Spent The total.
+	//
+	// Examples: 420.50
+	Spent string `json:"spent"`
+}
+
+// ProjectDetail A project with its spending per currency and category.
+type ProjectDetail struct {
+	// Currencies One entry per currency with spending.
+	Currencies []ProjectCurrency `json:"currencies"`
+
+	// Project A project with what it costs.
+	Project Project `json:"project"`
+}
+
+// ProjectInput A project to add.
+type ProjectInput struct {
+	// Budget The budget, or null without one.
+	Budget *ProjectBudget `json:"budget"`
+
+	// EndsOn The last day of the period, not before the first, or null.
+	//
+	// Examples: 2026-07-01
+	EndsOn *string `json:"ends_on"`
+
+	// Name What it is for.
+	//
+	// Examples: Holiday
+	Name string `json:"name"`
+
+	// SpaceId The space it belongs to.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	SpaceId openapi_types.UUID `json:"space_id"`
+
+	// StartsOn The first day of the period, or null. It restricts no transaction.
+	//
+	// Examples: 2026-07-01
+	StartsOn *string `json:"starts_on"`
+}
+
+// ProjectList A page of Project entries.
+type ProjectList struct {
+	// Items The entries.
+	Items []Project `json:"items"`
+
+	// NextCursor The cursor of the next page, or null.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	NextCursor *string `json:"next_cursor"`
+}
+
+// ProjectSelection Several transactions.
+type ProjectSelection struct {
+	// TransactionIds The transactions.
+	TransactionIds []openapi_types.UUID `json:"transaction_ids"`
+}
+
+// ProjectSelectionResult What happened to the transactions of a request.
+type ProjectSelectionResult struct {
+	// Changed How many were added or taken out.
+	//
+	// Examples: 12
+	Changed int `json:"changed"`
+
+	// Moved How many of the added came from another project of the same space.
+	//
+	// Examples: 1
+	Moved int `json:"moved"`
+
+	// Skipped The skipped ones per reason.
+	Skipped []ProjectSkipped `json:"skipped"`
+}
+
+// ProjectSkipReason Why a transaction was skipped. not_visible: the person does not see it. not_household: a project of the household takes only transactions of household accounts. already_in_project: it is in this project. other_project_closed: it is in a closed project of the same space. not_in_project: it is not in this project.
+type ProjectSkipReason string
+
+// ProjectSkipped The transactions skipped for one reason.
+type ProjectSkipped struct {
+	// Count How many.
+	//
+	// Examples: 2
+	Count int `json:"count"`
+
+	// Reason Why a transaction was skipped. not_visible: the person does not see it. not_household: a project of the household takes only transactions of household accounts. already_in_project: it is in this project. other_project_closed: it is in a closed project of the same space. not_in_project: it is not in this project.
+	Reason ProjectSkipReason `json:"reason"`
+}
+
+// ProjectSubcategory The spending of a subcategory in a project.
+type ProjectSubcategory struct {
+	// CategoryIds Two when both spaces have the category.
+	CategoryIds []openapi_types.UUID `json:"category_ids"`
+
+	// Spent Spent. A refund reduces it.
+	//
+	// Examples: 120.50
+	Spent string `json:"spent"`
+}
+
+// ProjectTransaction A transaction of a project.
+type ProjectTransaction struct {
+	// CountedAmount What counts, with the sign of the booking. Null when it does not count as spending.
+	//
+	// Examples: -12.34
+	CountedAmount *string `json:"counted_amount"`
+
+	// Transaction A booked transaction.
+	Transaction Transaction `json:"transaction"`
+}
+
+// ProjectTransactionList A page of ProjectTransaction entries.
+type ProjectTransactionList struct {
+	// Items The entries, newest first.
+	Items []ProjectTransaction `json:"items"`
+
+	// NextCursor The cursor of the next page, or null.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	NextCursor *string `json:"next_cursor"`
+}
+
+// ProjectUpdate What can change of a project.
+type ProjectUpdate struct {
+	// Budget The budget, or null without one.
+	Budget *ProjectBudget `json:"budget"`
+
+	// EndsOn The last day of the period, not before the first, or null.
+	//
+	// Examples: 2026-07-01
+	EndsOn *string `json:"ends_on"`
+
+	// Name What it is for.
+	//
+	// Examples: Holiday
+	Name string `json:"name"`
+
+	// StartsOn The first day of the period, or null. It restricts no transaction.
+	//
+	// Examples: 2026-07-01
+	StartsOn *string `json:"starts_on"`
+}
+
 // PushConfig What a browser needs to subscribe.
 type PushConfig struct {
 	// PublicKey The public VAPID key in base64url. Null means the installation sends no notifications.
@@ -4069,6 +4380,9 @@ type Transaction struct {
 	// Examples: 5411
 	MerchantCategoryCode string `json:"merchant_category_code"`
 
+	// ProjectIds The projects of the own spaces that hold it, the personal one first.
+	ProjectIds []openapi_types.UUID `json:"project_ids"`
+
 	// Purpose The purpose text.
 	//
 	// Examples: Invoice 42
@@ -4380,6 +4694,27 @@ type ListPendingTransactionsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListProjectsParams defines parameters for ListProjects.
+type ListProjectsParams struct {
+	// SpaceId Only this space.
+	SpaceId *openapi_types.UUID `form:"space_id,omitempty" json:"space_id,omitempty"`
+
+	// Limit The most entries of a page.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The next_cursor of the page before.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListProjectTransactionsParams defines parameters for ListProjectTransactions.
+type ListProjectTransactionsParams struct {
+	// Limit The most entries of a page.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The next_cursor of the page before.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // GetStatisticsParams defines parameters for GetStatistics.
 type GetStatisticsParams struct {
 	// View Whose figures.
@@ -4529,6 +4864,18 @@ type UpdateHouseholdJSONRequestBody = HouseholdInput
 
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = InvitationInput
+
+// CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
+type CreateProjectJSONRequestBody = ProjectInput
+
+// UpdateProjectJSONRequestBody defines body for UpdateProject for application/json ContentType.
+type UpdateProjectJSONRequestBody = ProjectUpdate
+
+// AddSelectionToProjectJSONRequestBody defines body for AddSelectionToProject for application/json ContentType.
+type AddSelectionToProjectJSONRequestBody = ProjectSelection
+
+// RemoveSelectionFromProjectJSONRequestBody defines body for RemoveSelectionFromProject for application/json ContentType.
+type RemoveSelectionFromProjectJSONRequestBody = ProjectSelection
 
 // CreatePushSubscriptionJSONRequestBody defines body for CreatePushSubscription for application/json ContentType.
 type CreatePushSubscriptionJSONRequestBody = PushSubscriptionInput
@@ -4757,6 +5104,42 @@ type ServerInterface interface {
 	// ListPendingTransactions The pending transactions
 	// (GET /v1/pending-transactions)
 	ListPendingTransactions(w http.ResponseWriter, r *http.Request, params ListPendingTransactionsParams)
+	// ListProjects The projects
+	// (GET /v1/projects)
+	ListProjects(w http.ResponseWriter, r *http.Request, params ListProjectsParams)
+	// CreateProject Add a project
+	// (POST /v1/projects)
+	CreateProject(w http.ResponseWriter, r *http.Request)
+	// DeleteProject Delete a project
+	// (DELETE /v1/projects/{id})
+	DeleteProject(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetProject A project
+	// (GET /v1/projects/{id})
+	GetProject(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateProject Change a project
+	// (PUT /v1/projects/{id})
+	UpdateProject(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// AddSelectionToProject Add several transactions to a project
+	// (POST /v1/projects/{id}/add-transactions)
+	AddSelectionToProject(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// CloseProject Close a project
+	// (POST /v1/projects/{id}/close)
+	CloseProject(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// RemoveSelectionFromProject Take several transactions out of a project
+	// (POST /v1/projects/{id}/remove-transactions)
+	RemoveSelectionFromProject(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ReopenProject Reopen a project
+	// (POST /v1/projects/{id}/reopen)
+	ReopenProject(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListProjectTransactions The transactions of a project
+	// (GET /v1/projects/{id}/transactions)
+	ListProjectTransactions(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListProjectTransactionsParams)
+	// RemoveProjectTransaction Take a transaction out of a project
+	// (DELETE /v1/projects/{id}/transactions/{transaction_id})
+	RemoveProjectTransaction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, transactionId openapi_types.UUID)
+	// AddProjectTransaction Add a transaction to a project
+	// (PUT /v1/projects/{id}/transactions/{transaction_id})
+	AddProjectTransaction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, transactionId openapi_types.UUID)
 	// GetPushConfig How to subscribe to notifications
 	// (GET /v1/push/config)
 	GetPushConfig(w http.ResponseWriter, r *http.Request)
@@ -7001,6 +7384,386 @@ func (siw *ServerInterfaceWrapper) ListPendingTransactions(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// ListProjects operation middleware
+func (siw *ServerInterfaceWrapper) ListProjects(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProjectsParams
+
+	// ------------- Optional query parameter "space_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "space_id", r.URL.Query(), &params.SpaceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "space_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "space_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProjects(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateProject operation middleware
+func (siw *ServerInterfaceWrapper) CreateProject(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateProject(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteProject operation middleware
+func (siw *ServerInterfaceWrapper) DeleteProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteProject(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProject operation middleware
+func (siw *ServerInterfaceWrapper) GetProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProject(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateProject operation middleware
+func (siw *ServerInterfaceWrapper) UpdateProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateProject(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddSelectionToProject operation middleware
+func (siw *ServerInterfaceWrapper) AddSelectionToProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddSelectionToProject(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CloseProject operation middleware
+func (siw *ServerInterfaceWrapper) CloseProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CloseProject(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveSelectionFromProject operation middleware
+func (siw *ServerInterfaceWrapper) RemoveSelectionFromProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveSelectionFromProject(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReopenProject operation middleware
+func (siw *ServerInterfaceWrapper) ReopenProject(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReopenProject(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProjectTransactions operation middleware
+func (siw *ServerInterfaceWrapper) ListProjectTransactions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProjectTransactionsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProjectTransactions(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveProjectTransaction operation middleware
+func (siw *ServerInterfaceWrapper) RemoveProjectTransaction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "transaction_id" -------------
+	var transactionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "transaction_id", r.PathValue("transaction_id"), &transactionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "transaction_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveProjectTransaction(w, r, id, transactionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddProjectTransaction operation middleware
+func (siw *ServerInterfaceWrapper) AddProjectTransaction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "transaction_id" -------------
+	var transactionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "transaction_id", r.PathValue("transaction_id"), &transactionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "transaction_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddProjectTransaction(w, r, id, transactionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPushConfig operation middleware
 func (siw *ServerInterfaceWrapper) GetPushConfig(w http.ResponseWriter, r *http.Request) {
 
@@ -7782,6 +8545,18 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/goals", wrapper.CreateGoal)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/goals/{id}", wrapper.DeleteGoal)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/goals/{id}", wrapper.UpdateGoal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/projects", wrapper.ListProjects)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects", wrapper.CreateProject)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/projects/{id}", wrapper.DeleteProject)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/projects/{id}", wrapper.GetProject)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/projects/{id}", wrapper.UpdateProject)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{id}/close", wrapper.CloseProject)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{id}/reopen", wrapper.ReopenProject)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/projects/{id}/transactions", wrapper.ListProjectTransactions)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/projects/{id}/transactions/{transaction_id}", wrapper.RemoveProjectTransaction)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/projects/{id}/transactions/{transaction_id}", wrapper.AddProjectTransaction)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{id}/add-transactions", wrapper.AddSelectionToProject)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/projects/{id}/remove-transactions", wrapper.RemoveSelectionFromProject)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/forecast", wrapper.GetForecast)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/accounts", wrapper.ExportAccounts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/transactions", wrapper.ExportTransactions)
@@ -13136,6 +13911,1016 @@ func (response ListPendingTransactions401ApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type ListProjectsRequestObject struct {
+	Params ListProjectsParams
+}
+
+type ListProjectsResponseObject interface {
+	VisitListProjectsResponse(w http.ResponseWriter) error
+}
+
+type ListProjects200JSONResponse ProjectList
+
+func (response ListProjects200JSONResponse) VisitListProjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjects400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListProjects400ApplicationProblemPlusJSONResponse) VisitListProjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjects401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListProjects401ApplicationProblemPlusJSONResponse) VisitListProjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjects429ApplicationProblemPlusJSONResponse Problem
+
+func (response ListProjects429ApplicationProblemPlusJSONResponse) VisitListProjectsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProjectRequestObject struct {
+	Body *CreateProjectJSONRequestBody
+}
+
+type CreateProjectResponseObject interface {
+	VisitCreateProjectResponse(w http.ResponseWriter) error
+}
+
+type CreateProject201JSONResponse Project
+
+func (response CreateProject201JSONResponse) VisitCreateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProject400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateProject400ApplicationProblemPlusJSONResponse) VisitCreateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProject401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateProject401ApplicationProblemPlusJSONResponse) VisitCreateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProject403ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateProject403ApplicationProblemPlusJSONResponse) VisitCreateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProject404ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateProject404ApplicationProblemPlusJSONResponse) VisitCreateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProject409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateProject409ApplicationProblemPlusJSONResponse) VisitCreateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateProject429ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateProject429ApplicationProblemPlusJSONResponse) VisitCreateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteProjectRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteProjectResponseObject interface {
+	VisitDeleteProjectResponse(w http.ResponseWriter) error
+}
+
+type DeleteProject204Response struct {
+}
+
+func (response DeleteProject204Response) VisitDeleteProjectResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteProject401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteProject401ApplicationProblemPlusJSONResponse) VisitDeleteProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteProject403ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteProject403ApplicationProblemPlusJSONResponse) VisitDeleteProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteProject404ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteProject404ApplicationProblemPlusJSONResponse) VisitDeleteProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetProjectResponseObject interface {
+	VisitGetProjectResponse(w http.ResponseWriter) error
+}
+
+type GetProject200JSONResponse ProjectDetail
+
+func (response GetProject200JSONResponse) VisitGetProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProject401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetProject401ApplicationProblemPlusJSONResponse) VisitGetProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProject404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetProject404ApplicationProblemPlusJSONResponse) VisitGetProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProject429ApplicationProblemPlusJSONResponse Problem
+
+func (response GetProject429ApplicationProblemPlusJSONResponse) VisitGetProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProjectRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateProjectJSONRequestBody
+}
+
+type UpdateProjectResponseObject interface {
+	VisitUpdateProjectResponse(w http.ResponseWriter) error
+}
+
+type UpdateProject200JSONResponse Project
+
+func (response UpdateProject200JSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProject400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateProject400ApplicationProblemPlusJSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProject401ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateProject401ApplicationProblemPlusJSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProject403ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateProject403ApplicationProblemPlusJSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProject404ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateProject404ApplicationProblemPlusJSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProject409ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateProject409ApplicationProblemPlusJSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProject429ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateProject429ApplicationProblemPlusJSONResponse) VisitUpdateProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSelectionToProjectRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *AddSelectionToProjectJSONRequestBody
+}
+
+type AddSelectionToProjectResponseObject interface {
+	VisitAddSelectionToProjectResponse(w http.ResponseWriter) error
+}
+
+type AddSelectionToProject200JSONResponse ProjectSelectionResult
+
+func (response AddSelectionToProject200JSONResponse) VisitAddSelectionToProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSelectionToProject400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response AddSelectionToProject400ApplicationProblemPlusJSONResponse) VisitAddSelectionToProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSelectionToProject401ApplicationProblemPlusJSONResponse Problem
+
+func (response AddSelectionToProject401ApplicationProblemPlusJSONResponse) VisitAddSelectionToProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSelectionToProject403ApplicationProblemPlusJSONResponse Problem
+
+func (response AddSelectionToProject403ApplicationProblemPlusJSONResponse) VisitAddSelectionToProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSelectionToProject404ApplicationProblemPlusJSONResponse Problem
+
+func (response AddSelectionToProject404ApplicationProblemPlusJSONResponse) VisitAddSelectionToProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSelectionToProject409ApplicationProblemPlusJSONResponse Problem
+
+func (response AddSelectionToProject409ApplicationProblemPlusJSONResponse) VisitAddSelectionToProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseProjectRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type CloseProjectResponseObject interface {
+	VisitCloseProjectResponse(w http.ResponseWriter) error
+}
+
+type CloseProject200JSONResponse Project
+
+func (response CloseProject200JSONResponse) VisitCloseProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseProject401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CloseProject401ApplicationProblemPlusJSONResponse) VisitCloseProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseProject403ApplicationProblemPlusJSONResponse Problem
+
+func (response CloseProject403ApplicationProblemPlusJSONResponse) VisitCloseProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseProject404ApplicationProblemPlusJSONResponse Problem
+
+func (response CloseProject404ApplicationProblemPlusJSONResponse) VisitCloseProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseProject429ApplicationProblemPlusJSONResponse Problem
+
+func (response CloseProject429ApplicationProblemPlusJSONResponse) VisitCloseProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveSelectionFromProjectRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *RemoveSelectionFromProjectJSONRequestBody
+}
+
+type RemoveSelectionFromProjectResponseObject interface {
+	VisitRemoveSelectionFromProjectResponse(w http.ResponseWriter) error
+}
+
+type RemoveSelectionFromProject200JSONResponse ProjectSelectionResult
+
+func (response RemoveSelectionFromProject200JSONResponse) VisitRemoveSelectionFromProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveSelectionFromProject400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveSelectionFromProject400ApplicationProblemPlusJSONResponse) VisitRemoveSelectionFromProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveSelectionFromProject401ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveSelectionFromProject401ApplicationProblemPlusJSONResponse) VisitRemoveSelectionFromProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveSelectionFromProject403ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveSelectionFromProject403ApplicationProblemPlusJSONResponse) VisitRemoveSelectionFromProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveSelectionFromProject404ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveSelectionFromProject404ApplicationProblemPlusJSONResponse) VisitRemoveSelectionFromProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveSelectionFromProject409ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveSelectionFromProject409ApplicationProblemPlusJSONResponse) VisitRemoveSelectionFromProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenProjectRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ReopenProjectResponseObject interface {
+	VisitReopenProjectResponse(w http.ResponseWriter) error
+}
+
+type ReopenProject200JSONResponse Project
+
+func (response ReopenProject200JSONResponse) VisitReopenProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenProject401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ReopenProject401ApplicationProblemPlusJSONResponse) VisitReopenProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenProject403ApplicationProblemPlusJSONResponse Problem
+
+func (response ReopenProject403ApplicationProblemPlusJSONResponse) VisitReopenProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenProject404ApplicationProblemPlusJSONResponse Problem
+
+func (response ReopenProject404ApplicationProblemPlusJSONResponse) VisitReopenProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenProject429ApplicationProblemPlusJSONResponse Problem
+
+func (response ReopenProject429ApplicationProblemPlusJSONResponse) VisitReopenProjectResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectTransactionsRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params ListProjectTransactionsParams
+}
+
+type ListProjectTransactionsResponseObject interface {
+	VisitListProjectTransactionsResponse(w http.ResponseWriter) error
+}
+
+type ListProjectTransactions200JSONResponse ProjectTransactionList
+
+func (response ListProjectTransactions200JSONResponse) VisitListProjectTransactionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectTransactions400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListProjectTransactions400ApplicationProblemPlusJSONResponse) VisitListProjectTransactionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectTransactions401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListProjectTransactions401ApplicationProblemPlusJSONResponse) VisitListProjectTransactionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectTransactions404ApplicationProblemPlusJSONResponse Problem
+
+func (response ListProjectTransactions404ApplicationProblemPlusJSONResponse) VisitListProjectTransactionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListProjectTransactions429ApplicationProblemPlusJSONResponse Problem
+
+func (response ListProjectTransactions429ApplicationProblemPlusJSONResponse) VisitListProjectTransactionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveProjectTransactionRequestObject struct {
+	Id            openapi_types.UUID `json:"id"`
+	TransactionId openapi_types.UUID `json:"transaction_id"`
+}
+
+type RemoveProjectTransactionResponseObject interface {
+	VisitRemoveProjectTransactionResponse(w http.ResponseWriter) error
+}
+
+type RemoveProjectTransaction204Response struct {
+}
+
+func (response RemoveProjectTransaction204Response) VisitRemoveProjectTransactionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveProjectTransaction401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveProjectTransaction401ApplicationProblemPlusJSONResponse) VisitRemoveProjectTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveProjectTransaction403ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveProjectTransaction403ApplicationProblemPlusJSONResponse) VisitRemoveProjectTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveProjectTransaction404ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveProjectTransaction404ApplicationProblemPlusJSONResponse) VisitRemoveProjectTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveProjectTransaction409ApplicationProblemPlusJSONResponse Problem
+
+func (response RemoveProjectTransaction409ApplicationProblemPlusJSONResponse) VisitRemoveProjectTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddProjectTransactionRequestObject struct {
+	Id            openapi_types.UUID `json:"id"`
+	TransactionId openapi_types.UUID `json:"transaction_id"`
+}
+
+type AddProjectTransactionResponseObject interface {
+	VisitAddProjectTransactionResponse(w http.ResponseWriter) error
+}
+
+type AddProjectTransaction200JSONResponse Transaction
+
+func (response AddProjectTransaction200JSONResponse) VisitAddProjectTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddProjectTransaction400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response AddProjectTransaction400ApplicationProblemPlusJSONResponse) VisitAddProjectTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddProjectTransaction401ApplicationProblemPlusJSONResponse Problem
+
+func (response AddProjectTransaction401ApplicationProblemPlusJSONResponse) VisitAddProjectTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddProjectTransaction403ApplicationProblemPlusJSONResponse Problem
+
+func (response AddProjectTransaction403ApplicationProblemPlusJSONResponse) VisitAddProjectTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddProjectTransaction404ApplicationProblemPlusJSONResponse Problem
+
+func (response AddProjectTransaction404ApplicationProblemPlusJSONResponse) VisitAddProjectTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddProjectTransaction409ApplicationProblemPlusJSONResponse Problem
+
+func (response AddProjectTransaction409ApplicationProblemPlusJSONResponse) VisitAddProjectTransactionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPushConfigRequestObject struct {
 }
 
@@ -14340,6 +16125,42 @@ type StrictServerInterface interface {
 	// ListPendingTransactions The pending transactions
 	// (GET /v1/pending-transactions)
 	ListPendingTransactions(ctx context.Context, request ListPendingTransactionsRequestObject) (ListPendingTransactionsResponseObject, error)
+	// ListProjects The projects
+	// (GET /v1/projects)
+	ListProjects(ctx context.Context, request ListProjectsRequestObject) (ListProjectsResponseObject, error)
+	// CreateProject Add a project
+	// (POST /v1/projects)
+	CreateProject(ctx context.Context, request CreateProjectRequestObject) (CreateProjectResponseObject, error)
+	// DeleteProject Delete a project
+	// (DELETE /v1/projects/{id})
+	DeleteProject(ctx context.Context, request DeleteProjectRequestObject) (DeleteProjectResponseObject, error)
+	// GetProject A project
+	// (GET /v1/projects/{id})
+	GetProject(ctx context.Context, request GetProjectRequestObject) (GetProjectResponseObject, error)
+	// UpdateProject Change a project
+	// (PUT /v1/projects/{id})
+	UpdateProject(ctx context.Context, request UpdateProjectRequestObject) (UpdateProjectResponseObject, error)
+	// AddSelectionToProject Add several transactions to a project
+	// (POST /v1/projects/{id}/add-transactions)
+	AddSelectionToProject(ctx context.Context, request AddSelectionToProjectRequestObject) (AddSelectionToProjectResponseObject, error)
+	// CloseProject Close a project
+	// (POST /v1/projects/{id}/close)
+	CloseProject(ctx context.Context, request CloseProjectRequestObject) (CloseProjectResponseObject, error)
+	// RemoveSelectionFromProject Take several transactions out of a project
+	// (POST /v1/projects/{id}/remove-transactions)
+	RemoveSelectionFromProject(ctx context.Context, request RemoveSelectionFromProjectRequestObject) (RemoveSelectionFromProjectResponseObject, error)
+	// ReopenProject Reopen a project
+	// (POST /v1/projects/{id}/reopen)
+	ReopenProject(ctx context.Context, request ReopenProjectRequestObject) (ReopenProjectResponseObject, error)
+	// ListProjectTransactions The transactions of a project
+	// (GET /v1/projects/{id}/transactions)
+	ListProjectTransactions(ctx context.Context, request ListProjectTransactionsRequestObject) (ListProjectTransactionsResponseObject, error)
+	// RemoveProjectTransaction Take a transaction out of a project
+	// (DELETE /v1/projects/{id}/transactions/{transaction_id})
+	RemoveProjectTransaction(ctx context.Context, request RemoveProjectTransactionRequestObject) (RemoveProjectTransactionResponseObject, error)
+	// AddProjectTransaction Add a transaction to a project
+	// (PUT /v1/projects/{id}/transactions/{transaction_id})
+	AddProjectTransaction(ctx context.Context, request AddProjectTransactionRequestObject) (AddProjectTransactionResponseObject, error)
 	// GetPushConfig How to subscribe to notifications
 	// (GET /v1/push/config)
 	GetPushConfig(ctx context.Context, request GetPushConfigRequestObject) (GetPushConfigResponseObject, error)
@@ -16385,6 +18206,347 @@ func (sh *strictHandler) ListPendingTransactions(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListPendingTransactionsResponseObject); ok {
 		if err := validResponse.VisitListPendingTransactionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProjects operation middleware
+func (sh *strictHandler) ListProjects(w http.ResponseWriter, r *http.Request, params ListProjectsParams) {
+	var request ListProjectsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListProjects(ctx, request.(ListProjectsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProjects")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProjectsResponseObject); ok {
+		if err := validResponse.VisitListProjectsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateProject operation middleware
+func (sh *strictHandler) CreateProject(w http.ResponseWriter, r *http.Request) {
+	var request CreateProjectRequestObject
+
+	var body CreateProjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateProject(ctx, request.(CreateProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateProjectResponseObject); ok {
+		if err := validResponse.VisitCreateProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteProject operation middleware
+func (sh *strictHandler) DeleteProject(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteProjectRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteProject(ctx, request.(DeleteProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteProjectResponseObject); ok {
+		if err := validResponse.VisitDeleteProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProject operation middleware
+func (sh *strictHandler) GetProject(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetProjectRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProject(ctx, request.(GetProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProjectResponseObject); ok {
+		if err := validResponse.VisitGetProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateProject operation middleware
+func (sh *strictHandler) UpdateProject(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateProjectRequestObject
+
+	request.Id = id
+
+	var body UpdateProjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateProject(ctx, request.(UpdateProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateProjectResponseObject); ok {
+		if err := validResponse.VisitUpdateProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddSelectionToProject operation middleware
+func (sh *strictHandler) AddSelectionToProject(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request AddSelectionToProjectRequestObject
+
+	request.Id = id
+
+	var body AddSelectionToProjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddSelectionToProject(ctx, request.(AddSelectionToProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddSelectionToProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddSelectionToProjectResponseObject); ok {
+		if err := validResponse.VisitAddSelectionToProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CloseProject operation middleware
+func (sh *strictHandler) CloseProject(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request CloseProjectRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CloseProject(ctx, request.(CloseProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CloseProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CloseProjectResponseObject); ok {
+		if err := validResponse.VisitCloseProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveSelectionFromProject operation middleware
+func (sh *strictHandler) RemoveSelectionFromProject(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request RemoveSelectionFromProjectRequestObject
+
+	request.Id = id
+
+	var body RemoveSelectionFromProjectJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveSelectionFromProject(ctx, request.(RemoveSelectionFromProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveSelectionFromProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveSelectionFromProjectResponseObject); ok {
+		if err := validResponse.VisitRemoveSelectionFromProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReopenProject operation middleware
+func (sh *strictHandler) ReopenProject(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ReopenProjectRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReopenProject(ctx, request.(ReopenProjectRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReopenProject")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReopenProjectResponseObject); ok {
+		if err := validResponse.VisitReopenProjectResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListProjectTransactions operation middleware
+func (sh *strictHandler) ListProjectTransactions(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListProjectTransactionsParams) {
+	var request ListProjectTransactionsRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListProjectTransactions(ctx, request.(ListProjectTransactionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListProjectTransactions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListProjectTransactionsResponseObject); ok {
+		if err := validResponse.VisitListProjectTransactionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveProjectTransaction operation middleware
+func (sh *strictHandler) RemoveProjectTransaction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, transactionId openapi_types.UUID) {
+	var request RemoveProjectTransactionRequestObject
+
+	request.Id = id
+	request.TransactionId = transactionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveProjectTransaction(ctx, request.(RemoveProjectTransactionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveProjectTransaction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveProjectTransactionResponseObject); ok {
+		if err := validResponse.VisitRemoveProjectTransactionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddProjectTransaction operation middleware
+func (sh *strictHandler) AddProjectTransaction(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, transactionId openapi_types.UUID) {
+	var request AddProjectTransactionRequestObject
+
+	request.Id = id
+	request.TransactionId = transactionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddProjectTransaction(ctx, request.(AddProjectTransactionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddProjectTransaction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddProjectTransactionResponseObject); ok {
+		if err := validResponse.VisitAddProjectTransactionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

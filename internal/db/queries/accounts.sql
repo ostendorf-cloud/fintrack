@@ -93,7 +93,15 @@ SELECT t.id, t.account_id, a.name AS account_name, t.space_id, t.booking_date::t
        COALESCE(t.value_date::text, '')::text AS value_date, t.amount::text AS amount, t.currency,
        t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code, t.source,
        t.category_id, COALESCE(t.category_source, '')::text AS category_source,
-       t.suggested_category_id, COALESCE(t.suggestion_source, '')::text AS suggestion_source
+       t.suggested_category_id, COALESCE(t.suggestion_source, '')::text AS suggestion_source,
+       -- The projects of the own spaces that hold it, the personal one first. One of the household
+       -- holds it only while its account is in the household.
+       ARRAY(
+           SELECT x.project_id FROM project_transactions x
+           JOIN space_members pm ON pm.space_id = x.space_id AND pm.user_id = sqlc.arg(user_id)
+           WHERE x.transaction_id = t.id AND (pm.kind = 'personal' OR x.space_id = t.space_id)
+           ORDER BY pm.kind DESC
+       )::uuid[] AS project_ids
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
 WHERE t.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = sqlc.arg(user_id))

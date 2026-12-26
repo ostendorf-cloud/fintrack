@@ -301,6 +301,43 @@ func (q *Queries) ExportImports(ctx context.Context, managedBy uuid.UUID) ([]Exp
 	return items, nil
 }
 
+const exportProjectTransactions = `-- name: ExportProjectTransactions :many
+SELECT x.project_id, x.transaction_id
+FROM project_transactions x
+JOIN space_members pm ON pm.space_id = x.space_id AND pm.user_id = $1
+JOIN transactions t ON t.id = x.transaction_id AND (pm.kind = 'personal' OR t.space_id = x.space_id)
+JOIN accounts a ON a.id = t.account_id
+WHERE a.managed_by = $1
+ORDER BY x.project_id, t.booking_date, t.id
+LIMIT 1000000
+`
+
+type ExportProjectTransactionsRow struct {
+	ProjectID     uuid.UUID
+	TransactionID uuid.UUID
+}
+
+// What the own projects and those of the household hold of the accounts that the person manages.
+func (q *Queries) ExportProjectTransactions(ctx context.Context, userID uuid.UUID) ([]ExportProjectTransactionsRow, error) {
+	rows, err := q.db.Query(ctx, exportProjectTransactions, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportProjectTransactionsRow{}
+	for rows.Next() {
+		var i ExportProjectTransactionsRow
+		if err := rows.Scan(&i.ProjectID, &i.TransactionID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportTransactions = `-- name: ExportTransactions :many
 
 

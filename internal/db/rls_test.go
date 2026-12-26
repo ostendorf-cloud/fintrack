@@ -73,13 +73,14 @@ func TestEveryTableHasRowLevelSecurity(t *testing.T) {
 
 type person struct {
 	id, personal, application, connection, account, shared, invitation, category, budget, goal, conversation uuid.UUID
+	project, transaction, sharedTransaction                                                                  uuid.UUID
 }
 
 func newPerson() person {
 	return person{
 		id: uuid.New(), personal: uuid.New(), application: uuid.New(), connection: uuid.New(),
 		account: uuid.New(), shared: uuid.New(), invitation: uuid.New(), category: uuid.New(), budget: uuid.New(), goal: uuid.New(),
-		conversation: uuid.New(),
+		conversation: uuid.New(), project: uuid.New(), transaction: uuid.New(), sharedTransaction: uuid.New(),
 	}
 }
 
@@ -118,8 +119,19 @@ func seed(t *testing.T, owner *pgxpool.Pool, p person, household uuid.UUID) {
 		exec(t, owner, `INSERT INTO accounts (id, space_id, managed_by, name, kind, currency) VALUES ($1, $2, $3, 'a', 'current', 'EUR')`, account, space, p.id)
 		exec(t, owner, `INSERT INTO account_shares (id, space_id, account_id, user_id, percent) VALUES (gen_random_uuid(), $1, $2, $3, 50)`, space, account, p.id)
 		exec(t, owner, `INSERT INTO balances (id, space_id, account_id, as_of, amount, currency) VALUES (gen_random_uuid(), $1, $2, current_date, 1, 'EUR')`, space, account)
+		transaction := p.sharedTransaction
+		if space == p.personal {
+			transaction = p.transaction
+		}
 		exec(t, owner, `INSERT INTO transactions (id, space_id, account_id, source_key, booking_date, amount, currency, raw_payload, key_id)
-			VALUES (gen_random_uuid(), $1, $2, 'k', current_date, 1, 'EUR', 'r', 'k')`, space, account)
+			VALUES ($3, $1, $2, 'k', current_date, 1, 'EUR', 'r', 'k')`, space, account, transaction)
+		project := uuid.New()
+		if space == p.personal {
+			project = p.project
+		}
+		exec(t, owner, `INSERT INTO projects (id, space_id, name) VALUES ($1, $2, 'p')`, project, space)
+		exec(t, owner, `INSERT INTO project_transactions (id, space_id, project_id, transaction_id)
+			VALUES (gen_random_uuid(), $1, $2, $3)`, space, project, transaction)
 		exec(t, owner, `INSERT INTO pending_transactions (id, space_id, account_id, entry_date, amount, currency)
 			VALUES (gen_random_uuid(), $1, $2, current_date, 1, 'EUR')`, space, account)
 		exec(t, owner, `INSERT INTO imports (id, space_id, account_id, format, inserted) VALUES (gen_random_uuid(), $1, $2, 'csv', 0)`, space, account)
@@ -223,11 +235,13 @@ func TestPolicies(t *testing.T) {
 		"categories":     {anna.id: 3, ben.id: 3, stranger.id: 1},
 		"category_rules": {anna.id: 3, ben.id: 3, stranger.id: 1},
 
-		"budgets":             {anna.id: 3, ben.id: 3, stranger.id: 1},
-		"goals":               {anna.id: 3, ben.id: 3, stranger.id: 1},
-		"budget_limits":       {anna.id: 3, ben.id: 3, stranger.id: 1},
-		"contracts":           {anna.id: 3, ben.id: 3, stranger.id: 1},
-		"contract_rejections": {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"budgets":              {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"goals":                {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"budget_limits":        {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"projects":             {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"project_transactions": {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"contracts":            {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"contract_rejections":  {anna.id: 3, ben.id: 3, stranger.id: 1},
 		// One per space.
 		"ai_spaces": {anna.id: 2, ben.id: 2, stranger.id: 1},
 	}
@@ -302,6 +316,8 @@ func TestPolicies(t *testing.T) {
 				t.Errorf("%s: got %v, want a refusal", sql, err)
 			}
 		}
+		statements[`INSERT INTO projects (id, space_id, name) VALUES (gen_random_uuid(), $1, 'p')`] = []any{anna.personal}
+		statements[`INSERT INTO project_transactions (id, space_id, project_id, transaction_id) VALUES (gen_random_uuid(), $1, $2, $3)`] = []any{anna.personal, anna.project, anna.sharedTransaction}
 		if len(statements) != len(want) {
 			t.Errorf("%d inserts for %d tables", len(statements), len(want))
 		}
@@ -322,6 +338,21 @@ func TestPolicies(t *testing.T) {
 		// Taking over an account of the household fails on the key of its manager.
 		if _, err := as(t, app, ben.id, `UPDATE accounts SET space_id = $1 WHERE id = $2`, ben.personal, anna.shared); err == nil {
 			t.Error("a member moved the account of another into the own space")
+		}
+	})
+
+	t.Run("a household member reaches no private project", func(t *testing.T) {
+		// Ben sees the transaction of the household, and not that the project of Anna holds it.
+		exec(t, owner, `INSERT INTO project_transactions (id, space_id, project_id, transaction_id)
+			VALUES (gen_random_uuid(), $1, $2, $3)`, anna.personal, anna.project, anna.sharedTransaction)
+		for _, sql := range []string{
+			`SELECT 1 FROM projects WHERE id = $1`, `SELECT 1 FROM project_transactions WHERE project_id = $1`,
+			`UPDATE projects SET name = 'x' WHERE id = $1`, `UPDATE project_transactions SET updated_at = now() WHERE project_id = $1`,
+			`DELETE FROM project_transactions WHERE project_id = $1`, `DELETE FROM projects WHERE id = $1`,
+		} {
+			if n, err := as(t, app, ben.id, sql, anna.project); err != nil || n != 0 {
+				t.Errorf("%s: %d rows, %v", sql, n, err)
+			}
 		}
 	})
 

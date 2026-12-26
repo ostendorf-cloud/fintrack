@@ -293,6 +293,28 @@ type PendingTransaction struct {
 	UpdatedAt        time.Time
 }
 
+type Project struct {
+	ID             uuid.UUID
+	SpaceID        uuid.UUID
+	Name           string
+	StartsOn       pgtype.Date
+	EndsOn         pgtype.Date
+	BudgetAmount   pgtype.Numeric
+	BudgetCurrency *string
+	ClosedAt       *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type ProjectTransaction struct {
+	ID            uuid.UUID
+	SpaceID       uuid.UUID
+	ProjectID     uuid.UUID
+	TransactionID uuid.UUID
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type PushSubscription struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID

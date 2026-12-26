@@ -14,6 +14,7 @@ import {
   TrendingUp,
   Users,
   Wallet,
+  FolderOpen,
 } from '@lucide/vue'
 import { useSidebar } from '#ui/components/ui/sidebar'
 
@@ -38,19 +39,20 @@ const items = [
   { to: '/questions', icon: MessageCircleQuestion, labelKey: 'nav.questions' },
   { to: '/budgets', icon: PiggyBank, labelKey: 'nav.budgets' },
   { to: '/goals', icon: Target, labelKey: 'nav.goals' },
+  { to: '/projects', icon: FolderOpen, labelKey: 'nav.projects' },
   { to: '/categories', icon: Tags, labelKey: 'nav.categories' },
   { to: '/rules', icon: ListFilter, labelKey: 'nav.rules' },
   { to: '/household', icon: Users, labelKey: 'nav.household' },
   { to: '/bank-access', icon: Landmark, labelKey: 'nav.bankAccess' },
 ]
 
-// The page of one account belongs to the accounts, the list behind a figure to the statistics and a
-// conversation to the questions.
+// The page of one account belongs to the accounts, the list behind a figure to the statistics, a
+// conversation to the questions and the page of one project to the projects.
 function active(path: string): boolean {
   const here = route.path.replace(/\/$/, '')
   const target = localePath(path).replace(/\/$/, '')
   if (path !== '/') {
-    const nested = path === '/statistics' || path === '/questions'
+    const nested = path === '/statistics' || path === '/questions' || path === '/projects'
     return here === target || (nested && here.startsWith(`${target}/`))
   }
   const start = localePath('/').replace(/\/$/, '')

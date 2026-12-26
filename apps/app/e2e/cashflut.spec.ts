@@ -1107,6 +1107,89 @@ test.describe('signed in', () => {
     })
   })
 
+  test('creates a project, adds a transaction, takes it out and closes it', async ({ page }) => {
+    await page.goto('/en-US/projects')
+    await expect(page.getByRole('link', { name: 'Summer trip' })).toBeVisible()
+    await expectAccessible(page)
+    await page.getByRole('button', { name: 'Create project' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name').fill('Holiday')
+    await dialog.getByLabel('Budget').fill('500')
+    await dialog.getByRole('button', { name: 'Create project' }).click()
+    await page.getByRole('link', { name: 'Holiday' }).click()
+    await expect(page.getByText('No transaction is in this project.')).toBeVisible()
+
+    await page.getByRole('link', { name: 'Choose transactions' }).click()
+    await page
+      .getByRole('button', { name: /^Add to project Corner Bakery/ })
+      .first()
+      .click()
+    await dialog.getByLabel('Your project').selectOption({ label: 'Holiday' })
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('button', { name: /^Project: Holiday/ })).toBeVisible()
+    await expectAccessible(page)
+
+    await page.getByRole('link', { name: 'Projects', exact: true }).click()
+    await page.getByRole('link', { name: 'Holiday' }).click()
+    const rows = page.getByRole('list', { name: 'Booked' }).getByRole('listitem')
+    await expect(rows).toHaveCount(1)
+    await expect(page.getByRole('heading', { name: 'By category, EUR' })).toBeVisible()
+    await expectAccessible(page)
+    await page.getByRole('button', { name: /^Take out/ }).click()
+    await expect(page.getByText('Nothing spent yet.')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Reopen' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Choose transactions' })).toHaveCount(0)
+  })
+
+  test('adds and takes out several shown transactions at once', async ({ page }) => {
+    await page.goto('/en-US/transactions')
+    const rows = page.getByRole('list', { name: 'Booked' }).getByRole('listitem')
+    await expect(rows).toHaveCount(50)
+    await page.getByRole('checkbox', { name: 'Select all shown (50)' }).check()
+    await page.getByRole('button', { name: 'Add to project', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Project').selectOption({ label: 'Home: Kitchen' })
+    await expectAccessible(page)
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Kitchen' })).toContainText(
+      'not from a household account',
+    )
+
+    await page.getByRole('checkbox', { name: 'Select all shown (50)' }).check()
+    await page.getByRole('button', { name: 'Take out of project' }).click()
+    await dialog.getByLabel('Project').selectOption({ label: 'Home: Kitchen' })
+    await dialog.getByRole('button', { name: 'Take out', exact: true }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'taken out of Kitchen' })).toBeVisible()
+  })
+
+  test('offers to create a project when there is none', async ({ page, request }) => {
+    await mock(request, 'empty')
+    await page.goto('/en-US/projects')
+    await expect(page.getByText('No project yet')).toBeVisible()
+  })
+
+  test.describe('without an answer of the API', () => {
+    test.use({ allowStatuses: [401, 500] })
+
+    test('offers to load the projects again', async ({ page, request }) => {
+      await mock(request, 'fail')
+      await page.route('**/v1/projects*', (route) =>
+        route.fulfill({
+          status: 500,
+          headers: {
+            'Access-Control-Allow-Origin': process.env.E2E_APP_ORIGIN!,
+            'Access-Control-Allow-Credentials': 'true',
+          },
+          json: { title: 'x', status: 500, code: 'internal' },
+        }),
+      )
+      await page.goto('/en-US/projects')
+      await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+    })
+  })
+
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 360, height: 800 } })
 
@@ -1135,6 +1218,8 @@ test.describe('signed in', () => {
           '/contracts',
           '/budgets',
           '/goals',
+          '/projects',
+          '/projects/01970000-0000-7000-8000-000000000800',
           '/categories',
           '/rules',
           '/questions',
@@ -1154,6 +1239,8 @@ test.describe('signed in', () => {
           '/contracts',
           '/budgets',
           '/goals',
+          '/projects',
+          '/projects/01970000-0000-7000-8000-000000000800',
           '/categories',
           '/rules',
           '/bank-access',

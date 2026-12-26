@@ -83,6 +83,7 @@ func toDataExport(data export.Data) gen.DataExport {
 	out := gen.DataExport{
 		BankApplications: []gen.BankApplication{}, BankConnections: []gen.ExportConnection{},
 		Accounts: []gen.ExportAccount{}, Shares: []gen.ExportShare{}, Budgets: []gen.ExportBudget{}, Goals: []gen.ExportGoal{},
+		Projects:      []gen.ExportProject{},
 		Conversations: []gen.ConversationDetail{},
 	}
 	if data.Household != "" {
@@ -117,6 +118,14 @@ func toDataExport(data export.Data) gen.DataExport {
 			Id: g.ID, Space: gen.SpaceRef{Id: g.SpaceID, Kind: gen.SpaceKind(g.SpaceKind), Name: g.SpaceName},
 			Name: g.Name, Amount: g.Amount, Currency: g.Currency, DueOn: optional(g.DueOn),
 			AccountName: optional(g.AccountName), Saved: optional(g.SavedAmount),
+		})
+	}
+	for _, p := range data.Projects {
+		out.Projects = append(out.Projects, gen.ExportProject{
+			Id: p.ID, Space: gen.SpaceRef{Id: p.SpaceID, Kind: gen.SpaceKind(p.SpaceKind), Name: p.SpaceName},
+			Name: p.Name, StartsOn: optional(p.StartsOn), EndsOn: optional(p.EndsOn),
+			Budget: toProjectBudget(p.BudgetAmount, p.BudgetCurrency), ClosedAt: p.ClosedAt,
+			TransactionIds: nonNil(p.TransactionIDs),
 		})
 	}
 	for _, x := range data.Accounts {

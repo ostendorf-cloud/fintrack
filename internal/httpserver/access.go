@@ -107,8 +107,8 @@ const (
 	computingWaiting = 10
 )
 
-// One statistics, net worth or budget request of a person runs at once, and ten wait: statistics and
-// budgets compute from the counted transactions, net worth from the balances. Each holds a database
+// One statistics, net worth, budget or project request of a person runs at once, and ten wait:
+// statistics, budgets and projects compute from the counted transactions, net worth from the balances. Each holds a database
 // connection: with the two contract or forecast requests a person holds at most three. The queries of a running
 // question take no turn here, so they can hold a fourth for a moment, and the smallest default pool
 // has four.
@@ -128,7 +128,8 @@ type limits struct {
 	// computing bounds how many of these requests of a person run at once: each holds a database
 	// connection while it loads the transactions, and the memory for them until it is done.
 	computing *auth.Gate
-	// statistics bounds the statistics, net worth and budget requests of a person that run at once.
+	// statistics bounds the statistics, net worth, budget and project requests of a person that run at
+	// once.
 	statistics *auth.Gate
 }
 

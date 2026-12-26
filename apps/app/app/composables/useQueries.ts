@@ -371,3 +371,44 @@ export function useConversationQuery(id: MaybeRefOrGetter<string>) {
       body(await $api.GET('/v1/conversations/{id}', { params: { path: { id: toValue(id) } }, signal })),
   })
 }
+
+// Every read about projects is under the root `projects`.
+
+/** The projects of every space of the person with what they cost. */
+export function useProjectsQuery(enabled: MaybeRefOrGetter<boolean> = true) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['projects', 'list'],
+    enabled: () => toValue(enabled),
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(await $api.GET('/v1/projects', { params: { query: { limit, cursor } }, signal })),
+      ),
+  })
+}
+
+export function useProjectQuery(id: MaybeRefOrGetter<string>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['projects', 'one', toValue(id)],
+    query: async ({ signal }) =>
+      body(await $api.GET('/v1/projects/{id}', { params: { path: { id: toValue(id) } }, signal })),
+  })
+}
+
+/** The transactions of a project, newest first, one page at a time. */
+export function useProjectTransactionsQuery(id: MaybeRefOrGetter<string>) {
+  const { $api } = useNuxtApp()
+  return useInfiniteQuery({
+    key: () => ['projects', 'transactions', toValue(id)],
+    initialPageParam: '',
+    query: async ({ pageParam, signal }) =>
+      body(
+        await $api.GET('/v1/projects/{id}/transactions', {
+          params: { path: { id: toValue(id) }, query: { limit: 50, cursor: pageParam || undefined } },
+          signal,
+        }),
+      ),
+    getNextPageParam: (lastPage) => lastPage.next_cursor,
+  })
+}

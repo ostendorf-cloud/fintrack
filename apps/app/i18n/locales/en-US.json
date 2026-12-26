@@ -22,6 +22,7 @@
     "budgets": "Budgets",
     "questions": "Questions",
     "goals": "Savings goals",
+    "projects": "Projects",
     "forecast": "Forecast"
   },
   "userMenu": {
@@ -528,12 +529,13 @@
       "importTooManyRows": "The file has more than 10,000 rows. Export a shorter period from your bank.",
       "categoryInUse": "Transactions or rules use this category. Choose a category that takes over.",
       "categoryFixed": "Transfers and contributions have no subcategories and cannot be deleted.",
-      "limitReached": "The limit is reached. A space holds 200 categories, 200 rules, 200 contracts, 100 budgets and 100 goals, and you can keep 200 conversations with 50 questions each. Delete one you no longer need.",
+      "limitReached": "The limit is reached. A space holds 200 categories, 200 rules, 200 contracts, 100 budgets, 100 goals and 100 projects, and you can keep 200 conversations with 50 questions each. Delete one you no longer need.",
       "budgetExists": "This category already has a budget for this period and currency. Change that one.",
       "aiUnavailable": "The operator of this installation has set up no model, so there are no suggestions and no questions.",
       "aiSwitchedOff": "AI is off for your personal area. Switch it on in the settings.",
       "questionRunning": "A question is still being answered. Wait for it, then ask again.",
-      "goalAccountUsed": "This account already serves another goal. Choose another account."
+      "goalAccountUsed": "This account already serves another goal. Choose another account.",
+      "projectClosed": "This project is closed. Reopen it first."
     }
   },
   "categoryName": {
@@ -1209,6 +1211,112 @@
       "short": "That is not enough.",
       "noForecast": "To judge the goals in {currency}, the forecast needs at least 3 full months of transactions.",
       "open": "Show forecast"
+    }
+  },
+  "projects": {
+    "title": "Projects",
+    "description": "Group spending that belongs together, for example a holiday, and see what it costs.",
+    "create": "Create project",
+    "space": "Projects of",
+    "empty": {
+      "title": "No project yet",
+      "text": "A project adds up the transactions you put into it. Their categories stay."
+    },
+    "open": "Open",
+    "closedList": "Closed",
+    "closed": "Closed",
+    "back": "All projects",
+    "notFound": {
+      "title": "No project here",
+      "text": "It does not exist, or you cannot see it."
+    },
+    "period": {
+      "both": "{from} to {to}",
+      "from": "From {from}",
+      "to": "Until {to}"
+    },
+    "nothingSpent": "Nothing spent yet.",
+    "spent": "spent",
+    "left": "{amount} left of {budget}",
+    "over": "{amount} over {budget}",
+    "byCategory": "By category, {currency}",
+    "noTransactions": "No transaction is in this project.",
+    "choose": "Choose transactions",
+    "change": "Change",
+    "add": "Add to project",
+    "of": "Project:",
+    "notCounted": "Not counted",
+    "takeOut": "Take out",
+    "taken": "The transaction is taken out.",
+    "field": {
+      "name": "Name",
+      "startsOn": "First day",
+      "endsOn": "Last day",
+      "periodHint": "The period only informs. It does not limit what you can add.",
+      "budget": "Budget",
+      "budgetHint": "Leave it empty for a project without a budget.",
+      "currency": "Currency",
+      "currencyHint": "Three letters. Only spending in this currency counts against the budget."
+    },
+    "dialog": {
+      "text": "Name what the spending belongs to.",
+      "editTitle": "Change {name}",
+      "saved": "The project is saved."
+    },
+    "error": {
+      "name": "Enter a name.",
+      "amount": "Enter an amount above zero.",
+      "currency": "Enter three letters, for example EUR.",
+      "period": "The last day is before the first.",
+      "project": "Choose a project."
+    },
+    "closing": {
+      "action": "Close",
+      "done": "The project is closed."
+    },
+    "reopening": {
+      "action": "Reopen",
+      "done": "The project is open again."
+    },
+    "delete": {
+      "action": "Delete",
+      "title": "Delete the project {name}?",
+      "text": "Its transactions stay.",
+      "confirm": "Delete project",
+      "done": "The project is deleted."
+    },
+    "flow": {
+      "title": "Projects of this transaction",
+      "personal": "Your project",
+      "household": "Project of {name}",
+      "none": "No project",
+      "locked": "Its project is closed. Reopen it first.",
+      "saved": "The projects are saved."
+    },
+    "selection": {
+      "row": "Select {name}, {date}",
+      "all": "Select all shown ({count})",
+      "count": "{count} transaction selected | {count} transactions selected",
+      "choose": "Choose a project",
+      "project": "Project",
+      "add": {
+        "title": "Add to project",
+        "submit": "Add",
+        "done": "{count} transaction added to {name}. | {count} transactions added to {name}."
+      },
+      "remove": {
+        "title": "Take out of project",
+        "submit": "Take out",
+        "done": "{count} transaction taken out of {name}. | {count} transactions taken out of {name}."
+      },
+      "moved": "{count} of them was in another project before. | {count} of them were in another project before."
+    },
+    "skipped": {
+      "notVisible": "{count} skipped: it is no longer there. | {count} skipped: they are no longer there.",
+      "notHousehold": "{count} skipped: it is not from a household account. | {count} skipped: they are not from a household account.",
+      "alreadyInProject": "{count} skipped: it was in the project already. | {count} skipped: they were in the project already.",
+      "otherProjectClosed": "{count} skipped: it is in a closed project. | {count} skipped: they are in a closed project.",
+      "notInProject": "{count} skipped: it is not in this project. | {count} skipped: they are not in this project."
     }
   },
   "forecast": {
