@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ostendorf-cloud/fintrack/internal/bankstub"
+	"github.com/ostendorf-cloud/cashflut/internal/bankstub"
 )
 
 func TestHealthcheck(t *testing.T) {

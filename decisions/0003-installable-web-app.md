@@ -7,7 +7,7 @@ date: 2026-12-25
 
 ## Context
 
-People want fintrack on a phone like an app, with a message when a bank consent ends or a sync keeps failing. Every operator runs an installation at an address of their own.
+People want Cashflut on a phone like an app, with a message when a bank consent ends or a sync keeps failing. Every operator runs an installation at an address of their own.
 
 ## Options
 

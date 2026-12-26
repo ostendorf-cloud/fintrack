@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Account } from '@fintrack/api-client'
+import type { Account } from '@cashflut/api-client'
 
 // Sets what an account without a bank connection holds today.
 const props = defineProps<{ account: Account }>()

@@ -13,7 +13,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/ostendorf-cloud/fintrack/internal/secret"
+	"github.com/ostendorf-cloud/cashflut/internal/secret"
 )
 
 // KeySize is the size of the key in bytes.

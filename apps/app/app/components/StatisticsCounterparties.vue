@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Schemas } from '@fintrack/api-client'
+import type { Schemas } from '@cashflut/api-client'
 
 // The counterparties with the most spending in the chosen month.
 const props = defineProps<{

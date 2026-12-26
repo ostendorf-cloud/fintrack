@@ -9,7 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/ostendorf-cloud/fintrack/internal/push"
+	"github.com/ostendorf-cloud/cashflut/internal/push"
 )
 
 func TestPublicAddress(t *testing.T) {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { BankConnection } from '@fintrack/api-client'
+import type { BankConnection } from '@cashflut/api-client'
 
 /** When the next sync of a connection is possible, or null when it is possible now. */
 export function syncBlockedUntil(connection: BankConnection, now: number): string | null {

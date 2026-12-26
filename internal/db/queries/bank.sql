@@ -173,7 +173,7 @@ LIMIT @max_rows;
 
 -- name: ListIdleConnections :many
 -- Without a person: the active connections that had no sync for a while, and whose they are.
-SELECT id::uuid AS id, user_id::uuid AS user_id FROM fintrack_idle_connections(@idle_seconds::integer);
+SELECT id::uuid AS id, user_id::uuid AS user_id FROM cashflut_idle_connections(@idle_seconds::integer);
 
 -- name: ListLatestRuns :many
 SELECT DISTINCT ON (bank_connection_id) bank_connection_id, state, error_code, inserted, finished_at
@@ -183,7 +183,7 @@ ORDER BY bank_connection_id, created_at DESC, id DESC
 LIMIT 200;
 
 -- name: ClaimSyncRun :one
-SELECT id::uuid AS id, user_id::uuid AS user_id FROM fintrack_claim_sync_run(@lease_seconds::integer);
+SELECT id::uuid AS id, user_id::uuid AS user_id FROM cashflut_claim_sync_run(@lease_seconds::integer);
 
 -- name: GetSyncRun :one
 SELECT bank_connection_id FROM sync_runs WHERE user_id = @user_id AND id = @id AND state = 'running';

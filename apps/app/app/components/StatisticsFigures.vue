@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Schemas } from '@fintrack/api-client'
+import type { Schemas } from '@cashflut/api-client'
 
 // The figures of the chosen month. Each one opens its list, the savings rate the one of what is left.
 const props = defineProps<{

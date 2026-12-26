@@ -15,8 +15,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
-	"github.com/ostendorf-cloud/fintrack/internal/bankstub"
+	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
+	"github.com/ostendorf-cloud/cashflut/internal/bankstub"
 )
 
 func today() string { return time.Now().UTC().Format(time.DateOnly) }

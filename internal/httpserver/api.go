@@ -10,16 +10,16 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ostendorf-cloud/fintrack/internal/account"
-	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
-	"github.com/ostendorf-cloud/fintrack/internal/bank"
-	"github.com/ostendorf-cloud/fintrack/internal/connection"
-	"github.com/ostendorf-cloud/fintrack/internal/db"
-	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
-	"github.com/ostendorf-cloud/fintrack/internal/fault"
-	"github.com/ostendorf-cloud/fintrack/internal/household"
-	"github.com/ostendorf-cloud/fintrack/internal/page"
-	"github.com/ostendorf-cloud/fintrack/internal/secret"
+	"github.com/ostendorf-cloud/cashflut/internal/account"
+	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
+	"github.com/ostendorf-cloud/cashflut/internal/bank"
+	"github.com/ostendorf-cloud/cashflut/internal/connection"
+	"github.com/ostendorf-cloud/cashflut/internal/db"
+	"github.com/ostendorf-cloud/cashflut/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/cashflut/internal/fault"
+	"github.com/ostendorf-cloud/cashflut/internal/household"
+	"github.com/ostendorf-cloud/cashflut/internal/page"
+	"github.com/ostendorf-cloud/cashflut/internal/secret"
 )
 
 // api implements the operations of the contract. A refusal is an error, which responseError turns

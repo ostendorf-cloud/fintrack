@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
-	"github.com/ostendorf-cloud/fintrack/internal/bankstub"
-	"github.com/ostendorf-cloud/fintrack/internal/connection"
+	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
+	"github.com/ostendorf-cloud/cashflut/internal/bankstub"
+	"github.com/ostendorf-cloud/cashflut/internal/connection"
 )
 
 // hoursPass moves every run back, as if this many hours had passed since.

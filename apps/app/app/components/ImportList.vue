@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Import } from '@fintrack/api-client'
+import type { Import } from '@cashflut/api-client'
 
 // The imported files of an account, newest first. Each can be taken back.
 const props = defineProps<{ accountId: string }>()

@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ostendorf-cloud/fintrack/internal/fault"
+	"github.com/ostendorf-cloud/cashflut/internal/fault"
 )
 
 // The limits of a file.

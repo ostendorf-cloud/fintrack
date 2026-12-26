@@ -9,14 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ostendorf-cloud/fintrack/internal/telemetry"
+	"github.com/ostendorf-cloud/cashflut/internal/telemetry"
 )
 
 // The tests set OTEL_* in the environment of the process, so they are not parallel.
 
 func setup(t *testing.T) telemetry.Telemetry {
 	t.Helper()
-	tel, err := telemetry.Setup(t.Context(), os.LookupEnv, "fintrack")
+	tel, err := telemetry.Setup(t.Context(), os.LookupEnv, "cashflut")
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
@@ -50,7 +50,7 @@ func TestServiceName(t *testing.T) {
 		env  string
 		want string
 	}{
-		{"the default", "", `service_name="fintrack"`},
+		{"the default", "", `service_name="cashflut"`},
 		{"OTEL_SERVICE_NAME replaces it", "other", `service_name="other"`},
 	}
 	for _, tt := range tests {
@@ -76,7 +76,7 @@ func TestServiceName(t *testing.T) {
 
 func TestMalformedResourceAttributesAreAnError(t *testing.T) {
 	t.Setenv("OTEL_RESOURCE_ATTRIBUTES", "no-value")
-	if _, err := telemetry.Setup(t.Context(), os.LookupEnv, "fintrack"); err == nil {
+	if _, err := telemetry.Setup(t.Context(), os.LookupEnv, "cashflut"); err == nil {
 		t.Error("Setup succeeded, want an error")
 	}
 }

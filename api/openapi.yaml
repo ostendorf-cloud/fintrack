@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Elastic-2.0
 openapi: "3.1.0"
 info:
-  title: "fintrack API"
+  title: "Cashflut API"
   version: "0.0.0"
-  description: "fintrack shows the bank accounts of admitted people and of their household.\n\nEvery route except the sign-in needs the session cookie. A writing request also names the origin of the web app. An object of another person answers 404, the same as one that does not exist.\n\nAmounts and percentages are decimal strings."
+  description: "Cashflut shows the bank accounts of admitted people and of their household.\n\nEvery route except the sign-in needs the session cookie. A writing request also names the origin of the web app. An object of another person answers 404, the same as one that does not exist.\n\nAmounts and percentages are decimal strings."
   license:
     name: "Elastic-2.0"
     identifier: "Elastic-2.0"
@@ -2180,7 +2180,7 @@ components:
     session:
       type: "apiKey"
       in: "cookie"
-      name: "__Host-fintrack_session"
+      name: "__Host-cashflut_session"
       description: "The cookie of a signed-in person."
   parameters:
     Limit:
@@ -2538,7 +2538,7 @@ components:
           examples: ["01970000-0000-7000-8000-000000000001"]
     ConnectionState:
       type: "string"
-      description: "pending: no consent yet. active: fintrack can read. expired: the consent ended. revoked: the bank closed it."
+      description: "pending: no consent yet. active: Cashflut can read. expired: the consent ended. revoked: the bank closed it."
       enum: ["pending", "active", "expired", "revoked"]
     SyncState:
       type: "string"

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { Language } from '@fintrack/api-client'
+import type { Language } from '@cashflut/api-client'
 
 /**
  * The switch "Notify me on this device". The browser asks for the permission only after the person

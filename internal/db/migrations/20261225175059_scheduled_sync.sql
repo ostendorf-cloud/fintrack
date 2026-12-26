@@ -26,11 +26,11 @@ CREATE INDEX pending_transactions_account_idx ON pending_transactions (account_i
 ALTER TABLE pending_transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE pending_transactions FORCE ROW LEVEL SECURITY;
 CREATE POLICY member ON pending_transactions
-    USING (space_id IN (SELECT fintrack_current_spaces())) WITH CHECK (space_id IN (SELECT fintrack_current_spaces()));
+    USING (space_id IN (SELECT cashflut_current_spaces())) WITH CHECK (space_id IN (SELECT cashflut_current_spaces()));
 
 -- The schedule knows no person. It learns only which active connections had no sync for a while and
 -- whose they are, and does the rest under row-level security.
-CREATE FUNCTION fintrack_idle_connections(p_idle_seconds integer)
+CREATE FUNCTION cashflut_idle_connections(p_idle_seconds integer)
 RETURNS TABLE (id uuid, user_id uuid)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public
 AS $$
@@ -49,11 +49,11 @@ AS $$
     ORDER BY latest.created_at NULLS FIRST, c.id
     LIMIT 100
 $$;
-REVOKE ALL ON FUNCTION fintrack_idle_connections(integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION fintrack_idle_connections(integer) TO fintrack_app;
+REVOKE ALL ON FUNCTION cashflut_idle_connections(integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION cashflut_idle_connections(integer) TO cashflut_app;
 
 -- +goose Down
 
-DROP FUNCTION fintrack_idle_connections(integer);
+DROP FUNCTION cashflut_idle_connections(integer);
 DROP TABLE pending_transactions;
 ALTER TABLE sync_runs DROP COLUMN scheduled;

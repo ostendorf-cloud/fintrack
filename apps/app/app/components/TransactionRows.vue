@@ -13,7 +13,7 @@
     }
   "
 >
-import type { Transaction } from '@fintrack/api-client'
+import type { Transaction } from '@cashflut/api-client'
 
 // Transactions, newest first, with the button that loads the next page. The label names the list. A
 // row that did not come from a bank says so. With `editable`, a row entered by hand can be changed

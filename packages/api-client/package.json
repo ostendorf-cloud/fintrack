@@ -1,5 +1,5 @@
 {
-  "name": "@fintrack/api-client",
+  "name": "@cashflut/api-client",
   "version": "0.0.0",
   "private": true,
   "type": "module",

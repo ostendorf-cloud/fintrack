@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { PendingTransaction } from '@fintrack/api-client'
+import type { PendingTransaction } from '@cashflut/api-client'
 
 // What the banks have announced and not booked. Without entries and without a failed read there is
 // no section.

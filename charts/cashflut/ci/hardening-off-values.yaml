@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Elastic-2.0
+# The container hardening switched off, with contexts of the operator.
+publicUrl: "https://api.example.com"
+appUrl: "https://app.example.com"
+api:
+  hardeningEnabled: false
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    fsGroup: 65532
+  securityContext:
+    readOnlyRootFilesystem: true
+  oidcIssuer: "https://id.example.com"
+  oidcClientId: "cashflut"
+  allowedEmails:
+    - user@example.com
+  databaseUrlSecretName: "cashflut-database"
+  oidcClientSecretName: "cashflut-oidc"
+  encryptionKeySecretName: "cashflut-key"
+migrate:
+  databaseUrlSecretName: "cashflut-database-owner"
+app:
+  hardeningEnabled: false
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+  securityContext:
+    readOnlyRootFilesystem: true

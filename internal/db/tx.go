@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/cashflut/internal/db/sqlcgen"
 )
 
 // InTx runs fn in one transaction without a person: for the global tables only. A query on a table
@@ -70,7 +70,7 @@ WHERE r.rolname = current_user`).Scan(&super, &bypass, &owns)
 		return fmt.Errorf("read the database role: %w", err)
 	}
 	if super || bypass || owns {
-		return errors.New("the database role of the server must not be a superuser, have BYPASSRLS or own tables: use the role fintrack_app")
+		return errors.New("the database role of the server must not be a superuser, have BYPASSRLS or own tables: use the role cashflut_app")
 	}
 	return nil
 }

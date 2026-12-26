@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Account } from '@fintrack/api-client'
+import type { Account } from '@cashflut/api-client'
 
 // Where an account belongs: the household with the shares, or the way into it.
 const props = defineProps<{ account: Account }>()

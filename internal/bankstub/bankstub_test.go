@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/ostendorf-cloud/fintrack/internal/bankstub"
+	"github.com/ostendorf-cloud/cashflut/internal/bankstub"
 )
 
 func TestRejectsMalformedToken(t *testing.T) {

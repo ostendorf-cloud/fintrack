@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Transaction } from '@fintrack/api-client'
+import type { Transaction } from '@cashflut/api-client'
 
 // Correcting the category of one transaction, then the offer to make a rule of it. The page keeps
 // it outside its list: a corrected row may leave a filtered list while the offer is open.

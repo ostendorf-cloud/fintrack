@@ -48,7 +48,7 @@ from urllib.parse import quote
 
 REGISTRY = "ghcr.io"
 # The project name, which the chart and every image carry.
-PROJECT = "fintrack"
+PROJECT = "cashflut"
 # The one chart of the repository.
 CHART = PROJECT
 # The images: the Containerfile and the name in the registry. The stubs are never published.

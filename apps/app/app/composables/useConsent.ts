@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { Language } from '@fintrack/api-client'
+import type { Language } from '@cashflut/api-client'
 
 /** Starts the consent of a connection and leaves for the page of the bank. */
 export function useConsent() {

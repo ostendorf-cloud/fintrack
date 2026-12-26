@@ -3,7 +3,7 @@
 // Says when a new version is there. Nuxt would reload at the next change of the address, also at one
 // that a search field makes while somebody types.
 export default defineNuxtPlugin({
-  name: 'fintrack-update',
+  name: 'cashflut-update',
   setup(nuxtApp) {
     const ready = useState('update-ready', () => false)
     const router = useRouter()

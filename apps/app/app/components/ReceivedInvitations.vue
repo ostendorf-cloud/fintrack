@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { ReceivedInvitation } from '@fintrack/api-client'
+import type { ReceivedInvitation } from '@cashflut/api-client'
 
 // The invitations to the person, with accept and decline.
 defineProps<{ items: ReceivedInvitation[] }>()

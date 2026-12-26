@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { Category } from '@fintrack/api-client'
+import type { Category } from '@cashflut/api-client'
 
 /** The categories of the spaces of the person, with their names in the active language. */
 export function useCategories() {

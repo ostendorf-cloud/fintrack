@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { BankApplication } from '@fintrack/api-client'
+import type { BankApplication } from '@cashflut/api-client'
 
 // The application at Enable Banking: the steps that lead to one, or the one that is stored. The
 // private key is read in the browser, sent once and never kept or shown.

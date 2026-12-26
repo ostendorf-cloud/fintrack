@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-// The service worker of fintrack. It does one thing: it shows the notification of a web push and
+// The service worker of Cashflut. It does one thing: it shows the notification of a web push and
 // opens the page Bank access on a click. It keeps nothing and answers no request of the app. The
 // only file it reads is push-texts.json, the texts in each language, which `task generate:web-push`
 // writes from the message files of the app.
@@ -20,11 +20,11 @@ function buildNotification(payload, texts, base = '/') {
   const locale = pickLocale(payload && payload.locale, texts)
   const text = texts && texts[locale] ? texts[locale][kind] : undefined
   return {
-    title: 'fintrack',
+    title: 'Cashflut',
     options: {
       ...(text ? { body: text } : {}),
       // One notification per kind: a newer one replaces an older one.
-      tag: kind || 'fintrack',
+      tag: kind || 'cashflut',
       lang: locale,
       icon: base + 'icons/icon-192.png',
       data: { url: base + locale + '/bank-access' },

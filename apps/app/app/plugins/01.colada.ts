@@ -4,7 +4,7 @@ import { PiniaColada } from '@pinia/colada'
 
 // Server data goes through Pinia Colada. Pinia holds client state only.
 export default defineNuxtPlugin({
-  name: 'fintrack-colada',
+  name: 'cashflut-colada',
   dependsOn: ['pinia'],
   setup(nuxtApp) {
     nuxtApp.vueApp.use(PiniaColada, {

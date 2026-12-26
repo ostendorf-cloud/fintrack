@@ -58,8 +58,8 @@ func TestInstanceURL(t *testing.T) {
 		},
 		{
 			"socket directory",
-			"postgres://fintrack@/postgres?host=%2Ftmp%2Fpg&port=5432&sslmode=disable",
-			"postgres://fintrack@/t_1?host=%2Ftmp%2Fpg&port=5432&sslmode=disable",
+			"postgres://cashflut@/postgres?host=%2Ftmp%2Fpg&port=5432&sslmode=disable",
+			"postgres://cashflut@/t_1?host=%2Ftmp%2Fpg&port=5432&sslmode=disable",
 		},
 		{
 			"database named in the query",

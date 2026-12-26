@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/ostendorf-cloud/fintrack/internal/auth"
+	"github.com/ostendorf-cloud/cashflut/internal/auth"
 )
 
 func TestGate(t *testing.T) {

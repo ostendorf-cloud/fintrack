@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ostendorf-cloud/fintrack/internal/seal"
-	"github.com/ostendorf-cloud/fintrack/internal/secret"
+	"github.com/ostendorf-cloud/cashflut/internal/seal"
+	"github.com/ostendorf-cloud/cashflut/internal/secret"
 )
 
 // The defaults of the settings of the service.

@@ -15,8 +15,8 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
-	"github.com/ostendorf-cloud/fintrack/internal/db"
-	"github.com/ostendorf-cloud/fintrack/internal/db/dbtest"
+	"github.com/ostendorf-cloud/cashflut/internal/db"
+	"github.com/ostendorf-cloud/cashflut/internal/db/dbtest"
 )
 
 // rows fills the tables of the base migration.

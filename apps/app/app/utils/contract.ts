@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { Account, Contract, ContractSuggestion, Schemas } from '@fintrack/api-client'
+import type { Account, Contract, ContractSuggestion, Schemas } from '@cashflut/api-client'
 import { amountInput, parseEnteredAmount } from './amount'
 import { normalizeIban } from './entry'
 import { messageKey } from './message-key'

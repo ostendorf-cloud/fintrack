@@ -1,0 +1,40 @@
+{{- /* SPDX-License-Identifier: Elastic-2.0 */ -}}
+{{- /*
+The health check subcommand of the image calls /healthz at the address it listens on. Pointed at the Service it checks the
+Service. The image has no shell and no curl.
+*/}}
+{{- $values := .Values.api }}
+{{- $ctx := dict "root" . "component" "test" }}
+{{- $service := include "cashflut.componentName" (dict "root" . "component" "api") }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "cashflut.componentName" $ctx }}
+  labels:
+    {{- include "cashflut.labels" $ctx | nindent 4 }}
+  annotations:
+    {{- include "cashflut.annotations" (dict "root" . "extra" (dict "helm.sh/hook" "test" "helm.sh/hook-delete-policy" "before-hook-creation")) | nindent 4 }}
+spec:
+  # A Service takes a moment to route to a new pod, so a failed check runs again. A real failure ends at the timeout of `helm test`.
+  restartPolicy: OnFailure
+  automountServiceAccountToken: false
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with include "cashflut.podSecurityContext" $values }}
+  securityContext:
+    {{- . | nindent 4 }}
+  {{- end }}
+  containers:
+    - name: healthcheck
+      image: {{ include "cashflut.image" (dict "root" . "values" $values) | quote }}
+      imagePullPolicy: {{ $values.imagePullPolicy }}
+      args: ["healthcheck"]
+      {{- with include "cashflut.securityContext" $values }}
+      securityContext:
+        {{- . | nindent 8 }}
+      {{- end }}
+      env:
+        - name: CASHFLUT_LISTEN_ADDR
+          value: {{ printf "%s:%d" $service (int $values.servicePort) | quote }}

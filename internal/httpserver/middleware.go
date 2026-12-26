@@ -13,7 +13,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
+	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
 )
 
 const headerRequestID = "X-Request-ID"

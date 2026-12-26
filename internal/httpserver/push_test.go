@@ -10,11 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ostendorf-cloud/fintrack/internal/api/gen"
-	"github.com/ostendorf-cloud/fintrack/internal/bankstub"
-	"github.com/ostendorf-cloud/fintrack/internal/push"
-	"github.com/ostendorf-cloud/fintrack/internal/push/pushtest"
-	"github.com/ostendorf-cloud/fintrack/internal/secret"
+	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
+	"github.com/ostendorf-cloud/cashflut/internal/bankstub"
+	"github.com/ostendorf-cloud/cashflut/internal/push"
+	"github.com/ostendorf-cloud/cashflut/internal/push/pushtest"
+	"github.com/ostendorf-cloud/cashflut/internal/secret"
 )
 
 // withPush switches push on against a fake push service. It returns the service and the options, so

@@ -41,7 +41,7 @@ func (q *Queries) ActivateConnection(ctx context.Context, arg ActivateConnection
 }
 
 const claimSyncRun = `-- name: ClaimSyncRun :one
-SELECT id::uuid AS id, user_id::uuid AS user_id FROM fintrack_claim_sync_run($1::integer)
+SELECT id::uuid AS id, user_id::uuid AS user_id FROM cashflut_claim_sync_run($1::integer)
 `
 
 type ClaimSyncRunRow struct {
@@ -666,7 +666,7 @@ func (q *Queries) ListConnections(ctx context.Context, arg ListConnectionsParams
 }
 
 const listIdleConnections = `-- name: ListIdleConnections :many
-SELECT id::uuid AS id, user_id::uuid AS user_id FROM fintrack_idle_connections($1::integer)
+SELECT id::uuid AS id, user_id::uuid AS user_id FROM cashflut_idle_connections($1::integer)
 `
 
 type ListIdleConnectionsRow struct {

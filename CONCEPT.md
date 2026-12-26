@@ -1,8 +1,10 @@
-# Concept of fintrack
+# Concept of Cashflut
 
 ## Purpose
 
-fintrack shows the money of a person and of their household in one place: bank accounts, balances and transactions, on a server the person or someone they trust runs.
+Cashflut shows the money of a person and of their household in one place: bank accounts, balances and transactions, on a server the person or someone they trust runs.
+
+The name plays with the ebb and flow of money on an account and with cash flow.
 
 ## Users
 
@@ -13,12 +15,12 @@ The people the operator admits by email address: the operator, their partner, a 
 - A person signs in and gets a personal space.
 - People form a household. A member invites another by address. A person is in at most one household.
 - Each person registers an own application at Enable Banking and connects their banks with it.
-- fintrack reads accounts, balances, and booked and pending transactions.
-- fintrack reads the banks on a schedule and when a person asks.
+- Cashflut reads accounts, balances, and booked and pending transactions.
+- Cashflut reads the banks on a schedule and when a person asks.
 - The manager of an account imports its CAMT.053 and CSV files and can take a whole import back.
 - A person keeps an account by hand, for example cash, and enters its transactions and balance.
-- fintrack suggests subscriptions and contracts from recurring outgoing payments, and a person confirms, rejects or adds them.
-- fintrack shows the payments expected until the end of the month and the fixed costs per month and year, for a person and for the household.
+- Cashflut suggests subscriptions and contracts from recurring outgoing payments, and a person confirms, rejects or adds them.
+- Cashflut shows the payments expected until the end of the month and the fixed costs per month and year, for a person and for the household.
 - A person downloads their accounts and transactions as CSV and their data as JSON.
 - The web app installs on a phone or computer.
 - A person switches push on per device. A message goes out when a consent ends within 14 days, or when the last 3 syncs of a connection failed and none succeeded for 24 hours.
@@ -30,8 +32,8 @@ The people the operator admits by email address: the operator, their partner, a 
 ## What it does not do
 
 - No shared bank application of the operator: the free access of Enable Banking covers only accounts of the person who registered the application.
-- No open registration: the operator decides who gets in, and fintrack is not a public service.
-- No payments: fintrack only reads.
+- No open registration: the operator decides who gets in, and Cashflut is not a public service.
+- No payments: Cashflut only reads.
 - No model other than the one the operator sets: transactions are private.
 - No visitor statistics: nobody needs them for a private tool.
 - No email: an invitation shows up after sign-in.

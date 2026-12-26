@@ -11,7 +11,7 @@ import (
 
 	eb "github.com/ostendorf-cloud/enablebanking-go"
 
-	"github.com/ostendorf-cloud/fintrack/internal/bank"
+	"github.com/ostendorf-cloud/cashflut/internal/bank"
 )
 
 // mapError turns an error of the library into one of this module. The library error is never

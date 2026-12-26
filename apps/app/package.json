@@ -1,10 +1,10 @@
 {
-  "name": "@fintrack/app",
+  "name": "@cashflut/app",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@fintrack/api-client": "workspace:*",
+    "@cashflut/api-client": "workspace:*",
     "@lucide/vue": "1.93.0",
     "@nuxtjs/i18n": "10.8.0",
     "@ostendorf-cloud/ui": "0.3.1",

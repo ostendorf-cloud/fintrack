@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	privatePrefix = "fintrack-test-pg-"
+	privatePrefix = "cashflut-test-pg-"
 	// The port only names the socket file, the server listens on no address.
 	privatePort = "5432"
 	// maxSocketPath is the longest path of a Unix socket on macOS. Linux
@@ -46,7 +46,7 @@ func startPrivate(ctx context.Context, engine string) (*instance, error) {
 	}
 	data, log := filepath.Join(dir, "data"), filepath.Join(dir, "log")
 
-	out, err := exec.CommandContext(ctx, initdb, "-D", data, "-U", "fintrack", "--auth=trust", "--no-sync", //nolint:gosec // The program of the developer's PATH.
+	out, err := exec.CommandContext(ctx, initdb, "-D", data, "-U", "cashflut", "--auth=trust", "--no-sync", //nolint:gosec // The program of the developer's PATH.
 		"--encoding=UTF8", "--locale-provider=builtin", "--locale=C.UTF-8").CombinedOutput()
 	if err != nil {
 		_ = os.RemoveAll(dir)
@@ -67,7 +67,7 @@ func startPrivate(ctx context.Context, engine string) (*instance, error) {
 	return &instance{
 		admin: &url.URL{
 			Scheme:   "postgres",
-			User:     url.User("fintrack"),
+			User:     url.User("cashflut"),
 			Path:     "/postgres",
 			RawQuery: socketQuery(dir),
 		},

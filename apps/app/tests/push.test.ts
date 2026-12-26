@@ -87,19 +87,19 @@ describe('the switch', () => {
 
 describe('the service worker', () => {
   it.each([
-    ['consent_ending', 'en-US', 'A bank consent ends soon. Renew it in fintrack.'],
-    ['consent_ending', 'de-DE', 'Eine Bank-Zustimmung endet bald. Erneuere sie in fintrack.'],
-    ['sync_failing', 'en-US', 'A bank sync keeps failing. See what is wrong in fintrack.'],
-    ['sync_failing', 'de-DE', 'Ein Bankabruf schlägt wiederholt fehl. Sieh in fintrack nach.'],
+    ['consent_ending', 'en-US', 'A bank consent ends soon. Renew it in Cashflut.'],
+    ['consent_ending', 'de-DE', 'Eine Bank-Zustimmung endet bald. Erneuere sie in Cashflut.'],
+    ['sync_failing', 'en-US', 'A bank sync keeps failing. See what is wrong in Cashflut.'],
+    ['sync_failing', 'de-DE', 'Ein Bankabruf schlägt wiederholt fehl. Sieh in Cashflut nach.'],
   ])('shows %s in %s', (kind, locale, body) => {
     const note = buildNotification({ kind, locale }, texts, '/money/')
-    expect(note.title).toBe('fintrack')
+    expect(note.title).toBe('Cashflut')
     expect(note.options).toMatchObject({ body, tag: kind, data: { url: `/money/${locale}/bank-access` } })
   })
 
   it('says only the name of the app without the texts', () => {
     const note = buildNotification({ kind: 'sync_failing', locale: 'de-DE' }, null)
-    expect(note.title).toBe('fintrack')
+    expect(note.title).toBe('Cashflut')
     expect(note.options.body).toBeUndefined()
   })
 

@@ -17,11 +17,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/ostendorf-cloud/fintrack/internal/db/dbtest"
-	"github.com/ostendorf-cloud/fintrack/internal/fault"
-	"github.com/ostendorf-cloud/fintrack/internal/push"
-	"github.com/ostendorf-cloud/fintrack/internal/push/pushtest"
-	"github.com/ostendorf-cloud/fintrack/internal/secret"
+	"github.com/ostendorf-cloud/cashflut/internal/db/dbtest"
+	"github.com/ostendorf-cloud/cashflut/internal/fault"
+	"github.com/ostendorf-cloud/cashflut/internal/push"
+	"github.com/ostendorf-cloud/cashflut/internal/push/pushtest"
+	"github.com/ostendorf-cloud/cashflut/internal/secret"
 )
 
 func TestMain(m *testing.M) { os.Exit(dbtest.Run(m)) }

@@ -35,6 +35,6 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/ostendorf-cloud/fintrack
+        - github.com/ostendorf-cloud/cashflut
   exclusions:
     generated: strict

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Contract, ContractRejection, ContractSuggestion } from '@fintrack/api-client'
+import type { Contract, ContractRejection, ContractSuggestion } from '@cashflut/api-client'
 
 const { t } = useI18n()
 const route = useRoute()

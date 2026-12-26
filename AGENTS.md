@@ -1,10 +1,10 @@
-# fintrack
+# Cashflut
 
 The skills apply and are not repeated here.
 
 Ask the user by the skill `ask-user`: through the question tool, not as text at the end of a message. A run without a person returns the question and does not guess.
 
-fintrack is a self-hosted, source available finance overview for admitted people. `CONCEPT.md` says what it does and what it leaves out.
+Cashflut is a self-hosted, source available finance overview for admitted people. `CONCEPT.md` says what it does and what it leaves out.
 
 ## Commands
 
@@ -22,7 +22,7 @@ A feature changes every component it touches.
 - Server: `cmd/` only wires, the code is in `internal/`.
 - Migrations and queries: `internal/db/migrations/`, `internal/db/queries/`.
 - Web app: `apps/app`, texts in both `i18n/locales` files.
-- Chart: `charts/fintrack`. A new setting also goes into the chart.
+- Chart: `charts/cashflut`. A new setting also goes into the chart.
 - Docs: `docs/` in English and `docs/de/` in German, the site that shows them in `apps/docs`.
 - Compose: `compose.yaml`, images in `build/`.
 - Tests: Go tests beside the code, web tests in `apps/app/tests` and `apps/app/e2e`, script tests in `tests/`.

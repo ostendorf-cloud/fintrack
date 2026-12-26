@@ -20,16 +20,16 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/ostendorf-cloud/fintrack/internal/account"
-	"github.com/ostendorf-cloud/fintrack/internal/bank"
-	"github.com/ostendorf-cloud/fintrack/internal/category"
-	"github.com/ostendorf-cloud/fintrack/internal/connection"
-	"github.com/ostendorf-cloud/fintrack/internal/db"
-	"github.com/ostendorf-cloud/fintrack/internal/db/sqlcgen"
-	"github.com/ostendorf-cloud/fintrack/internal/events"
-	"github.com/ostendorf-cloud/fintrack/internal/metrics"
-	"github.com/ostendorf-cloud/fintrack/internal/seal"
-	"github.com/ostendorf-cloud/fintrack/internal/secret"
+	"github.com/ostendorf-cloud/cashflut/internal/account"
+	"github.com/ostendorf-cloud/cashflut/internal/bank"
+	"github.com/ostendorf-cloud/cashflut/internal/category"
+	"github.com/ostendorf-cloud/cashflut/internal/connection"
+	"github.com/ostendorf-cloud/cashflut/internal/db"
+	"github.com/ostendorf-cloud/cashflut/internal/db/sqlcgen"
+	"github.com/ostendorf-cloud/cashflut/internal/events"
+	"github.com/ostendorf-cloud/cashflut/internal/metrics"
+	"github.com/ostendorf-cloud/cashflut/internal/seal"
+	"github.com/ostendorf-cloud/cashflut/internal/secret"
 )
 
 const (
@@ -203,7 +203,7 @@ func (w *Worker) finish(ctx context.Context, r run, code, connectionState string
 	})
 }
 
-// errBank marks a failed request to a bank, so that it is told apart from a fault of fintrack.
+// errBank marks a failed request to a bank, so that it is told apart from a fault of Cashflut.
 var errBank = errors.New("the bank request failed")
 
 func fromBank(err error) error { return fmt.Errorf("%w: %w", errBank, err) }

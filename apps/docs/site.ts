@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 // The name of the product. app.config.ts and the root page take it from here.
-export const productName = 'fintrack'
+export const productName = 'Cashflut'
 
 // The public address of the documentation site, with its path. Canonical links, hreflang and the
 // pages of the sitemap carry it. The image is built once with a placeholder of the file server,

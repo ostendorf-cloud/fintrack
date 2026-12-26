@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import { createApiClient } from '@fintrack/api-client'
+import { createApiClient } from '@cashflut/api-client'
 
 // Loads /config.json before the app starts and builds the API client from it.
 export default defineNuxtPlugin({
-  name: 'fintrack-settings',
+  name: 'cashflut-settings',
   async setup(nuxtApp) {
     let settings: RuntimeSettings
     try {

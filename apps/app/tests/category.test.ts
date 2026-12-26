@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import type { Category, Transaction } from '@fintrack/api-client'
+import type { Category, Transaction } from '@cashflut/api-client'
 import de from '../i18n/locales/de-DE.json'
 import en from '../i18n/locales/en-US.json'
 import { categoryLabel, categoryNameKey, categoryOptions, draftRule } from '../app/utils/category'

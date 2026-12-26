@@ -3,7 +3,7 @@
 // The subscription of this device, apart from any component. It belongs to the person who made it:
 // when somebody else is signed in, or the person signs out, it must not stay.
 
-import { ApiError, type ApiClient, type Language } from '@fintrack/api-client'
+import { ApiError, type ApiClient, type Language } from '@cashflut/api-client'
 import { readStored, subscriptionBody, writeStored } from './push'
 
 /** The storage of the browser, or undefined when it is blocked. */

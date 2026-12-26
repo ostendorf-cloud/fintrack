@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Category, Schemas } from '@fintrack/api-client'
+import type { Category, Schemas } from '@cashflut/api-client'
 
 const { t } = useI18n()
 const notify = useNotify()
