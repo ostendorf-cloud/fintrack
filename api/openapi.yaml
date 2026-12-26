@@ -48,6 +48,8 @@ tags:
     description: "The return from a bank."
   - name: "events"
     description: "Live updates."
+  - name: "ai"
+    description: "Category suggestions of the model that the operator runs."
 paths:
   "/v1/me":
     get:
@@ -1553,6 +1555,83 @@ paths:
           $ref: "#/components/responses/Problem"
         "404":
           $ref: "#/components/responses/Problem"
+  "/v1/ai":
+    get:
+      operationId: "getAiStatus"
+      tags: ["ai"]
+      summary: "What the model does for the signed-in person"
+      description: "Whether the installation has a model, how many tokens it used today and whether AI is on for the own spaces. It answers also while no model is set up."
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AiStatus"
+        "401":
+          $ref: "#/components/responses/Problem"
+  "/v1/spaces/{id}/ai":
+    put:
+      operationId: "setAiEnabled"
+      tags: ["ai"]
+      summary: "Switch the suggestions of a space on or off"
+      description: "Any member may change the switch of a household. Switching on answers ai_unavailable while no model is set up. Switching off removes the suggestions of the space."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/AiSpaceInput"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AiSpace"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  "/v1/transactions/{id}/category-suggestion":
+    delete:
+      operationId: "dismissCategorySuggestion"
+      tags: ["ai"]
+      summary: "Dismiss a suggestion"
+      description: "Removes the suggested category. The model is not asked for this transaction again. To accept a suggestion, set the category."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      responses:
+        "204":
+          description: "Done."
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
   "/v1/contracts":
     get:
       operationId: "listContracts"
@@ -2343,7 +2422,7 @@ components:
     ProblemCode:
       type: "string"
       description: "The stable name of an error."
-      enum: ["invalid_request", "unauthenticated", "forbidden", "not_found", "method_not_allowed", "too_large", "rate_limited", "internal", "unavailable", "household_exists", "account_already_in_household", "account_connected", "not_manager", "shares_exceed", "application_exists", "application_in_use", "application_missing", "application_rejected", "connection_not_active", "sync_limit_reached", "bank_unavailable", "bank_rate_limited", "account_exists", "transaction_not_manual", "preview_changed", "import_unreadable", "import_wrong_account", "import_too_many_rows", "category_in_use", "category_fixed", "limit_reached", "budget_exists"]
+      enum: ["invalid_request", "unauthenticated", "forbidden", "not_found", "method_not_allowed", "too_large", "rate_limited", "internal", "unavailable", "household_exists", "account_already_in_household", "account_connected", "not_manager", "shares_exceed", "application_exists", "application_in_use", "application_missing", "application_rejected", "connection_not_active", "sync_limit_reached", "bank_unavailable", "bank_rate_limited", "account_exists", "transaction_not_manual", "preview_changed", "import_unreadable", "import_wrong_account", "import_too_many_rows", "category_in_use", "category_fixed", "limit_reached", "budget_exists", "ai_unavailable"]
     Problem:
       type: "object"
       description: "An error, as application/problem+json."
@@ -2957,7 +3036,7 @@ components:
     Transaction:
       type: "object"
       description: "A booked transaction."
-      required: ["id", "account_id", "account_name", "space_id", "booking_date", "value_date", "amount", "currency", "counterparty_name", "counterparty_iban", "purpose", "bank_code", "merchant_category_code", "source", "category_id", "category_source"]
+      required: ["id", "account_id", "account_name", "space_id", "booking_date", "value_date", "amount", "currency", "counterparty_name", "counterparty_iban", "purpose", "bank_code", "merchant_category_code", "source", "category_id", "category_source", "suggestion"]
       properties:
         id:
           type: "string"
@@ -3029,6 +3108,76 @@ components:
             - $ref: "#/components/schemas/CategorySource"
             - type: "null"
           description: "How the category came about, or null when nothing sorted it."
+        suggestion:
+          oneOf:
+            - $ref: "#/components/schemas/CategorySuggestion"
+            - type: "null"
+          description: "A category that waits for a person, or null. Only a transaction that nothing sorted has one."
+    SuggestionSource:
+      type: "string"
+      description: "Who suggested the category."
+      enum: ["ai"]
+    CategorySuggestion:
+      type: "object"
+      description: "A suggested category. It counts nowhere until a person sets it."
+      required: ["category_id", "source"]
+      properties:
+        category_id:
+          type: "string"
+          description: "The suggested category."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        source:
+          $ref: "#/components/schemas/SuggestionSource"
+    AiStatus:
+      type: "object"
+      description: "The model of the installation and the switches of the own spaces."
+      required: ["available", "model", "tokens_used", "daily_tokens", "spaces"]
+      properties:
+        available:
+          type: "boolean"
+          description: "Whether the operator set up a model."
+          examples: [true]
+        model:
+          type: ["string", "null"]
+          description: "The name of the model, or null without one."
+          examples: ["example-model"]
+        tokens_used:
+          type: "integer"
+          description: "Tokens of the whole installation today, in UTC."
+          examples: [1200]
+        daily_tokens:
+          type: ["integer", "null"]
+          description: "The budget of a day for the whole installation, or null without a model."
+          examples: [200000]
+        spaces:
+          type: "array"
+          description: "The own spaces."
+          items:
+            $ref: "#/components/schemas/AiSpace"
+    AiSpace:
+      type: "object"
+      description: "The switch of a space."
+      required: ["space_id", "enabled"]
+      properties:
+        space_id:
+          type: "string"
+          description: "The space."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        enabled:
+          type: "boolean"
+          description: "Whether the model suggests categories for it."
+          examples: [true]
+    AiSpaceInput:
+      type: "object"
+      description: "The switch to set."
+      required: ["enabled"]
+      properties:
+        enabled:
+          type: "boolean"
+          description: "On or off."
+          examples: [true]
     TransactionList:
       type: "object"
       description: "A page of Transaction entries."
@@ -3527,7 +3676,7 @@ components:
     ExportTransaction:
       type: "object"
       description: "A transaction of a managed account."
-      required: ["id", "booking_date", "value_date", "amount", "currency", "counterparty_name", "counterparty_iban", "purpose", "bank_code", "merchant_category_code", "source", "category_key", "category_name", "category_source"]
+      required: ["id", "booking_date", "value_date", "amount", "currency", "counterparty_name", "counterparty_iban", "purpose", "bank_code", "merchant_category_code", "source", "category_key", "category_name", "category_source", "suggested_category_key", "suggested_category_name", "suggestion_source"]
       properties:
         id:
           type: "string"
@@ -3588,6 +3737,19 @@ components:
             - $ref: "#/components/schemas/CategorySource"
             - type: "null"
           description: "How the category came about, or null when nothing sorted it."
+        suggested_category_key:
+          type: ["string", "null"]
+          description: "The key of a suggested category of the starting set, or null."
+          examples: ["living.groceries"]
+        suggested_category_name:
+          type: ["string", "null"]
+          description: "The name a person gave the suggested category, or null."
+          examples: ["Garden"]
+        suggestion_source:
+          oneOf:
+            - $ref: "#/components/schemas/SuggestionSource"
+            - type: "null"
+          description: "Who suggested it, or null without a waiting suggestion."
     ExportImport:
       type: "object"
       description: "An import, also an undone one."

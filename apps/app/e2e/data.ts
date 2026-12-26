@@ -232,6 +232,7 @@ export function seed(now: number): State {
       bank_code: '',
       merchant_category_code: '',
       source: 'bank',
+      suggestion: null,
       // The grocer is sorted by a rule, the bike shop by hand, the rest is not sorted.
       ...(name === 'Green Grocer'
         ? { category_id: categoryId(target.space.id, 3), category_source: 'rule' as const }

@@ -45,6 +45,7 @@ var (
 	CategoryFixed             = &Error{Status: 409, Code: "category_fixed", Detail: "Transfers and contributions have no subcategories and cannot be deleted."}
 	LimitReached              = &Error{Status: 409, Code: "limit_reached", Detail: "A space holds at most 200 categories, 200 rules, 200 contracts and 100 budgets."}
 	BudgetExists              = &Error{Status: 409, Code: "budget_exists", Detail: "This category has a budget for this period and currency."}
+	AIUnavailable             = &Error{Status: 409, Code: "ai_unavailable", Detail: "The operator has set up no model."}
 	UnknownBank               = &Error{Status: 404, Code: "not_found", Detail: "The provider has no bank of this name."}
 	TooLarge                  = &Error{Status: 413, Code: "too_large", Detail: "The file is larger than 10 MiB."}
 	AccountExists             = &Error{Status: 409, Code: "account_exists", Detail: "You have an account with this IBAN and currency."}

@@ -30,6 +30,7 @@ import (
 	"github.com/ostendorf-cloud/cashflut/internal/push"
 	"github.com/ostendorf-cloud/cashflut/internal/statement"
 	"github.com/ostendorf-cloud/cashflut/internal/statistics"
+	"github.com/ostendorf-cloud/cashflut/internal/suggestion"
 )
 
 const (
@@ -72,6 +73,7 @@ type Options struct {
 	Statistics  *statistics.Service
 	Contracts   *contract.Service
 	Budgets     *budget.Service
+	Suggestions *suggestion.Service
 	// Events feeds the event stream.
 	Events *events.Bus
 	// Now is the clock, time.Now when nil.

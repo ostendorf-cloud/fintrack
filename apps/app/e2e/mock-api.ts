@@ -653,6 +653,7 @@ createServer(async (request, response) => {
       source: 'manual' as const,
       category_id: null,
       category_source: null,
+      suggestion: null,
     }
     state.transactions.unshift(entry)
     return send(response, 201, entry)

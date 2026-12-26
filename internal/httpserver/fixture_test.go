@@ -45,6 +45,7 @@ import (
 	"github.com/ostendorf-cloud/cashflut/internal/seal"
 	"github.com/ostendorf-cloud/cashflut/internal/statement"
 	"github.com/ostendorf-cloud/cashflut/internal/statistics"
+	"github.com/ostendorf-cloud/cashflut/internal/suggestion"
 	"github.com/ostendorf-cloud/cashflut/internal/worker"
 )
 
@@ -104,13 +105,15 @@ type fixture struct {
 	worker      *worker.Worker
 	connections *connection.Service
 	// push is off until a test switches it on.
-	push   *push.Service
-	bus    *events.Bus
-	clock  *clock
-	log    *lockedBuffer
-	logger *slog.Logger
-	cipher *seal.Cipher
-	key    string
+	push *push.Service
+	// suggestions has no model until a test gives it one.
+	suggestions *suggestion.Service
+	bus         *events.Bus
+	clock       *clock
+	log         *lockedBuffer
+	logger      *slog.Logger
+	cipher      *seal.Cipher
+	key         string
 	// hold sees every request to the bank before the stub answers it.
 	hold atomic.Pointer[func(*http.Request)]
 }
@@ -170,6 +173,7 @@ func newFixture(t *testing.T) *fixture {
 	f.worker = worker.New(worker.Options{Pool: f.pool, Cipher: f.cipher, Connections: connections, Logger: f.logger, Now: f.clock.Now})
 	f.bus = events.NewBus(f.pool, f.logger)
 	f.push = push.New(push.Options{Pool: f.pool, Logger: f.logger, Now: f.clock.Now})
+	f.suggestions = suggestion.New(suggestion.Options{Pool: f.pool, Logger: f.logger, Now: f.clock.Now})
 	f.handler = f.build(connections, ada, grace, eve)
 	return f
 }
@@ -182,7 +186,7 @@ func (f *fixture) build(connections *connection.Service, allowed ...string) http
 			PublicURL: apiURL, SessionTTL: 24 * time.Hour, Now: f.clock.Now,
 		}),
 		Households: household.New(f.pool, f.clock.Now), Accounts: account.New(f.pool, f.cipher, f.clock.Now), Connections: connections, Categories: category.New(f.pool), Contracts: contract.New(f.pool, f.clock.Now), Budgets: budget.New(f.pool, f.clock.Now), Statistics: statistics.New(f.pool, f.clock.Now),
-		Statements: statement.New(f.pool, f.cipher), Exports: export.New(f.pool), Push: f.push,
+		Statements: statement.New(f.pool, f.cipher), Exports: export.New(f.pool), Push: f.push, Suggestions: f.suggestions,
 		Events: f.bus, Now: f.clock.Now, AppURL: appURL, AllowedHosts: []string{"api.example.com"},
 	})
 }
