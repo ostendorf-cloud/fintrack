@@ -1,13 +1,10 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight } from '@lucide/vue'
-
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const localePath = useLocalePath()
 const session = useSessionStore()
-const { monthName } = useFormat()
 useHead({ title: () => t('statistics.title') })
 
 // The choice lives in the address, so a reload and the way back from a list show the same figures.
@@ -62,30 +59,7 @@ const currencyOptions = computed(() =>
           :label="t('statistics.filter.view')"
           :options="viewOptions"
         />
-        <div class="flex w-full items-center gap-2 sm:w-auto">
-          <UiButton
-            variant="outline"
-            size="icon"
-            class="max-md:size-11"
-            :aria-label="t('statistics.filter.previousMonth')"
-            @click="change({ month: addMonths(choice.month, -1) })"
-          >
-            <ChevronLeft aria-hidden="true" />
-          </UiButton>
-          <p class="min-w-36 flex-1 text-center font-medium" aria-live="polite">
-            <span class="sr-only">{{ t('statistics.filter.month') }}: </span>{{ monthName(choice.month) }}
-          </p>
-          <UiButton
-            variant="outline"
-            size="icon"
-            class="max-md:size-11"
-            :aria-label="t('statistics.filter.nextMonth')"
-            :disabled="choice.month >= running"
-            @click="change({ month: addMonths(choice.month, 1) })"
-          >
-            <ChevronRight aria-hidden="true" />
-          </UiButton>
-        </div>
+        <MonthPicker :month="choice.month" :running="running" @change="change({ month: $event })" />
         <SelectField
           v-if="currencyOptions.length > 1"
           v-model="currency"

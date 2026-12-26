@@ -501,6 +501,56 @@ export function statisticsOf(view: 'person' | 'household', month: string): Schem
   }
 }
 
+/**
+ * The net worth of the accounts as they are now. The months before the chosen one are invented: each
+ * is a step below the one after it, and the first two leave one account out.
+ */
+export function netWorthOf(
+  view: 'person' | 'household',
+  month: string,
+  accounts: Schemas['Account'][],
+): Schemas['NetWorth'] {
+  const seen = accounts.filter((entry) => view === 'person' || entry.space.kind === 'household')
+  const counted = seen.map((entry) => {
+    const balance = view === 'person' ? entry.my_balance : (entry.balance?.amount ?? null)
+    const value = balance === null ? null : Math.round(Number(balance) * 100)
+    return { entry, value: value === null ? null : entry.kind === 'loan' ? -Math.abs(value) : value }
+  })
+  const currencies = [...new Set(seen.map((entry) => entry.currency))].sort()
+  return {
+    view,
+    month,
+    currencies: currencies.map((currency) => {
+      const own = counted.filter((item) => item.entry.currency === currency)
+      const sum = (keep: (value: number) => boolean) =>
+        own.reduce((total, item) => total + (item.value !== null && keep(item.value) ? item.value : 0), 0)
+      const assets = sum((value) => value > 0)
+      const debts = sum((value) => value < 0)
+      return {
+        currency,
+        months: Array.from({ length: 13 }, (_, n) => {
+          const step = (12 - n) * 10_000
+          return {
+            month: monthBefore(month, 12 - n),
+            amount: cents(assets + debts - step),
+            assets: cents(assets - step),
+            debts: cents(debts),
+            computed: n < 5,
+            accounts_missing: n < 2 ? 1 : 0,
+          }
+        }),
+        accounts: own.map(({ entry, value }) => ({
+          id: entry.id,
+          name: entry.name,
+          kind: entry.kind,
+          amount: value === null ? null : cents(value),
+          computed: false,
+        })),
+      }
+    }),
+  }
+}
+
 /** The answer to any question: groceries of two months with the figures a server filled in. */
 export function answeredQuestion(n: number, question: string): Schemas['ConversationQuestion'] {
   const month = new Date().toISOString().slice(0, 7)

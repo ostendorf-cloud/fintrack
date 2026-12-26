@@ -12,6 +12,7 @@
     "accounts": "Accounts",
     "transactions": "Transactions",
     "statistics": "Statistics",
+    "netWorth": "Net worth",
     "household": "Household",
     "bankAccess": "Bank access",
     "settings": "Settings",
@@ -797,6 +798,27 @@
     "message": {
       "consent_ending": "A bank consent ends soon. Renew it in Cashflut.",
       "sync_failing": "A bank sync keeps failing. See what is wrong in Cashflut."
+    }
+  },
+  "netWorth": {
+    "title": "Net worth",
+    "filter": "Choose what the net worth shows",
+    "figure": {
+      "total": "Net worth",
+      "assets": "Assets",
+      "debts": "Debts"
+    },
+    "noMonth": "No balance is known for this month.",
+    "course": {
+      "title": "Course",
+      "chart": "Line chart of the net worth at the end of each month"
+    },
+    "accounts": "Accounts in this month",
+    "noBalance": "No known balance",
+    "empty": {
+      "title": "No net worth for these months",
+      "text": "Net worth shows here once an account has a known balance. Add an account by hand, such as a depot or a loan, or connect a bank.",
+      "action": "Open accounts"
     }
   },
   "statistics": {

@@ -12,6 +12,7 @@
     "accounts": "Konten",
     "transactions": "Umsätze",
     "statistics": "Auswertungen",
+    "netWorth": "Vermögen",
     "household": "Haushalt",
     "bankAccess": "Bankzugang",
     "settings": "Einstellungen",
@@ -797,6 +798,27 @@
     "message": {
       "consent_ending": "Eine Bank-Zustimmung endet bald. Erneuere sie in Cashflut.",
       "sync_failing": "Ein Bankabruf schlägt wiederholt fehl. Sieh in Cashflut nach."
+    }
+  },
+  "netWorth": {
+    "title": "Vermögen",
+    "filter": "Auswahl für das Vermögen",
+    "figure": {
+      "total": "Reinvermögen",
+      "assets": "Guthaben",
+      "debts": "Schulden"
+    },
+    "noMonth": "Für diesen Monat ist kein Stand bekannt.",
+    "course": {
+      "title": "Verlauf",
+      "chart": "Liniendiagramm des Vermögens am Ende jedes Monats"
+    },
+    "accounts": "Konten in diesem Monat",
+    "noBalance": "Kein Stand bekannt",
+    "empty": {
+      "title": "Kein Vermögen in diesen Monaten",
+      "text": "Hier steht dein Vermögen, sobald ein Konto einen bekannten Stand hat. Lege ein Konto von Hand an, zum Beispiel ein Depot oder einen Kredit, oder verbinde eine Bank.",
+      "action": "Zu den Konten"
     }
   },
   "statistics": {
