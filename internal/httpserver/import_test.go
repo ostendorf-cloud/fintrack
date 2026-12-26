@@ -410,8 +410,12 @@ func TestBalanceOfAManualAccount(t *testing.T) {
 		{"name": " "},
 		{"iban": "DE89370400440532013001"},
 		{"kind": "cash", "iban": bankstub.CurrentIBAN},
+		{"kind": "depot", "iban": bankstub.CurrentIBAN},
 	} {
 		p.refused(http.MethodPost, "/v1/accounts", create(bad), 400, "invalid_request")
+	}
+	if depot := p.manualAccount("Depot", "depot", "5000"); depot.Kind != "depot" {
+		t.Errorf("kind %s, want depot", depot.Kind)
 	}
 	p.do(http.MethodPost, "/v1/accounts", create(map[string]any{"iban": "de89 3704 0044 0532 0130 00"}), http.StatusCreated, nil)
 	p.account(bankstub.CurrentIBAN)

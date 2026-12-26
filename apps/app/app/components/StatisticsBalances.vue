@@ -12,13 +12,24 @@ import {
 } from '#ui/components/ui/chart'
 
 // The balances at the end of each month as a line. What is computed back from the transactions is a
-// dashed line of its own. Balances open no list: they come from the bank.
-const props = defineProps<{ balances: Schemas['StatisticsBalance'][]; currency: string }>()
+// dashed line of its own. Balances open no list: they come from the bank. The net worth draws its
+// course with it too, under its own names.
+const props = defineProps<{
+  balances: Schemas['StatisticsBalance'][]
+  currency: string
+  title?: string
+  chartLabel?: string
+  seriesName?: string
+}>()
 const { t } = useI18n()
 const { money, monthName, tick } = useFormat()
+const heading = useId()
+const title = computed(() => props.title ?? t('statistics.balances.title'))
+const chartLabel = computed(() => props.chartLabel ?? t('statistics.balances.chart'))
+const seriesName = computed(() => props.seriesName ?? t('statistics.balances.balance'))
 
 const config = computed<ChartConfig>(() => ({
-  balance: { label: t('statistics.balances.balance'), color: 'var(--chart-1)' },
+  balance: { label: seriesName.value, color: 'var(--chart-1)' },
 }))
 
 interface Point {
@@ -76,8 +87,8 @@ const hasMissing = computed(() => props.balances.some((item) => item.accounts_mi
 </script>
 
 <template>
-  <section class="flex min-w-0 flex-col gap-3" aria-labelledby="statistics-balances">
-    <h2 id="statistics-balances" class="font-semibold">{{ t('statistics.balances.title') }}</h2>
+  <section class="flex min-w-0 flex-col gap-3" :aria-labelledby="heading">
+    <h2 :id="heading" class="font-semibold">{{ title }}</h2>
     <p v-if="balances.length === 0" class="text-sm text-muted-foreground">
       {{ t('statistics.balances.empty') }}
     </p>
@@ -104,12 +115,7 @@ const hasMissing = computed(() => props.balances.some((item) => item.accounts_mi
           {{ t('statistics.balances.computed') }}
         </li>
       </ul>
-      <ChartContainer
-        :config="config"
-        class="aspect-auto h-56"
-        role="img"
-        :aria-label="t('statistics.balances.chart')"
-      >
+      <ChartContainer :config="config" class="aspect-auto h-56" role="img" :aria-label="chartLabel">
         <VisXYContainer :data="points" :duration="0">
           <VisLine :x="x" :y="stored" color="var(--chart-1)" :line-width="2" curve-type="linear" />
           <VisLine
@@ -139,12 +145,12 @@ const hasMissing = computed(() => props.balances.some((item) => item.accounts_mi
       </p>
       <details>
         <summary class="min-h-6 cursor-pointer text-sm max-md:min-h-11">{{ t('statistics.data') }}</summary>
-        <div class="overflow-x-auto" tabindex="0" role="group" :aria-label="t('statistics.balances.title')">
+        <div class="overflow-x-auto" tabindex="0" role="group" :aria-label="title">
           <table class="w-full text-sm">
             <thead>
               <tr class="border-b">
                 <th scope="col" class="p-2 text-left font-medium">{{ t('statistics.month') }}</th>
-                <th scope="col" class="p-2 text-right font-medium">{{ t('statistics.balances.balance') }}</th>
+                <th scope="col" class="p-2 text-right font-medium">{{ seriesName }}</th>
                 <th scope="col" class="p-2 text-left font-medium">{{ t('statistics.balances.details') }}</th>
               </tr>
             </thead>

@@ -64,6 +64,7 @@ export const accountKinds = [
   'card',
   'loan',
   'cash',
+  'depot',
   'other',
 ] as const satisfies readonly AccountKind[]
 export const connectionStates = [

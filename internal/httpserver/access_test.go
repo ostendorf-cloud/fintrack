@@ -57,6 +57,8 @@ func TestEveryProtectedRouteNeedsASessionAndTheOrigin(t *testing.T) {
 			path += "?country=DE"
 		case "/v1/statistics":
 			path += "?view=person&month=2026-01"
+		case "/v1/net-worth":
+			path += "?view=person&month=2026-01"
 		case "/v1/statistics/transactions":
 			path += "?view=person&currency=EUR&figure=spending&from=2026-01&to=2026-01"
 		}

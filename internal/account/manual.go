@@ -118,7 +118,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in NewAccount) (
 		return a, err
 	}
 	switch in.Kind {
-	case "current", "savings", "card", "loan", "cash", "other":
+	case "current", "savings", "card", "loan", "cash", "depot", "other":
 	default:
 		return a, fault.Invalid
 	}
@@ -128,7 +128,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, in NewAccount) (
 	var iban *string
 	if in.IBAN != nil {
 		if v := strings.ToUpper(strings.ReplaceAll(*in.IBAN, " ", "")); v != "" {
-			if in.Kind == "cash" || !validIBAN(v) {
+			if in.Kind == "cash" || in.Kind == "depot" || !validIBAN(v) {
 				return a, fault.Invalid
 			}
 			iban = &v

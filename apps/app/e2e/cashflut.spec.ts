@@ -768,6 +768,81 @@ test.describe('signed in', () => {
     })
   })
 
+  test('shows the net worth of a person and of the household', async ({ page }) => {
+    await page.goto('/en-US')
+    await page.getByRole('link', { name: 'Net worth' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Net worth' })).toBeVisible()
+    const figures = page.getByRole('main').getByRole('definition')
+    await expect(figures).toHaveCount(3)
+    const own = await figures.first().textContent()
+    const rows = page.getByRole('region', { name: 'Accounts in this month' }).getByRole('listitem')
+    await expect(rows.filter({ hasText: 'Joint account' })).toContainText('€1,728.39')
+    await expect(page.getByRole('img', { name: /Line chart of the net worth/ })).toBeVisible()
+    const course = page.getByRole('region', { name: 'Course' })
+    await course.getByText('Show as table').click()
+    await expect(course.getByRole('row')).toHaveCount(14)
+    await expectAccessible(page)
+
+    await page.getByLabel('Figures of').selectOption('household')
+    await expect(page).toHaveURL(/view=household/)
+    await expect(page).not.toHaveURL(/compare=/)
+    await expect(figures.first()).not.toHaveText(own!)
+    await expect(rows.filter({ hasText: 'Joint account' })).toContainText('€3,456.78')
+    await expect(rows.filter({ hasText: 'Everyday account' })).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Previous month' }).click()
+    await expect(page.getByText('This month is not over yet.')).toBeHidden()
+    const address = page.url()
+    await page.reload()
+    expect(page.url()).toBe(address)
+    await expect(page.getByLabel('Figures of')).toHaveValue('household')
+    await expect(page.getByRole('button', { name: 'Next month' })).toBeEnabled()
+
+    await rows.getByRole('link', { name: 'Joint account' }).click()
+    await expect(page).toHaveURL(`/en-US/accounts/${joint}`)
+  })
+
+  test('adds a depot without an IBAN and counts it', async ({ page, request }) => {
+    await mock(request, 'empty')
+    await page.goto('/en-US')
+    await page.getByRole('button', { name: 'Add account' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByLabel('Name').fill('Broker')
+    await dialog.getByRole('combobox', { name: 'Kind' }).selectOption('depot')
+    await expect(dialog.getByLabel('IBAN')).toHaveCount(0)
+    await dialog.getByLabel('Balance today').fill('5000')
+    await dialog.getByRole('button', { name: 'Add account' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Broker' })).toBeVisible()
+    expect(await sent(request)).toMatchObject({ kind: 'depot', balance: '5000' })
+    expect(await sent(request)).not.toHaveProperty('iban')
+
+    await page.getByRole('link', { name: 'Net worth' }).click()
+    const row = page.getByRole('region', { name: 'Accounts in this month' }).getByRole('listitem')
+    await expect(row).toContainText('Depot')
+    await expect(row).toContainText('€5,000.00')
+  })
+
+  test('leads from an empty net worth to the accounts', async ({ page, request }) => {
+    await mock(request, 'empty')
+    await page.goto('/en-US/net-worth')
+    await expect(page.getByText('No net worth for these months')).toBeVisible()
+    await page.getByRole('main').getByRole('link', { name: 'Open accounts' }).click()
+    await expect(page).toHaveURL('/en-US')
+  })
+
+  test.describe('when the net worth does not load', () => {
+    test.use({ allowStatuses: [401, 500] })
+    test('offers to try again', async ({ page, request }) => {
+      await mock(request, 'fail')
+      await page.goto('/en-US/net-worth')
+      const retry = page.getByRole('button', { name: 'Try again' })
+      await expect(retry).toBeVisible()
+      await mock(request, 'recover')
+      await retry.click()
+      await expect(page.getByRole('heading', { level: 2, name: 'Accounts in this month' })).toBeVisible()
+    })
+  })
+
   test('confirms, rejects and brings back a suggestion', async ({ page, request }) => {
     await page.goto('/en-US/contracts')
     const suggestions = page.getByRole('region', { name: 'Suggestions', exact: true })
@@ -953,6 +1028,7 @@ test.describe('signed in', () => {
           '/statistics',
           '/statistics?view=household&compare=average',
           '/statistics/transactions?currency=EUR&figure=spending',
+          '/net-worth',
           '/contracts',
           '/budgets',
           '/categories',
@@ -968,7 +1044,14 @@ test.describe('signed in', () => {
           await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
           await expectNoSidewaysScroll(page)
         }
-        for (const path of ['/contracts', '/budgets', '/categories', '/rules', '/bank-access']) {
+        for (const path of [
+          '/net-worth',
+          '/contracts',
+          '/budgets',
+          '/categories',
+          '/rules',
+          '/bank-access',
+        ]) {
           await page.goto(`/${locale}${path}`)
           await expect(
             page.getByRole('heading', { level: path === '/bank-access' ? 3 : 2 }).first(),

@@ -23,11 +23,14 @@ watch(open, (value) => {
 
 const kinds = computed(() => accountKinds.map((kind) => ({ value: kind, label: t(`accountKind.${kind}`) })))
 
+// Cash has no IBAN, and a depot has a number of its own instead.
+const hasIban = (kind: string) => kind !== 'cash' && kind !== 'depot'
+
 async function add() {
   const name = input.value.name.trim()
   const kind = input.value.kind as AccountKind
   const currency = input.value.currency.trim().toUpperCase()
-  const iban = kind === 'cash' ? '' : normalizeIban(input.value.iban)
+  const iban = hasIban(kind) ? normalizeIban(input.value.iban) : ''
   const balance = parseEnteredAmount(locale.value, input.value.balance, { negative: true })
   errors.value = {
     name: name ? undefined : messageKey('form.required'),
@@ -82,7 +85,7 @@ async function add() {
       required
     />
     <TextField
-      v-if="input.kind !== 'cash'"
+      v-if="hasIban(input.kind)"
       v-model="input.iban"
       :label="t('accounts.add.iban')"
       :hint="t('accounts.add.ibanHint')"

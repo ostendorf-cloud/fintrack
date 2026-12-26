@@ -13,6 +13,7 @@ import {
   categoryId,
   householdSpace,
   id,
+  netWorthOf,
   personalSpace,
   seed,
   statisticsOf,
@@ -440,6 +441,13 @@ createServer(async (request, response) => {
       return send(response, 204)
     }
     return send(response, 200, account)
+  }
+
+  if (resource === 'net-worth') {
+    const view = url.searchParams.get('view') as 'person' | 'household'
+    if (view === 'household' && !state.household) return problem(response, 404, 'not_found')
+    if (failing) return problem(response, 500, 'internal')
+    return send(response, 200, netWorthOf(view, url.searchParams.get('month')!, state.accounts))
   }
 
   if (resource === 'statistics') {

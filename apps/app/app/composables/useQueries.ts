@@ -225,6 +225,18 @@ export function useStatisticsQuery(
   })
 }
 
+/** What is owned and owed, per currency. The key starts like those of the statistics: what changes one changes the other. */
+export function useNetWorthQuery(choice: MaybeRefOrGetter<{ view: StatisticsView; month: string }>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['statistics', 'net-worth', toValue(choice).view, toValue(choice).month],
+    query: async ({ signal }) => {
+      const { view, month } = toValue(choice)
+      return body(await $api.GET('/v1/net-worth', { params: { query: { view, month } }, signal }))
+    },
+  })
+}
+
 /** The transactions behind a figure, newest first, one page at a time. */
 export function useStatisticsTransactionsQuery(
   choice: MaybeRefOrGetter<{ view: StatisticsView; currency: string; filter: FigureFilter }>,
