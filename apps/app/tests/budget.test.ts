@@ -76,6 +76,7 @@ describe('budgetSpending', () => {
         category_id: ['own', 'shared'],
         unsorted: false,
         counterparty: '',
+        space_id: '',
       },
     })
     expect(budgetSpending({ ...budget, space_id: 'household' }, 'household').choice.view).toBe('household')

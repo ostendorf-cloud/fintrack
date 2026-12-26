@@ -84,3 +84,11 @@ WHERE space_id = @space_id AND suggested_category_id = ANY(@ids::uuid[]);
 -- Every person of the installation, for what the model must not get. Without a LIMIT: a name that
 -- is missing here would reach the model.
 SELECT name, email FROM users ORDER BY id;
+
+-- name: SettleQuestionTokens :exec
+-- What SettleAITokens does, without the lease: that one belongs to the sorting of the space.
+UPDATE ai_spaces
+SET used_tokens = CASE WHEN used_on = CAST(CAST(sqlc.arg(day) AS text) AS date)
+        THEN GREATEST(used_tokens + sqlc.arg(difference)::bigint, 0) ELSE used_tokens END,
+    updated_at = now()
+WHERE space_id = @space_id;

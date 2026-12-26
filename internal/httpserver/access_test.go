@@ -115,9 +115,14 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 	var limit gen.Budget
 	anna.do(http.MethodPost, "/v1/budgets", budgetBody(category, "monthly", "10", false), http.StatusCreated, &limit)
 
+	f.withModel(t)
+	anna.switchAI(anna.me.PersonalSpaceId, true)
+	asked, _ := anna.ask("Private")
+
 	ids := map[string]string{
-		"/v1/budgets/":   limit.Id.String(),
-		"/v1/contracts/": owned.Id.String(), "/v1/contract-suggestions/": suggested[1].Id.String(),
+		"/v1/conversations/": asked.String(),
+		"/v1/budgets/":       limit.Id.String(),
+		"/v1/contracts/":     owned.Id.String(), "/v1/contract-suggestions/": suggested[1].Id.String(),
 		"/v1/contract-rejections/": anna.rejections()[0].Id.String(),
 		"/v1/accounts/":            private.Id.String(), "/v1/transactions/": transaction, "/v1/bank-connections/": c.Id.String(),
 		"/v1/bank-applications/": applications.Items[0].Id.String(), "/v1/households/": h.Id.String(), "/v1/invitations/": invitation.Id.String(),
@@ -140,6 +145,7 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 		"PUT /v1/contracts/{id}":                terms,
 		"PUT /v1/budgets/{id}":                  map[string]any{"amount": "1", "carry_over": false},
 		"PUT /v1/spaces/{id}/ai":                map[string]any{"enabled": false},
+		"POST /v1/conversations/{id}/questions": map[string]any{"question": "x"},
 	}
 	called := 0
 	for _, r := range routes(t) {

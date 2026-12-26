@@ -399,7 +399,9 @@ func (s *Service) prepare(ctx context.Context, userID, spaceID uuid.UUID) (out q
 		if out, err = s.question(ctx, q, spaceID, row); err != nil {
 			return err
 		}
-		ok, err := q.ReserveAITokens(ctx, sqlcgen.ReserveAITokensParams{SpaceID: spaceID, Day: out.day, Tokens: out.reserved, Budget: s.o.DailyTokens})
+		// The database compares with all tokens of the day, so sorting stops once half of the budget is
+		// used, by whatever used it. The rest stays for the questions.
+		ok, err := q.ReserveAITokens(ctx, sqlcgen.ReserveAITokensParams{SpaceID: spaceID, Day: out.day, Tokens: out.reserved, Budget: s.o.DailyTokens / 2})
 		if err != nil {
 			return fmt.Errorf("reserve the tokens: %w", err)
 		}

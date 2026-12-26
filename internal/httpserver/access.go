@@ -107,8 +107,9 @@ const (
 )
 
 // One statistics or budget request of a person runs at once, and ten wait: both compute from the
-// counted transactions. Each holds a database connection: with the two contract requests a person holds at most three, and the smallest default pool has
-// four.
+// counted transactions. Each holds a database connection: with the two contract requests a person
+// holds at most three. The queries of a running question take no turn here, so they can hold a
+// fourth for a moment, and the smallest default pool has four.
 const (
 	statisticsAtOnce  = 1
 	statisticsWaiting = 10
@@ -117,6 +118,8 @@ const (
 // limits are the rate limits of the process.
 type limits struct {
 	signIn, consent, application, upload, export *auth.Limiter
+	// question holds the questions to the own data: each asks the model several times.
+	question *auth.Limiter
 	// contract holds the requests that compute from all transactions of a person. The page of the
 	// contracts sends three, and sends them again after a change.
 	contract *auth.Limiter
@@ -134,6 +137,7 @@ func newLimits(now func() time.Time) limits {
 		application: auth.NewLimiter(10, time.Minute, now),
 		upload:      auth.NewLimiter(30, time.Minute, now),
 		export:      auth.NewLimiter(10, time.Minute, now),
+		question:    auth.NewLimiter(10, time.Minute, now),
 		contract:    auth.NewLimiter(120, time.Minute, now),
 		computing:   auth.NewGate(computingAtOnce, computingWaiting),
 		statistics:  auth.NewGate(statisticsAtOnce, statisticsWaiting),

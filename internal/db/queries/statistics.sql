@@ -150,8 +150,108 @@ WHERE v.user_id = @user_id AND v.view = @view AND v.currency = @currency AND v.s
   AND (sqlc.narg('category_ids')::uuid[] IS NULL
        OR v.main_id = ANY(sqlc.narg('category_ids')::uuid[]) OR v.sub_id = ANY(sqlc.narg('category_ids')::uuid[]))
   AND (NOT @unsorted::boolean OR v.main_id IS NULL)
+  AND (sqlc.narg('space_id')::uuid IS NULL OR v.space_id = sqlc.narg('space_id'))
   AND (sqlc.narg('counterparty')::text IS NULL OR lower(v.counterparty_name) = lower(btrim(sqlc.narg('counterparty')::text)))
   AND (sqlc.narg('after_date')::text IS NULL
        OR (v.booking_date, v.transaction_id) < (CAST(CAST(sqlc.narg('after_date') AS text) AS date), sqlc.narg('after_id')::uuid))
 ORDER BY v.booking_date DESC, v.transaction_id DESC
 LIMIT @max_rows;
+
+-- name: ListPeriodCategorySums :many
+-- The sums of whole months per category and side, with those of a second period to compare. A main
+-- category has a row with is_main and one per subcategory, as in ListCategorySums.
+WITH bounds AS (
+    SELECT CAST(CAST(@from_month AS text) AS date) AS a, (CAST(CAST(@to_month AS text) AS date) + interval '1 month')::date AS b,
+           CAST(CAST(sqlc.narg('compare_from') AS text) AS date) AS c,
+           (CAST(CAST(sqlc.narg('compare_to') AS text) AS date) + interval '1 month')::date AS d
+), counted AS (
+    SELECT v.currency, v.side, COALESCE(v.main_key, v.main_id::text, '') AS main, COALESCE(v.sub_key, v.sub_id::text) AS sub,
+           v.main_id, v.sub_id, v.space_id, CASE WHEN v.side = 'income' THEN v.amount ELSE -v.amount END AS amount,
+           v.booking_date >= bounds.a AND v.booking_date < bounds.b AS chosen,
+           COALESCE(v.booking_date >= bounds.c AND v.booking_date < bounds.d, false) AS compared
+    FROM counted_transactions v CROSS JOIN bounds
+    WHERE v.user_id = @user_id AND v.view = @view
+      AND (sqlc.narg('space_id')::uuid IS NULL OR v.space_id = sqlc.narg('space_id'))
+      AND (sqlc.narg('category_ids')::uuid[] IS NULL
+           OR v.main_id = ANY(sqlc.narg('category_ids')::uuid[]) OR v.sub_id = ANY(sqlc.narg('category_ids')::uuid[]))
+      AND v.booking_date >= LEAST(bounds.a, bounds.c) AND v.booking_date < GREATEST(bounds.b, bounds.d)
+), sums AS (
+    SELECT currency, side, main, sub, GROUPING(sub) = 1 AS is_main,
+           array_remove(array_agg(DISTINCT main_id), NULL) AS main_ids, array_remove(array_agg(DISTINCT sub_id), NULL) AS sub_ids,
+           array_agg(DISTINCT space_id) AS space_ids,
+           COALESCE(sum(amount) FILTER (WHERE chosen), 0) AS amount, COALESCE(sum(amount) FILTER (WHERE compared), 0) AS compared
+    FROM counted WHERE chosen OR compared
+    GROUP BY currency, side, main, GROUPING SETS ((), (sub))
+)
+SELECT currency, side::text AS side, is_main::boolean AS is_main, main::text AS main,
+       (CASE WHEN is_main THEN main_ids ELSE sub_ids END)::uuid[] AS category_ids, space_ids::uuid[] AS space_ids,
+       amount::text AS amount, compared::text AS compared, (amount - compared)::text AS difference,
+       COALESCE(round((amount - compared) * 100 / NULLIF(abs(compared), 0), 1)::text, '')::text AS change_percent
+FROM sums WHERE is_main OR sub IS NOT NULL
+ORDER BY currency, side, amount DESC, main, is_main DESC, sub
+LIMIT 5000;
+
+-- name: ListPeriodTotals :many
+-- The figures of the same periods and filters per currency. The database does every sum and
+-- difference.
+WITH bounds AS (
+    SELECT CAST(CAST(@from_month AS text) AS date) AS a, (CAST(CAST(@to_month AS text) AS date) + interval '1 month')::date AS b,
+           CAST(CAST(sqlc.narg('compare_from') AS text) AS date) AS c,
+           (CAST(CAST(sqlc.narg('compare_to') AS text) AS date) + interval '1 month')::date AS d
+), counted AS (
+    SELECT v.currency, v.side, v.amount, v.space_id,
+           v.booking_date >= bounds.a AND v.booking_date < bounds.b AS chosen,
+           COALESCE(v.booking_date >= bounds.c AND v.booking_date < bounds.d, false) AS compared
+    FROM counted_transactions v CROSS JOIN bounds
+    WHERE v.user_id = @user_id AND v.view = @view
+      AND (sqlc.narg('space_id')::uuid IS NULL OR v.space_id = sqlc.narg('space_id'))
+      AND (sqlc.narg('category_ids')::uuid[] IS NULL
+           OR v.main_id = ANY(sqlc.narg('category_ids')::uuid[]) OR v.sub_id = ANY(sqlc.narg('category_ids')::uuid[]))
+      AND v.booking_date >= LEAST(bounds.a, bounds.c) AND v.booking_date < GREATEST(bounds.b, bounds.d)
+), sums AS (
+    SELECT currency, array_agg(DISTINCT space_id) AS space_ids,
+           COALESCE(sum(amount) FILTER (WHERE chosen AND side = 'income'), 0) AS income,
+           COALESCE(-sum(amount) FILTER (WHERE chosen AND side = 'spending'), 0) AS spending,
+           COALESCE(-sum(amount) FILTER (WHERE chosen AND side = 'saved'), 0) AS saved,
+           COALESCE(sum(amount) FILTER (WHERE compared AND side = 'income'), 0) AS income_compared,
+           COALESCE(-sum(amount) FILTER (WHERE compared AND side = 'spending'), 0) AS spending_compared,
+           COALESCE(-sum(amount) FILTER (WHERE compared AND side = 'saved'), 0) AS saved_compared
+    FROM counted WHERE chosen OR compared
+    GROUP BY currency
+), figures AS (
+    SELECT currency, space_ids, 'income'::text AS figure, 1 AS place, (income)::numeric AS amount, (income_compared)::numeric AS compared FROM sums
+    UNION ALL
+    SELECT currency, space_ids, 'spending'::text AS figure, 2 AS place, (spending)::numeric AS amount, (spending_compared)::numeric AS compared FROM sums
+    UNION ALL
+    SELECT currency, space_ids, 'remaining'::text AS figure, 3 AS place, (income - spending)::numeric AS amount, (income_compared - spending_compared)::numeric AS compared FROM sums
+    UNION ALL
+    SELECT currency, space_ids, 'saved'::text AS figure, 4 AS place, (saved)::numeric AS amount, (saved_compared)::numeric AS compared FROM sums
+)
+SELECT currency, figure::text AS figure, space_ids::uuid[] AS space_ids,
+       amount::text AS amount, compared::text AS compared, (amount - compared)::text AS difference,
+       COALESCE(round((amount - compared) * 100 / NULLIF(abs(compared), 0), 1)::text, '')::text AS change_percent
+FROM figures
+ORDER BY currency, place
+LIMIT 500;
+
+-- name: SumFoundTransactions :many
+-- What all payments that a search matches add up to in the view of the person, with their shares
+-- and without transfers. The matching IDs are read once: a join back to transactions would make the
+-- planner read them for each row.
+SELECT v.currency, count(*)::bigint AS payments,
+       COALESCE(-sum(v.amount) FILTER (WHERE v.side = 'spending'), 0)::text AS spent,
+       COALESCE(sum(v.amount) FILTER (WHERE v.side = 'income'), 0)::text AS received,
+       COALESCE(-sum(v.amount) FILTER (WHERE v.side = 'saved'), 0)::text AS saved,
+       array_agg(DISTINCT v.space_id)::uuid[] AS space_ids
+FROM counted_transactions v
+WHERE v.user_id = @user_id AND v.view = 'person'
+  AND (sqlc.narg('space_id')::uuid IS NULL OR v.space_id = sqlc.narg('space_id'))
+  AND (sqlc.narg('from_date')::text IS NULL OR v.booking_date >= CAST(CAST(sqlc.narg('from_date') AS text) AS date))
+  AND (sqlc.narg('to_date')::text IS NULL OR v.booking_date <= CAST(CAST(sqlc.narg('to_date') AS text) AS date))
+  AND v.transaction_id = ANY(ARRAY(
+      SELECT t.id FROM transactions t
+      WHERE t.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = @user_id)
+        AND (t.counterparty_name ILIKE @search::text OR t.purpose ILIKE @search::text)))
+GROUP BY v.currency
+ORDER BY v.currency
+LIMIT 200;

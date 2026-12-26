@@ -50,6 +50,8 @@ tags:
     description: "Live updates."
   - name: "ai"
     description: "Category suggestions of the model that the operator runs."
+  - name: "questions"
+    description: "Questions to the own data, answered with fixed queries that only read."
 paths:
   "/v1/me":
     get:
@@ -1560,7 +1562,7 @@ paths:
       operationId: "getAiStatus"
       tags: ["ai"]
       summary: "What the model does for the signed-in person"
-      description: "Whether the installation has a model, how many tokens it used today and whether AI is on for the own spaces. It answers also while no model is set up."
+      description: "Whether the installation has a model, how many tokens it used today and whether AI is on for the own spaces. The switches cover suggestions and questions, and the tokens of both count. It answers also while no model is set up."
       responses:
         "200":
           description: "The answer."
@@ -1574,8 +1576,8 @@ paths:
     put:
       operationId: "setAiEnabled"
       tags: ["ai"]
-      summary: "Switch the suggestions of a space on or off"
-      description: "Any member may change the switch of a household. Switching on answers ai_unavailable while no model is set up. Switching off removes the suggestions of the space."
+      summary: "Switch AI for a space on or off"
+      description: "The switch allows suggestions and questions. Any member may change the switch of a household. Switching on answers ai_unavailable while no model is set up. Switching off removes the suggestions of the space. Questions need the switch of the personal area, and read the accounts of the household only while the switch of the household is on."
       parameters:
         - name: "id"
           in: "path"
@@ -2243,6 +2245,14 @@ paths:
             type: "string"
             maxLength: 1000
           example: "Bakery"
+        - name: "space_id"
+          in: "query"
+          required: false
+          description: "Only the accounts of this space."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -2383,6 +2393,151 @@ paths:
           $ref: "#/components/responses/Problem"
         "429":
           $ref: "#/components/responses/Problem"
+  "/v1/conversations":
+    get:
+      operationId: "listConversations"
+      tags: ["questions"]
+      summary: "The own conversations"
+      description: "Newest first."
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ConversationList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: "createConversation"
+      tags: ["questions"]
+      summary: "Ask a question in a new conversation"
+      description: "Stores the question and answers it in the background with the model of the operator. The live events tell when it is done. Needs the AI switch of the personal area. Accounts of the household are read only while the switch of the household is on."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/QuestionInput"
+      responses:
+        "201":
+          description: "The conversation with its first question, which is running."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ConversationDetail"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
+  "/v1/conversations/{id}":
+    get:
+      operationId: "getConversation"
+      tags: ["questions"]
+      summary: "A conversation"
+      description: "With all its questions, oldest first."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ConversationDetail"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: "deleteConversation"
+      tags: ["questions"]
+      summary: "Delete a conversation"
+      description: "With all its questions and answers, for good."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      responses:
+        "204":
+          description: "Done."
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+  "/v1/conversations/{id}/questions":
+    post:
+      operationId: "askQuestion"
+      tags: ["questions"]
+      summary: "Ask a further question"
+      description: "In an existing conversation. The model also gets the last five questions of the conversation and the queries they ran, not their answers."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/QuestionInput"
+      responses:
+        "201":
+          description: "The new question, which is running."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ConversationQuestion"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
+        "503":
+          $ref: "#/components/responses/Problem"
 components:
   securitySchemes:
     session:
@@ -2422,7 +2577,7 @@ components:
     ProblemCode:
       type: "string"
       description: "The stable name of an error."
-      enum: ["invalid_request", "unauthenticated", "forbidden", "not_found", "method_not_allowed", "too_large", "rate_limited", "internal", "unavailable", "household_exists", "account_already_in_household", "account_connected", "not_manager", "shares_exceed", "application_exists", "application_in_use", "application_missing", "application_rejected", "connection_not_active", "sync_limit_reached", "bank_unavailable", "bank_rate_limited", "account_exists", "transaction_not_manual", "preview_changed", "import_unreadable", "import_wrong_account", "import_too_many_rows", "category_in_use", "category_fixed", "limit_reached", "budget_exists", "ai_unavailable"]
+      enum: ["invalid_request", "unauthenticated", "forbidden", "not_found", "method_not_allowed", "too_large", "rate_limited", "internal", "unavailable", "household_exists", "account_already_in_household", "account_connected", "not_manager", "shares_exceed", "application_exists", "application_in_use", "application_missing", "application_rejected", "connection_not_active", "sync_limit_reached", "bank_unavailable", "bank_rate_limited", "account_exists", "transaction_not_manual", "preview_changed", "import_unreadable", "import_wrong_account", "import_too_many_rows", "category_in_use", "category_fixed", "limit_reached", "budget_exists", "ai_unavailable", "ai_switched_off", "question_running"]
     Problem:
       type: "object"
       description: "An error, as application/problem+json."
@@ -4598,7 +4753,7 @@ components:
     DataExport:
       type: "object"
       description: "The own data."
-      required: ["person", "household", "bank_applications", "bank_connections", "accounts", "shares", "budgets"]
+      required: ["person", "household", "bank_applications", "bank_connections", "accounts", "shares", "budgets", "conversations"]
       properties:
         person:
           $ref: "#/components/schemas/ExportPerson"
@@ -4632,6 +4787,11 @@ components:
           description: "The own budgets and those of the household."
           items:
             $ref: "#/components/schemas/ExportBudget"
+        conversations:
+          type: "array"
+          description: "The questions to the own data with their answers, oldest first."
+          items:
+            $ref: "#/components/schemas/ConversationDetail"
     PendingTransaction:
       type: "object"
       description: "A transaction the bank has announced and not booked."
@@ -5230,3 +5390,397 @@ components:
           type: ["string", "null"]
           description: "The cursor of the next page, or null on the last one."
           examples: ["01970000-0000-7000-8000-000000000001"]
+    QuestionInput:
+      type: "object"
+      description: "A question in own words."
+      required: ["question"]
+      properties:
+        question:
+          type: "string"
+          description: "1 to 1000 characters."
+          minLength: 1
+          maxLength: 1000
+          examples: ["What did groceries cost in the summer?"]
+    Conversation:
+      type: "object"
+      description: "A conversation in the list."
+      required: ["id", "title", "has_household_data", "created_at", "updated_at"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        title:
+          type: "string"
+          description: "The first question."
+          examples: ["What did groceries cost in the summer?"]
+        has_household_data:
+          type: "boolean"
+          description: "A query of the conversation returned data of the household. Such a conversation is deleted when the person leaves the household."
+          examples: [false]
+        created_at:
+          type: "string"
+          description: "When it started."
+          format: "date-time"
+          examples: ["2026-01-15T08:00:00Z"]
+        updated_at:
+          type: "string"
+          description: "When the last question was asked or answered."
+          format: "date-time"
+          examples: ["2026-01-15T08:00:00Z"]
+    ConversationList:
+      type: "object"
+      description: "A page of conversations."
+      required: ["items", "next_cursor"]
+      properties:
+        items:
+          type: "array"
+          description: "Newest first."
+          items:
+            $ref: "#/components/schemas/Conversation"
+        next_cursor:
+          type: ["string", "null"]
+          description: "The cursor of the next page, or null."
+          examples: ["01970000-0000-7000-8000-000000000001"]
+    ConversationDetail:
+      type: "object"
+      description: "A conversation with its questions."
+      required: ["id", "title", "has_household_data", "created_at", "updated_at", "questions"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        title:
+          type: "string"
+          description: "The first question."
+          examples: ["What did groceries cost in the summer?"]
+        has_household_data:
+          type: "boolean"
+          description: "A query of the conversation returned data of the household. Such a conversation is deleted when the person leaves the household."
+          examples: [false]
+        created_at:
+          type: "string"
+          description: "When it started."
+          format: "date-time"
+          examples: ["2026-01-15T08:00:00Z"]
+        updated_at:
+          type: "string"
+          description: "When the last question was asked or answered."
+          format: "date-time"
+          examples: ["2026-01-15T08:00:00Z"]
+        questions:
+          type: "array"
+          description: "Oldest first."
+          items:
+            $ref: "#/components/schemas/ConversationQuestion"
+    QuestionState:
+      type: "string"
+      description: "How far a question is."
+      enum: ["running", "answered", "failed"]
+      examples: ["answered"]
+    QuestionError:
+      type: "string"
+      description: "Why a question failed."
+      enum: ["budget_spent", "model_failed", "no_answer", "switched_off", "interrupted"]
+      examples: ["budget_spent"]
+    ConversationQuestion:
+      type: "object"
+      description: "A question with its answer."
+      required: ["id", "question", "state", "error_code", "answer", "queries", "created_at"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        question:
+          type: "string"
+          description: "As the person typed it."
+          examples: ["What did groceries cost in the summer?"]
+        state:
+          $ref: "#/components/schemas/QuestionState"
+        error_code:
+          oneOf:
+            - $ref: "#/components/schemas/QuestionError"
+            - type: "null"
+          description: "Why it failed, or null."
+        answer:
+          type: ["array", "null"]
+          description: "The parts of the sentence in order, or null when there is no text to show."
+          items:
+            $ref: "#/components/schemas/AnswerPart"
+        queries:
+          type: "array"
+          description: "The queries that ran, in order."
+          items:
+            $ref: "#/components/schemas/ConversationQuery"
+        created_at:
+          type: "string"
+          description: "When it was asked."
+          format: "date-time"
+          examples: ["2026-01-15T08:00:00Z"]
+    AnswerPart:
+      type: "object"
+      description: "A piece of an answer. The server fills the values from the results of the queries, the client formats them."
+      required: ["kind", "value"]
+      properties:
+        kind:
+          type: "string"
+          description: "What the value is."
+          enum: ["text", "amount", "percent", "date", "month", "count", "category"]
+          examples: ["amount"]
+        value:
+          type: "string"
+          description: "Plain text for a text, a decimal for an amount or a percent, YYYY-MM-DD for a date, YYYY-MM for a month, an integer for a count, the name the model got for a category."
+          examples: ["123.45"]
+        currency:
+          type: "string"
+          description: "ISO 4217, for an amount."
+          examples: ["EUR"]
+        category_ids:
+          type: "array"
+          description: "The categories, for a category."
+          items:
+            type: "string"
+            format: "uuid"
+          examples: [["01970000-0000-7000-8000-000000000001"]]
+    ConversationQuery:
+      type: "object"
+      description: "A query that ran for a question, with its result. A list is empty when the query has no such result."
+      required: ["tool", "view", "from", "to", "compare_from", "compare_to", "category_ids", "text", "space_id", "truncated", "totals", "categories", "contracts", "contract_totals", "transactions", "search_totals"]
+      properties:
+        tool:
+          type: "string"
+          description: "The query."
+          enum: ["category_sums", "compare_periods", "contracts", "search_transactions"]
+          examples: ["category_sums"]
+        view:
+          type: "string"
+          description: "person or household, for sums and contracts. Empty for a search."
+          examples: ["person"]
+        from:
+          type: "string"
+          description: "The first month (YYYY-MM) of sums, or the first day (YYYY-MM-DD) of a search. Empty without one."
+          examples: ["2026-06"]
+        to:
+          type: "string"
+          description: "The last month or day, which is included."
+          examples: ["2026-08"]
+        compare_from:
+          type: "string"
+          description: "The first month of the compared period. Empty without one."
+          examples: ["2025-06"]
+        compare_to:
+          type: "string"
+          description: "The last month of the compared period."
+          examples: ["2025-08"]
+        category_ids:
+          type: "array"
+          description: "The categories the query was limited to."
+          items:
+            type: "string"
+            format: "uuid"
+          examples: [["01970000-0000-7000-8000-000000000001"]]
+        text:
+          type: "string"
+          description: "The text a search looked for."
+          examples: ["Bakery"]
+        space_id:
+          type: ["string", "null"]
+          format: "uuid"
+          description: "Set when the query was limited to the personal space, because AI is off for the household."
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        truncated:
+          type: "boolean"
+          description: "There are more rows than the result holds."
+          examples: [false]
+        totals:
+          type: "array"
+          description: "The sums per currency of a sum or comparison."
+          items:
+            $ref: "#/components/schemas/QueryTotal"
+        categories:
+          type: "array"
+          description: "The sums per category."
+          items:
+            $ref: "#/components/schemas/QueryCategory"
+        contracts:
+          type: "array"
+          description: "The contracts that have not ended."
+          items:
+            $ref: "#/components/schemas/QueryContract"
+        contract_totals:
+          type: "array"
+          description: "The sums of the contracts per currency."
+          items:
+            $ref: "#/components/schemas/ContractTotal"
+        transactions:
+          type: "array"
+          description: "The found transactions, newest first."
+          items:
+            $ref: "#/components/schemas/QueryTransaction"
+        search_totals:
+          type: "array"
+          description: "Over all payments that match a search, not only the listed ones: per currency, with the own shares and without transfers."
+          items:
+            $ref: "#/components/schemas/QuerySearchTotal"
+    QueryFigure:
+      type: "object"
+      description: "A figure, with the compared period when there is one."
+      required: ["amount", "compared", "difference", "change_percent"]
+      properties:
+        amount:
+          type: "string"
+          description: "In the chosen period."
+          examples: ["123.45"]
+        compared:
+          type: ["string", "null"]
+          description: "In the compared period, or null without one."
+          examples: ["100.00"]
+        difference:
+          type: ["string", "null"]
+          description: "Amount minus compared, or null."
+          examples: ["23.45"]
+        change_percent:
+          type: ["string", "null"]
+          description: "The difference in percent of the compared amount, or null when that is zero or there is none."
+          examples: ["23.5"]
+    QueryTotal:
+      type: "object"
+      description: "The sums of one currency."
+      required: ["currency", "income", "spending", "remaining", "saved"]
+      properties:
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          examples: ["EUR"]
+        income:
+          $ref: "#/components/schemas/QueryFigure"
+        spending:
+          $ref: "#/components/schemas/QueryFigure"
+        remaining:
+          $ref: "#/components/schemas/QueryFigure"
+        saved:
+          $ref: "#/components/schemas/QueryFigure"
+    QueryCategory:
+      type: "object"
+      description: "The sum of one category."
+      required: ["currency", "side", "is_main", "category_ids", "amount", "compared", "difference", "change_percent"]
+      properties:
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          examples: ["EUR"]
+        side:
+          type: "string"
+          description: "What the figure adds up."
+          enum: ["income", "spending", "saved"]
+          examples: ["spending"]
+        is_main:
+          type: "boolean"
+          description: "A row of a main category, not of a subcategory."
+          examples: [false]
+        category_ids:
+          type: "array"
+          description: "Empty for the transactions without a category."
+          items:
+            type: "string"
+            format: "uuid"
+          examples: [["01970000-0000-7000-8000-000000000001"]]
+        amount:
+          type: "string"
+          description: "In the chosen period."
+          examples: ["123.45"]
+        compared:
+          type: ["string", "null"]
+          description: "In the compared period, or null without one."
+          examples: ["100.00"]
+        difference:
+          type: ["string", "null"]
+          description: "Amount minus compared, or null."
+          examples: ["23.45"]
+        change_percent:
+          type: ["string", "null"]
+          description: "The difference in percent of the compared amount, or null when that is zero or there is none."
+          examples: ["23.5"]
+    QueryContract:
+      type: "object"
+      description: "A contract in a result."
+      required: ["name", "amount", "currency", "interval", "next_due"]
+      properties:
+        name:
+          type: "string"
+          description: "The name of the contract."
+          examples: ["Electricity"]
+        amount:
+          type: "string"
+          description: "The part of one payment that counts in the view."
+          examples: ["123.45"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          examples: ["EUR"]
+        interval:
+          $ref: "#/components/schemas/ContractInterval"
+        next_due:
+          type: "string"
+          description: "The next due date."
+          examples: ["2026-02-01"]
+    QueryTransaction:
+      type: "object"
+      description: "A found transaction."
+      required: ["id", "booking_date", "counterparty_name", "purpose", "amount", "currency"]
+      properties:
+        id:
+          type: "string"
+          description: "The id of the transaction."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        booking_date:
+          type: "string"
+          description: "YYYY-MM-DD."
+          examples: ["2026-01-15"]
+        counterparty_name:
+          type: "string"
+          description: "The counterparty."
+          examples: ["Bakery"]
+        purpose:
+          type: "string"
+          description: "The purpose."
+          examples: ["Bread"]
+        amount:
+          type: "string"
+          description: "The full amount of the transaction."
+          examples: ["-12.34"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          examples: ["EUR"]
+    QuerySearchTotal:
+      type: "object"
+      description: "All payments that match a search, of one currency."
+      required: ["currency", "count", "spent", "received", "saved"]
+      properties:
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          examples: ["EUR"]
+        count:
+          type: "integer"
+          description: "How many payments match."
+          examples: [3]
+        spent:
+          type: "string"
+          description: "What was spent, less refunds, as in the statistics."
+          examples: ["123.45"]
+        received:
+          type: "string"
+          description: "What came in as income."
+          examples: ["123.45"]
+        saved:
+          type: "string"
+          description: "What was put aside."
+          examples: ["123.45"]

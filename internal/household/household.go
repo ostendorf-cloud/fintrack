@@ -164,6 +164,12 @@ func leave(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) error 
 			return fmt.Errorf("move an account back: %w", err)
 		}
 	}
+	// The own conversations that read data of this household go with it, for good: the person decided
+	// to leave, and after that nothing of the household stays with them. No question can be stored in
+	// between, because that takes the lock of the personal space.
+	if err := q.DeleteConversationsOfHousehold(ctx, sqlcgen.DeleteConversationsOfHouseholdParams{UserID: userID, HouseholdID: id}); err != nil {
+		return fmt.Errorf("delete the conversations of the household: %w", err)
+	}
 	if err := q.DeleteSharesOfUser(ctx, sqlcgen.DeleteSharesOfUserParams{SpaceID: id, UserID: userID}); err != nil {
 		return fmt.Errorf("delete the own shares: %w", err)
 	}
@@ -319,6 +325,15 @@ func (s *Service) DeletePerson(ctx context.Context, userID uuid.UUID) error {
 		personal, err := q.GetSpaceOfUser(ctx, sqlcgen.GetSpaceOfUserParams{UserID: userID, Kind: "personal"})
 		if err != nil {
 			return fmt.Errorf("find the personal space: %w", err)
+		}
+		// Storing an answer locks the personal space before the question, so the deletion does too and
+		// neither waits for the other. The conversations go for good: the person asked for the deletion
+		// of everything.
+		if _, err := q.LockSpace(ctx, personal.ID); err != nil {
+			return fmt.Errorf("lock the personal space: %w", err)
+		}
+		if err := q.DeleteConversationsOfUser(ctx, userID); err != nil {
+			return fmt.Errorf("delete the conversations: %w", err)
 		}
 		if err := q.LeaveSpace(ctx, personal.ID); err != nil {
 			return fmt.Errorf("delete the personal space: %w", err)

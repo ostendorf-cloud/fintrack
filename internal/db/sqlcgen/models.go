@@ -184,6 +184,28 @@ type ContractRejection struct {
 	UpdatedAt        time.Time
 }
 
+type Conversation struct {
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	HouseholdID *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type ConversationQuestion struct {
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	ConversationID uuid.UUID
+	Question       string
+	State          string
+	ErrorCode      *string
+	RunningUntil   *time.Time
+	Answer         []byte
+	Queries        []byte
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
 type CountedTransaction struct {
 	UserID           uuid.UUID
 	View             string
@@ -197,6 +219,7 @@ type CountedTransaction struct {
 	SubID            interface{}
 	SubKey           interface{}
 	CounterpartyName string
+	SpaceID          uuid.UUID
 }
 
 type CsvMapping struct {

@@ -47,6 +47,15 @@ func Announce(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) error {
 	return nil
 }
 
+// Tell tells one person, and nobody else of their household, that something of theirs changed. It
+// reaches the listeners when the transaction of q commits.
+func Tell(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) error {
+	if err := q.Notify(ctx, sqlcgen.NotifyParams{Channel: channel, Payload: userID.String()}); err != nil {
+		return fmt.Errorf("announce a change: %w", err)
+	}
+	return nil
+}
+
 // Bus hands the changes of the database to the subscribers of this process.
 type Bus struct {
 	pool   *pgxpool.Pool

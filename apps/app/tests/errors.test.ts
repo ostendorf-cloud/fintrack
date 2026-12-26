@@ -28,6 +28,8 @@ describe('errorMessage', () => {
     ['import_wrong_account', 'errors.code.importWrongAccount'],
     ['import_too_many_rows', 'errors.code.importTooManyRows'],
     ['ai_unavailable', 'errors.code.aiUnavailable'],
+    ['ai_switched_off', 'errors.code.aiSwitchedOff'],
+    ['question_running', 'errors.code.questionRunning'],
   ])('has a text for %s', (code, key) => {
     expect(errorMessage(problem(code))).toEqual({ key, retryAt: null })
   })

@@ -415,8 +415,8 @@ func pattern(text string) string {
 	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(text) + "%"
 }
 
-// search checks a search text and returns its pattern, or nil without one.
-func search(text *string) (*string, error) {
+// SearchPattern checks a search text and returns its pattern of ILIKE, or nil without one.
+func SearchPattern(text *string) (*string, error) {
 	if text == nil || *text == "" {
 		return nil, nil
 	}
@@ -431,7 +431,7 @@ func search(text *string) (*string, error) {
 // apply: the list is short and read as a whole.
 func (s *Service) Pending(ctx context.Context, userID uuid.UUID, f Filter) (rows []sqlcgen.ListPendingTransactionsRow, err error) {
 	params := sqlcgen.ListPendingTransactionsParams{UserID: userID, AccountID: f.AccountID, SpaceID: f.SpaceID, FromDate: f.From, ToDate: f.To}
-	if params.Search, err = search(f.Search); err != nil {
+	if params.Search, err = SearchPattern(f.Search); err != nil {
 		return nil, err
 	}
 	err = db.InUserTx(ctx, s.pool, userID, func(q *sqlcgen.Queries) error {
@@ -458,7 +458,7 @@ func (s *Service) Transactions(ctx context.Context, userID uuid.UUID, f Filter) 
 	if f.CategoryID != nil && f.Unsorted {
 		return nil, nil, fault.Invalid
 	}
-	if params.Search, err = search(f.Search); err != nil {
+	if params.Search, err = SearchPattern(f.Search); err != nil {
 		return nil, nil, err
 	}
 	if f.Cursor != nil && *f.Cursor != "" {

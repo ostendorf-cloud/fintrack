@@ -38,6 +38,8 @@ const byCode: Record<ErrorCode, string> = {
   limit_reached: messageKey('errors.code.limitReached'),
   budget_exists: messageKey('errors.code.budgetExists'),
   ai_unavailable: messageKey('errors.code.aiUnavailable'),
+  ai_switched_off: messageKey('errors.code.aiSwitchedOff'),
+  question_running: messageKey('errors.code.questionRunning'),
 }
 
 export interface ErrorMessage {

@@ -3,11 +3,13 @@
 // A small stand-in for the Cashflut API, for the browser tests. It answers the calls of the web app
 // and keeps the changes in memory. It is not a server.
 // `POST /__mock/<action>` changes the data: reset, empty, no-household, invitation, limit, ending,
-// fail, new-transaction, suggest and no-model. `GET /__mock/sent` returns the body of the last writing request.
+// fail, new-transaction, suggest, no-model,
+// ask-on, no-sentence, limited and failed. `GET /__mock/sent` returns the body of the last writing request.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { Schemas } from '../../../packages/api-client/src/index.ts'
 import {
   alex,
+  answeredQuestion,
   categoryId,
   householdSpace,
   id,
@@ -29,6 +31,7 @@ let sent: unknown = null
 let limited: string | null = null
 /** While true, the list of accounts fails. */
 let failing = false
+let answers: 'sentence' | 'no-sentence' | 'limited' | 'failed' = 'sentence'
 const streams = new Set<ServerResponse>()
 
 function publish() {
@@ -188,6 +191,7 @@ function act(action: string) {
     limited = null
     failing = false
     sent = null
+    answers = 'sentence'
   }
   if (action === 'empty') {
     state = { ...state, accounts: [], transactions: [], pending: [], applications: [], connections: [] }
@@ -228,6 +232,12 @@ function act(action: string) {
     Object.assign(state.ai, { available: false, model: null, daily_tokens: null, tokens_used: 0 })
     // A switch that stayed on can still be switched off.
     state.ai.spaces[0]!.enabled = true
+  }
+  // The person allowed the model. The answers of `no-sentence`, `limited` and `failed` differ.
+  if (action === 'ask-on') state.ai.spaces[0]!.enabled = true
+  if (action === 'no-sentence' || action === 'limited' || action === 'failed') {
+    state.ai.spaces[0]!.enabled = true
+    answers = action
   }
   if (action === 'new-transaction') {
     state.transactions.unshift({
@@ -638,6 +648,51 @@ createServer(async (request, response) => {
     return send(response, item ? 200 : 201, rule)
   }
 
+  if (resource === 'conversations') {
+    const ask = () => {
+      const question = answeredQuestion(counter++, String(body.question))
+      if (answers !== 'sentence') question.answer = null
+      if (answers === 'limited')
+        Object.assign(question.queries[0]!, {
+          tool: 'contracts',
+          from: '',
+          to: '',
+          category_ids: [],
+          categories: [],
+          space_id: personalSpace.id,
+        })
+      if (answers === 'failed')
+        Object.assign(question, { state: 'failed', error_code: 'budget_spent', queries: [] })
+      return question
+    }
+    if (!item) {
+      if (method === 'GET') return send(response, 200, { items: state.conversations, next_cursor: null })
+      const question = ask()
+      const now = question.created_at
+      const conversation = {
+        id: id(counter++),
+        title: question.question,
+        has_household_data: false,
+        created_at: now,
+        updated_at: now,
+        questions: [question],
+      }
+      state.conversations.unshift(conversation)
+      return send(response, 201, conversation)
+    }
+    const conversation = state.conversations.find((entry) => entry.id === item)
+    if (!conversation) return problem(response, 404, 'not_found')
+    if (action === 'questions') {
+      const question = ask()
+      conversation.questions.push(question)
+      return send(response, 201, question)
+    }
+    if (method === 'DELETE') {
+      state.conversations = state.conversations.filter((entry) => entry !== conversation)
+      return send(response, 204)
+    }
+    return send(response, 200, conversation)
+  }
   if (resource === 'ai') return send(response, 200, state.ai)
   if (resource === 'spaces' && action === 'ai') {
     const space = state.ai.spaces.find((entry) => entry.space_id === item)

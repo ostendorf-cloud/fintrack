@@ -261,11 +261,13 @@ test.describe('signed in', () => {
 
   test('switches the suggestions on for both areas and shows the use', async ({ page, request }) => {
     await page.goto('/en-US/settings')
-    const personal = page.getByRole('switch', { name: 'Suggest categories for my personal area' })
-    const home = page.getByRole('switch', { name: 'Suggest categories for the household Home' })
+    const personal = page.getByRole('switch', { name: 'Use AI for my personal area' })
+    const home = page.getByRole('switch', { name: 'Use AI for the household Home' })
     await expect(page.getByText('Model: example-model')).toBeVisible()
     await expect(page.getByText('50,000 of 200,000 tokens used today')).toBeVisible()
-    await expect(home).toHaveAccessibleDescription('This applies to all members.')
+    await expect(home).toHaveAccessibleDescription(
+      'This applies to all members. Questions read the household accounts only while this is on.',
+    )
     await personal.click()
     await expect(personal).toBeChecked()
     await home.click()
@@ -278,14 +280,73 @@ test.describe('signed in', () => {
     await mock(request, 'no-model')
     await page.goto('/en-US/settings')
     await expect(page.getByText('The operator of this installation has set up no model.')).toBeVisible()
-    const personal = page.getByRole('switch', { name: 'Suggest categories for my personal area' })
-    const home = page.getByRole('switch', { name: 'Suggest categories for the household Home' })
+    const personal = page.getByRole('switch', { name: 'Use AI for my personal area' })
+    const home = page.getByRole('switch', { name: 'Use AI for the household Home' })
     await expect(home).toBeDisabled()
     await expect(page.getByText('tokens used today')).toHaveCount(0)
     await expectAccessible(page)
     await personal.click()
     await expect(personal).not.toBeChecked()
     await expect(personal).toBeDisabled()
+  })
+
+  test('asks a question, shows the figures behind it and deletes the conversation', async ({
+    page,
+    request,
+  }) => {
+    await mock(request, 'ask-on')
+    await page.goto('/en-US/questions')
+    await expect(page.getByText('No question yet')).toBeVisible()
+    await expectAccessible(page)
+    await page.getByLabel('Your question').fill('What did groceries cost?')
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 2, name: 'What did groceries cost?' })).toBeVisible()
+    await expect(page.getByText(/You spent €412\.30 on Groceries in \w+ \d{4}\./)).toBeVisible()
+    await expect(page.getByRole('heading', { level: 3, name: 'Sums by category' })).toBeVisible()
+    await expectAccessible(page)
+
+    await page.getByLabel('A further question').fill('And the month before?')
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
+    await expect(page.getByRole('heading', { level: 2, name: 'And the month before?' })).toBeVisible()
+
+    await page.getByRole('link', { name: 'Groceries: €412.30. Show the transactions.' }).first().click()
+    await expect(page).toHaveURL(/statistics\/transactions\?view=person&currency=EUR&figure=spending/)
+    await page.goBack()
+
+    await page.getByRole('button', { name: 'Delete conversation' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete conversation' }).click()
+    await expect(page.getByText('No question yet')).toBeVisible()
+  })
+
+  test('shows the tables alone and names why a question failed', async ({ page, request }) => {
+    await mock(request, 'no-sentence')
+    await page.goto('/en-US/questions')
+    await page.getByLabel('Your question').fill('What did groceries cost?')
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
+    await expect(page.getByText('There is no sentence for this question.')).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Groceries: €412\.30/ })).toBeVisible()
+    await mock(request, 'failed')
+    await page.getByLabel('A further question').fill('And now?')
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
+    await expect(page.getByText('The model has used up its budget for today.')).toBeVisible()
+    await expectAccessible(page)
+  })
+
+  test('says that the contracts of an old answer leave the household out', async ({ page, request }) => {
+    await mock(request, 'limited')
+    await page.goto('/en-US/questions')
+    await page.getByLabel('Your question').fill('What are my fixed costs?')
+    await page.getByRole('button', { name: 'Ask', exact: true }).click()
+    await expect(page.getByText('My figures · Personal accounts only')).toBeVisible()
+  })
+
+  test('says that questions are switched off and leads to the settings', async ({ page }) => {
+    await page.goto('/en-US/questions')
+    await expect(page.getByText('AI is off for your personal area')).toBeVisible()
+    await expect(page.getByLabel('Your question')).toBeDisabled()
+    await expectAccessible(page)
+    await page.getByRole('link', { name: 'Open the settings' }).click()
+    await expect(page).toHaveURL(/\/settings$/)
   })
 
   test('takes a manual value back', async ({ page }) => {
@@ -871,6 +932,16 @@ test.describe('signed in', () => {
 
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 360, height: 800 } })
+
+    test('shows an answer without scrolling sideways', async ({ page, request }) => {
+      await mock(request, 'ask-on')
+      await page.goto('/de-DE/questions')
+      await page.getByLabel('Deine Frage').fill('Was haben Lebensmittel gekostet?')
+      await page.getByRole('button', { name: 'Fragen', exact: true }).click()
+      await expect(page.getByRole('heading', { level: 3 })).toBeVisible()
+      await expectNoSidewaysScroll(page)
+      await expectAccessible(page)
+    })
     for (const locale of ['en-US', 'de-DE']) {
       test(`no page scrolls sideways in ${locale}`, async ({ page }) => {
         for (const path of [
@@ -886,6 +957,7 @@ test.describe('signed in', () => {
           '/budgets',
           '/categories',
           '/rules',
+          '/questions',
           '/household',
           '/bank-access',
           '/settings',

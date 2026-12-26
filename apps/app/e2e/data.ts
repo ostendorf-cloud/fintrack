@@ -30,6 +30,7 @@ export interface State {
   suggestions: Schemas['ContractSuggestion'][]
   rejections: (Schemas['ContractRejection'] & { suggestion: Schemas['ContractSuggestion'] })[]
   ai: Schemas['AiStatus']
+  conversations: Schemas['ConversationDetail'][]
 }
 
 type Seeded = [n: number, key: string, kind: Schemas['CategoryKind'], parent?: number]
@@ -384,6 +385,7 @@ export function seed(now: number): State {
       ),
     ],
     rejections: [],
+    conversations: [],
     ai: {
       available: true,
       model: 'example-model',
@@ -494,6 +496,51 @@ export function statisticsOf(view: 'person' | 'household', month: string): Schem
           computed: n < 5,
           accounts_missing: n < 2 ? 1 : 0,
         })),
+      },
+    ],
+  }
+}
+
+/** The answer to any question: groceries of two months with the figures a server filled in. */
+export function answeredQuestion(n: number, question: string): Schemas['ConversationQuestion'] {
+  const month = new Date().toISOString().slice(0, 7)
+  const groceries = [categoryId(personalSpace.id, 3)]
+  const figure = (amount: string) => ({ amount, compared: null, difference: null, change_percent: null })
+  return {
+    id: id(n),
+    question,
+    state: 'answered',
+    error_code: null,
+    created_at: new Date().toISOString(),
+    answer: [
+      { kind: 'text', value: 'You spent ' },
+      { kind: 'amount', value: '412.30', currency: 'EUR' },
+      { kind: 'text', value: ' on ' },
+      { kind: 'category', value: 'Groceries', category_ids: groceries },
+      { kind: 'text', value: ' in ' },
+      { kind: 'month', value: month },
+      { kind: 'text', value: '.' },
+    ],
+    queries: [
+      {
+        tool: 'category_sums',
+        view: 'person',
+        from: month,
+        to: month,
+        compare_from: '',
+        compare_to: '',
+        category_ids: groceries,
+        text: '',
+        space_id: null,
+        truncated: false,
+        totals: [],
+        categories: [
+          { currency: 'EUR', side: 'spending', is_main: false, category_ids: groceries, ...figure('412.30') },
+        ],
+        contracts: [],
+        contract_totals: [],
+        transactions: [],
+        search_totals: [],
       },
     ],
   }

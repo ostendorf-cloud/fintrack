@@ -379,3 +379,15 @@ func (s *Service) Reset(ctx context.Context, userID, id uuid.UUID) (out sqlcgen.
 	})
 	return out, err
 }
+
+// Label is what a category is called towards a model: its own name, else the last part of its key.
+// Only the web app has the translations.
+func Label(name, key *string) string {
+	switch {
+	case name != nil:
+		return *name
+	case key != nil:
+		return strings.ReplaceAll((*key)[strings.LastIndex(*key, ".")+1:], "_", " ")
+	}
+	return ""
+}

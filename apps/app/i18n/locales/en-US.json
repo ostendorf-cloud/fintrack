@@ -18,7 +18,8 @@
     "categories": "Categories",
     "rules": "Rules",
     "contracts": "Contracts",
-    "budgets": "Budgets"
+    "budgets": "Budgets",
+    "questions": "Questions"
   },
   "userMenu": {
     "label": "Open your menu",
@@ -331,8 +332,8 @@
       "text": "The accounts you manage become personal again, and your shares are removed.",
       "action": "Leave household",
       "confirmTitle": "Leave {name}?",
-      "confirmText": "The accounts you manage move back to your personal accounts, and the others no longer see them. You no longer see the accounts of the others.",
-      "confirmLast": "You are the only member, so the household ends. Your accounts move back to your personal accounts.",
+      "confirmText": "The accounts you manage move back to your personal accounts, and the others no longer see them. You no longer see the accounts of the others. Your conversations with figures of the household are deleted.",
+      "confirmLast": "You are the only member, so the household ends. Your accounts move back to your personal accounts. Your conversations with figures of the household are deleted.",
       "done": "You left the household."
     }
   },
@@ -447,7 +448,7 @@
       "text": "Deletes everything Cashflut holds about you.",
       "action": "Delete account",
       "confirmTitle": "Delete your account?",
-      "confirmText": "The account {email} is deleted with its bank connections, accounts and transactions. Bank consents end and you leave your household. This cannot be undone."
+      "confirmText": "The account {email} is deleted with its bank connections, accounts and transactions. Bank consents end and you leave your household. This cannot be undone. Your conversations are deleted too."
     },
     "export": {
       "title": "Export your data",
@@ -467,13 +468,13 @@
       "failed": "The notifications of this device could not be read or changed. Check your connection and reload the page."
     },
     "ai": {
-      "title": "Category suggestions by AI",
-      "text": "Choose where a model of your operator suggests categories for transactions that no rule sorted. A suggestion counts after you accept it. The model gets the name of the other side, the purpose, the amount, the merchant category code and the names of your categories. IBANs, card numbers and names of people of this installation are removed first.",
+      "title": "AI suggestions and questions",
+      "text": "Choose what a model of your operator works with. It suggests categories for transactions that no rule sorted, and it answers your questions. A suggestion counts after you accept it. For a suggestion the model gets the name of the other side, the purpose, the amount, the merchant category code and the names of your categories. For a question it gets the question, the names of your categories and the results of the queries it asks for: sums, contracts and found transactions with name and purpose. IBANs, card numbers, other long numbers and names of people of this installation are removed first.",
       "model": "Model: {model}",
       "unconfigured": "The operator of this installation has set up no model.",
-      "personal": "Suggest categories for my personal area",
-      "household": "Suggest categories for the household {name}",
-      "householdNote": "This applies to all members.",
+      "personal": "Use AI for my personal area",
+      "household": "Use AI for the household {name}",
+      "householdNote": "This applies to all members. Questions read the household accounts only while this is on.",
       "used": "{used} of {limit} tokens used today by the whole installation. The count starts again at midnight UTC.",
       "failed": "The settings of the suggestions did not load."
     }
@@ -523,9 +524,11 @@
       "importTooManyRows": "The file has more than 10,000 rows. Export a shorter period from your bank.",
       "categoryInUse": "Transactions or rules use this category. Choose a category that takes over.",
       "categoryFixed": "Transfers and contributions have no subcategories and cannot be deleted.",
-      "limitReached": "An area holds at most 200 categories, 200 rules, 200 contracts and 100 budgets. Delete one first.",
+      "limitReached": "The limit is reached. A space holds 200 categories, rules and contracts each and 100 budgets, and you can keep 200 conversations with 50 questions each. Delete one you no longer need.",
       "budgetExists": "This category already has a budget for this period and currency. Change that one.",
-      "aiUnavailable": "The operator of this installation has set up no model, so suggestions cannot be switched on."
+      "aiUnavailable": "The operator of this installation has set up no model, so there are no suggestions and no questions.",
+      "aiSwitchedOff": "AI is off for your personal area. Switch it on in the settings.",
+      "questionRunning": "A question is still being answered. Wait for it, then ask again."
     }
   },
   "categoryName": {
@@ -864,7 +867,8 @@
       "empty": {
         "title": "No transaction counts here",
         "text": "Nothing in these months adds to this figure. Go back and choose another one."
-      }
+      },
+      "personalOnly": "Personal accounts only"
     },
     "booked": "Booked: {amount}"
   },
@@ -1038,6 +1042,77 @@
       "text": "Its limit and its carried rest are lost. Your transactions stay.",
       "confirm": "Delete budget",
       "done": "The budget is deleted."
+    }
+  },
+  "questions": {
+    "title": "Questions",
+    "description": "Ask about your money in your own words. The figures come from your data, and each result leads to its transactions.",
+    "field": "Your question",
+    "next": "A further question",
+    "example": "For example: What did groceries cost in the summer?",
+    "ask": "Ask",
+    "earlier": "Earlier conversations",
+    "conversation": "Conversation",
+    "back": "Back to questions",
+    "empty": {
+      "title": "No question yet",
+      "text": "Your conversations show here. Write your first question in the field above."
+    },
+    "gone": {
+      "title": "This conversation is gone",
+      "text": "It was deleted, or it held figures of a household that you left.",
+      "action": "Ask a new question"
+    },
+    "unconfigured": "The operator of this installation has set up no model, so no question can be answered.",
+    "off": "AI is off for your personal area, so you cannot ask. Switch it on in the settings.",
+    "toSettings": "Open the settings",
+    "householdOff": "AI is off for your household. Answers leave the household accounts out, so figures can differ from the statistics.",
+    "running": "Working on the answer…",
+    "tablesOnly": "There is no sentence for this question. The results below show the figures.",
+    "failed": {
+      "budgetSpent": "The model has used up its budget for today. Ask again tomorrow.",
+      "modelFailed": "The model did not answer. Try again later.",
+      "noAnswer": "No answer could be made from your data. Try to ask in another way.",
+      "switchedOff": "AI was switched off while the question was open.",
+      "interrupted": "The answer was interrupted. Ask again."
+    },
+    "delete": {
+      "action": "Delete conversation",
+      "title": "Delete the conversation “{name}”?",
+      "text": "Its questions and answers are lost. Your transactions stay.",
+      "confirm": "Delete conversation",
+      "done": "The conversation is deleted."
+    },
+    "query": {
+      "tool": {
+        "category_sums": "Sums by category",
+        "compare_periods": "Two periods compared",
+        "contracts": "Contracts",
+        "search_transactions": "Search in the transactions"
+      },
+      "view": {
+        "person": "My figures",
+        "household": "Household"
+      },
+      "searched": "Looked for “{text}”",
+      "since": "from {date}",
+      "until": "to {date}",
+      "comparedWith": "compared with {when}",
+      "totals": "In total",
+      "categories": "By category",
+      "name": "Figure",
+      "amount": "Amount",
+      "before": "Before:",
+      "open": "{name}: {amount}. Show the transactions.",
+      "nothing": "Nothing was found.",
+      "truncated": "There is more than this list shows.",
+      "matching": "{count} payment matches. | {count} payments match.",
+      "spent": "Spent: {amount}.",
+      "received": "Income: {amount}.",
+      "saved": "Saved: {amount}.",
+      "matchingNote": "These sums count all matching payments with your shares and leave out transfers. The transactions show full amounts.",
+      "toTransactions": "Show the transactions",
+      "toContracts": "Show the contracts"
     }
   }
 }

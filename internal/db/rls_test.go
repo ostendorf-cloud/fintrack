@@ -72,13 +72,14 @@ func TestEveryTableHasRowLevelSecurity(t *testing.T) {
 }
 
 type person struct {
-	id, personal, application, connection, account, shared, invitation, category, budget uuid.UUID
+	id, personal, application, connection, account, shared, invitation, category, budget, conversation uuid.UUID
 }
 
 func newPerson() person {
 	return person{
 		id: uuid.New(), personal: uuid.New(), application: uuid.New(), connection: uuid.New(),
 		account: uuid.New(), shared: uuid.New(), invitation: uuid.New(), category: uuid.New(), budget: uuid.New(),
+		conversation: uuid.New(),
 	}
 }
 
@@ -103,6 +104,9 @@ func seed(t *testing.T, owner *pgxpool.Pool, p person, household uuid.UUID) {
 	exec(t, owner, `INSERT INTO sync_runs (id, user_id, bank_connection_id) VALUES (gen_random_uuid(), $1, $2)`, p.id, p.connection)
 	exec(t, owner, `INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, locale)
 		VALUES (gen_random_uuid(), $1, 'https://push.example.com/a', 'k', 'a', 'en-US')`, p.id)
+	exec(t, owner, `INSERT INTO conversations (id, user_id) VALUES ($1, $2)`, p.conversation, p.id)
+	exec(t, owner, `INSERT INTO conversation_questions (id, user_id, conversation_id, question, state)
+		VALUES (gen_random_uuid(), $1, $2, 'q', 'answered')`, p.id, p.conversation)
 	spaces := map[uuid.UUID]uuid.UUID{p.account: p.personal}
 	if household != uuid.Nil {
 		exec(t, owner, `INSERT INTO space_members (id, space_id, kind, user_id) VALUES (gen_random_uuid(), $1, 'household', $2)`, household, p.id)
@@ -191,14 +195,16 @@ func TestPolicies(t *testing.T) {
 
 	// The rows each person may see, per table.
 	want := map[string]map[uuid.UUID]int64{
-		"spaces":                {anna.id: 2, ben.id: 2, stranger.id: 1},
-		"space_members":         {anna.id: 3, ben.id: 3, stranger.id: 1},
-		"household_invitations": {anna.id: 2, ben.id: 2},
-		"bank_applications":     {anna.id: 1, ben.id: 1, stranger.id: 1},
-		"bank_connections":      {anna.id: 1, ben.id: 1, stranger.id: 1},
-		"sync_runs":             {anna.id: 1, ben.id: 1, stranger.id: 1},
-		"account_links":         {anna.id: 1, ben.id: 1, stranger.id: 1},
-		"push_subscriptions":    {anna.id: 1, ben.id: 1, stranger.id: 1},
+		"spaces":                 {anna.id: 2, ben.id: 2, stranger.id: 1},
+		"space_members":          {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"household_invitations":  {anna.id: 2, ben.id: 2},
+		"bank_applications":      {anna.id: 1, ben.id: 1, stranger.id: 1},
+		"bank_connections":       {anna.id: 1, ben.id: 1, stranger.id: 1},
+		"sync_runs":              {anna.id: 1, ben.id: 1, stranger.id: 1},
+		"account_links":          {anna.id: 1, ben.id: 1, stranger.id: 1},
+		"push_subscriptions":     {anna.id: 1, ben.id: 1, stranger.id: 1},
+		"conversations":          {anna.id: 1, ben.id: 1, stranger.id: 1},
+		"conversation_questions": {anna.id: 1, ben.id: 1, stranger.id: 1},
 		// The own private account and the two of the household.
 		"accounts":             {anna.id: 3, ben.id: 3, stranger.id: 1},
 		"account_shares":       {anna.id: 3, ben.id: 3, stranger.id: 1},
@@ -279,6 +285,8 @@ func TestPolicies(t *testing.T) {
 			`INSERT INTO contract_rejections (id, space_id, account_id, counterparty_name, amount, currency, billing_interval, last_charge_on) VALUES (gen_random_uuid(), $1, $2, 'x', 1, 'EUR', 'monthly', current_date)`: {anna.personal, anna.account},
 			`INSERT INTO ai_spaces (id, space_id, enabled) VALUES (gen_random_uuid(), $1, true)`:                                                                                                                           {anna.personal},
 		}
+		statements[`INSERT INTO conversations (id, user_id) VALUES (gen_random_uuid(), $1)`] = []any{anna.id}
+		statements[`INSERT INTO conversation_questions (id, user_id, conversation_id, question, state) VALUES (gen_random_uuid(), $1, $2, 'x', 'answered')`] = []any{anna.id, anna.conversation}
 		statements[`INSERT INTO budgets (id, space_id, category_id, period, currency) VALUES (gen_random_uuid(), $1, $2, 'yearly', 'EUR')`] = []any{anna.personal, anna.category}
 		statements[`INSERT INTO budget_limits (id, space_id, budget_id, valid_from, amount) VALUES (gen_random_uuid(), $1, $2, '2000-01-01', 1)`] = []any{anna.personal, anna.budget}
 		for sql, args := range statements {
@@ -317,6 +325,22 @@ func TestPolicies(t *testing.T) {
 			if n, err := as(t, app, ben.id, sql, anna.budget); err != nil || n != 0 {
 				t.Errorf("%s: %d rows, %v", sql, n, err)
 			}
+		}
+	})
+
+	t.Run("a household member reaches no conversation of another", func(t *testing.T) {
+		for _, sql := range []string{
+			`SELECT 1 FROM conversations WHERE id = $1`, `SELECT 1 FROM conversation_questions WHERE conversation_id = $1`,
+			`UPDATE conversation_questions SET question = 'x' WHERE conversation_id = $1`, `DELETE FROM conversations WHERE id = $1`,
+		} {
+			if n, err := as(t, app, ben.id, sql, anna.conversation); err != nil || n != 0 {
+				t.Errorf("%s: %d rows, %v", sql, n, err)
+			}
+		}
+		// Under the own ID the question of another conversation has no conversation to belong to.
+		if _, err := as(t, app, ben.id, `INSERT INTO conversation_questions (id, user_id, conversation_id, question, state)
+			VALUES (gen_random_uuid(), $1, $2, 'x', 'answered')`, ben.id, anna.conversation); err == nil {
+			t.Error("a member put a question into the conversation of another")
 		}
 	})
 

@@ -201,11 +201,12 @@ WHERE v.user_id = $1 AND v.view = $2 AND v.currency = $3 AND v.side = ANY($4::te
   AND ($7::uuid[] IS NULL
        OR v.main_id = ANY($7::uuid[]) OR v.sub_id = ANY($7::uuid[]))
   AND (NOT $8::boolean OR v.main_id IS NULL)
-  AND ($9::text IS NULL OR lower(v.counterparty_name) = lower(btrim($9::text)))
-  AND ($10::text IS NULL
-       OR (v.booking_date, v.transaction_id) < (CAST(CAST($10 AS text) AS date), $11::uuid))
+  AND ($9::uuid IS NULL OR v.space_id = $9)
+  AND ($10::text IS NULL OR lower(v.counterparty_name) = lower(btrim($10::text)))
+  AND ($11::text IS NULL
+       OR (v.booking_date, v.transaction_id) < (CAST(CAST($11 AS text) AS date), $12::uuid))
 ORDER BY v.booking_date DESC, v.transaction_id DESC
-LIMIT $12
+LIMIT $13
 `
 
 type ListCountedTransactionsParams struct {
@@ -217,6 +218,7 @@ type ListCountedTransactionsParams struct {
 	ToMonth      string
 	CategoryIds  []uuid.UUID
 	Unsorted     bool
+	SpaceID      *uuid.UUID
 	Counterparty *string
 	AfterDate    *string
 	AfterID      *uuid.UUID
@@ -240,6 +242,7 @@ func (q *Queries) ListCountedTransactions(ctx context.Context, arg ListCountedTr
 		arg.ToMonth,
 		arg.CategoryIds,
 		arg.Unsorted,
+		arg.SpaceID,
 		arg.Counterparty,
 		arg.AfterDate,
 		arg.AfterID,
@@ -387,6 +390,280 @@ func (q *Queries) ListMonthlySums(ctx context.Context, arg ListMonthlySumsParams
 			&i.Saved,
 			&i.SavingsRate,
 			&i.AverageMonths,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPeriodCategorySums = `-- name: ListPeriodCategorySums :many
+WITH bounds AS (
+    SELECT CAST(CAST($1 AS text) AS date) AS a, (CAST(CAST($2 AS text) AS date) + interval '1 month')::date AS b,
+           CAST(CAST($3 AS text) AS date) AS c,
+           (CAST(CAST($4 AS text) AS date) + interval '1 month')::date AS d
+), counted AS (
+    SELECT v.currency, v.side, COALESCE(v.main_key, v.main_id::text, '') AS main, COALESCE(v.sub_key, v.sub_id::text) AS sub,
+           v.main_id, v.sub_id, v.space_id, CASE WHEN v.side = 'income' THEN v.amount ELSE -v.amount END AS amount,
+           v.booking_date >= bounds.a AND v.booking_date < bounds.b AS chosen,
+           COALESCE(v.booking_date >= bounds.c AND v.booking_date < bounds.d, false) AS compared
+    FROM counted_transactions v CROSS JOIN bounds
+    WHERE v.user_id = $5 AND v.view = $6
+      AND ($7::uuid IS NULL OR v.space_id = $7)
+      AND ($8::uuid[] IS NULL
+           OR v.main_id = ANY($8::uuid[]) OR v.sub_id = ANY($8::uuid[]))
+      AND v.booking_date >= LEAST(bounds.a, bounds.c) AND v.booking_date < GREATEST(bounds.b, bounds.d)
+), sums AS (
+    SELECT currency, side, main, sub, GROUPING(sub) = 1 AS is_main,
+           array_remove(array_agg(DISTINCT main_id), NULL) AS main_ids, array_remove(array_agg(DISTINCT sub_id), NULL) AS sub_ids,
+           array_agg(DISTINCT space_id) AS space_ids,
+           COALESCE(sum(amount) FILTER (WHERE chosen), 0) AS amount, COALESCE(sum(amount) FILTER (WHERE compared), 0) AS compared
+    FROM counted WHERE chosen OR compared
+    GROUP BY currency, side, main, GROUPING SETS ((), (sub))
+)
+SELECT currency, side::text AS side, is_main::boolean AS is_main, main::text AS main,
+       (CASE WHEN is_main THEN main_ids ELSE sub_ids END)::uuid[] AS category_ids, space_ids::uuid[] AS space_ids,
+       amount::text AS amount, compared::text AS compared, (amount - compared)::text AS difference,
+       COALESCE(round((amount - compared) * 100 / NULLIF(abs(compared), 0), 1)::text, '')::text AS change_percent
+FROM sums WHERE is_main OR sub IS NOT NULL
+ORDER BY currency, side, amount DESC, main, is_main DESC, sub
+LIMIT 5000
+`
+
+type ListPeriodCategorySumsParams struct {
+	FromMonth   string
+	ToMonth     string
+	CompareFrom *string
+	CompareTo   *string
+	UserID      uuid.UUID
+	View        string
+	SpaceID     *uuid.UUID
+	CategoryIds []uuid.UUID
+}
+
+type ListPeriodCategorySumsRow struct {
+	Currency      string
+	Side          string
+	IsMain        bool
+	Main          string
+	CategoryIds   []uuid.UUID
+	SpaceIds      []uuid.UUID
+	Amount        string
+	Compared      string
+	Difference    string
+	ChangePercent string
+}
+
+// The sums of whole months per category and side, with those of a second period to compare. A main
+// category has a row with is_main and one per subcategory, as in ListCategorySums.
+func (q *Queries) ListPeriodCategorySums(ctx context.Context, arg ListPeriodCategorySumsParams) ([]ListPeriodCategorySumsRow, error) {
+	rows, err := q.db.Query(ctx, listPeriodCategorySums,
+		arg.FromMonth,
+		arg.ToMonth,
+		arg.CompareFrom,
+		arg.CompareTo,
+		arg.UserID,
+		arg.View,
+		arg.SpaceID,
+		arg.CategoryIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPeriodCategorySumsRow{}
+	for rows.Next() {
+		var i ListPeriodCategorySumsRow
+		if err := rows.Scan(
+			&i.Currency,
+			&i.Side,
+			&i.IsMain,
+			&i.Main,
+			&i.CategoryIds,
+			&i.SpaceIds,
+			&i.Amount,
+			&i.Compared,
+			&i.Difference,
+			&i.ChangePercent,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPeriodTotals = `-- name: ListPeriodTotals :many
+WITH bounds AS (
+    SELECT CAST(CAST($1 AS text) AS date) AS a, (CAST(CAST($2 AS text) AS date) + interval '1 month')::date AS b,
+           CAST(CAST($3 AS text) AS date) AS c,
+           (CAST(CAST($4 AS text) AS date) + interval '1 month')::date AS d
+), counted AS (
+    SELECT v.currency, v.side, v.amount, v.space_id,
+           v.booking_date >= bounds.a AND v.booking_date < bounds.b AS chosen,
+           COALESCE(v.booking_date >= bounds.c AND v.booking_date < bounds.d, false) AS compared
+    FROM counted_transactions v CROSS JOIN bounds
+    WHERE v.user_id = $5 AND v.view = $6
+      AND ($7::uuid IS NULL OR v.space_id = $7)
+      AND ($8::uuid[] IS NULL
+           OR v.main_id = ANY($8::uuid[]) OR v.sub_id = ANY($8::uuid[]))
+      AND v.booking_date >= LEAST(bounds.a, bounds.c) AND v.booking_date < GREATEST(bounds.b, bounds.d)
+), sums AS (
+    SELECT currency, array_agg(DISTINCT space_id) AS space_ids,
+           COALESCE(sum(amount) FILTER (WHERE chosen AND side = 'income'), 0) AS income,
+           COALESCE(-sum(amount) FILTER (WHERE chosen AND side = 'spending'), 0) AS spending,
+           COALESCE(-sum(amount) FILTER (WHERE chosen AND side = 'saved'), 0) AS saved,
+           COALESCE(sum(amount) FILTER (WHERE compared AND side = 'income'), 0) AS income_compared,
+           COALESCE(-sum(amount) FILTER (WHERE compared AND side = 'spending'), 0) AS spending_compared,
+           COALESCE(-sum(amount) FILTER (WHERE compared AND side = 'saved'), 0) AS saved_compared
+    FROM counted WHERE chosen OR compared
+    GROUP BY currency
+), figures AS (
+    SELECT currency, space_ids, 'income'::text AS figure, 1 AS place, (income)::numeric AS amount, (income_compared)::numeric AS compared FROM sums
+    UNION ALL
+    SELECT currency, space_ids, 'spending'::text AS figure, 2 AS place, (spending)::numeric AS amount, (spending_compared)::numeric AS compared FROM sums
+    UNION ALL
+    SELECT currency, space_ids, 'remaining'::text AS figure, 3 AS place, (income - spending)::numeric AS amount, (income_compared - spending_compared)::numeric AS compared FROM sums
+    UNION ALL
+    SELECT currency, space_ids, 'saved'::text AS figure, 4 AS place, (saved)::numeric AS amount, (saved_compared)::numeric AS compared FROM sums
+)
+SELECT currency, figure::text AS figure, space_ids::uuid[] AS space_ids,
+       amount::text AS amount, compared::text AS compared, (amount - compared)::text AS difference,
+       COALESCE(round((amount - compared) * 100 / NULLIF(abs(compared), 0), 1)::text, '')::text AS change_percent
+FROM figures
+ORDER BY currency, place
+LIMIT 500
+`
+
+type ListPeriodTotalsParams struct {
+	FromMonth   string
+	ToMonth     string
+	CompareFrom *string
+	CompareTo   *string
+	UserID      uuid.UUID
+	View        string
+	SpaceID     *uuid.UUID
+	CategoryIds []uuid.UUID
+}
+
+type ListPeriodTotalsRow struct {
+	Currency      string
+	Figure        string
+	SpaceIds      []uuid.UUID
+	Amount        string
+	Compared      string
+	Difference    string
+	ChangePercent string
+}
+
+// The figures of the same periods and filters per currency. The database does every sum and
+// difference.
+func (q *Queries) ListPeriodTotals(ctx context.Context, arg ListPeriodTotalsParams) ([]ListPeriodTotalsRow, error) {
+	rows, err := q.db.Query(ctx, listPeriodTotals,
+		arg.FromMonth,
+		arg.ToMonth,
+		arg.CompareFrom,
+		arg.CompareTo,
+		arg.UserID,
+		arg.View,
+		arg.SpaceID,
+		arg.CategoryIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPeriodTotalsRow{}
+	for rows.Next() {
+		var i ListPeriodTotalsRow
+		if err := rows.Scan(
+			&i.Currency,
+			&i.Figure,
+			&i.SpaceIds,
+			&i.Amount,
+			&i.Compared,
+			&i.Difference,
+			&i.ChangePercent,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sumFoundTransactions = `-- name: SumFoundTransactions :many
+SELECT v.currency, count(*)::bigint AS payments,
+       COALESCE(-sum(v.amount) FILTER (WHERE v.side = 'spending'), 0)::text AS spent,
+       COALESCE(sum(v.amount) FILTER (WHERE v.side = 'income'), 0)::text AS received,
+       COALESCE(-sum(v.amount) FILTER (WHERE v.side = 'saved'), 0)::text AS saved,
+       array_agg(DISTINCT v.space_id)::uuid[] AS space_ids
+FROM counted_transactions v
+WHERE v.user_id = $1 AND v.view = 'person'
+  AND ($2::uuid IS NULL OR v.space_id = $2)
+  AND ($3::text IS NULL OR v.booking_date >= CAST(CAST($3 AS text) AS date))
+  AND ($4::text IS NULL OR v.booking_date <= CAST(CAST($4 AS text) AS date))
+  AND v.transaction_id = ANY(ARRAY(
+      SELECT t.id FROM transactions t
+      WHERE t.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = $1)
+        AND (t.counterparty_name ILIKE $5::text OR t.purpose ILIKE $5::text)))
+GROUP BY v.currency
+ORDER BY v.currency
+LIMIT 200
+`
+
+type SumFoundTransactionsParams struct {
+	UserID   uuid.UUID
+	SpaceID  *uuid.UUID
+	FromDate *string
+	ToDate   *string
+	Search   string
+}
+
+type SumFoundTransactionsRow struct {
+	Currency string
+	Payments int64
+	Spent    string
+	Received string
+	Saved    string
+	SpaceIds []uuid.UUID
+}
+
+// What all payments that a search matches add up to in the view of the person, with their shares
+// and without transfers. The matching IDs are read once: a join back to transactions would make the
+// planner read them for each row.
+func (q *Queries) SumFoundTransactions(ctx context.Context, arg SumFoundTransactionsParams) ([]SumFoundTransactionsRow, error) {
+	rows, err := q.db.Query(ctx, sumFoundTransactions,
+		arg.UserID,
+		arg.SpaceID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.Search,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SumFoundTransactionsRow{}
+	for rows.Next() {
+		var i SumFoundTransactionsRow
+		if err := rows.Scan(
+			&i.Currency,
+			&i.Payments,
+			&i.Spent,
+			&i.Received,
+			&i.Saved,
+			&i.SpaceIds,
 		); err != nil {
 			return nil, err
 		}

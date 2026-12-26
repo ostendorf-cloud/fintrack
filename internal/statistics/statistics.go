@@ -80,8 +80,10 @@ type Filter struct {
 	// Unsorted keeps the transactions without a category, and does not go with CategoryIDs.
 	Unsorted     bool
 	Counterparty *string
-	Limit        *int
-	Cursor       *string
+	// SpaceID keeps the accounts of one space.
+	SpaceID *uuid.UUID
+	Limit   *int
+	Cursor  *string
 }
 
 // Service reads the statistics.
@@ -223,7 +225,7 @@ func (f Filter) params(userID uuid.UUID) (p sqlcgen.ListCountedTransactionsParam
 		return p, 0, fault.Invalid
 	}
 	p = sqlcgen.ListCountedTransactionsParams{
-		UserID: userID, View: f.View, Currency: f.Currency, Sides: sides[f.Figure], Unsorted: f.Unsorted,
+		UserID: userID, View: f.View, Currency: f.Currency, Sides: sides[f.Figure], Unsorted: f.Unsorted, SpaceID: f.SpaceID,
 		MaxRows: int32(limit + 1), //nolint:gosec // At most 201.
 	}
 	if p.FromMonth, err = firstDay(f.From); err != nil {

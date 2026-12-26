@@ -50,7 +50,7 @@ Kubernetes: `>=1.30.0-0`
 | api.aiModel | string | `""` | Name of the model (`CASHFLUT_AI_MODEL`). Required with `api.aiUrl`. |
 | api.aiTokenSecretKey | string | `"token"` | Key in that Secret. |
 | api.aiTokenSecretName | string | `""` | Name of an existing Secret that holds the token of the server (`CASHFLUT_AI_TOKEN`). Empty sends none. |
-| api.aiUrl | string | `""` | Address of an OpenAI-compatible server, before `/chat/completions` (`CASHFLUT_AI_URL`). It switches the category suggestions on. Empty asks no model. |
+| api.aiUrl | string | `""` | Address of an OpenAI-compatible server, before `/chat/completions` (`CASHFLUT_AI_URL`). It switches the category suggestions and the questions on. Empty asks no model. |
 | api.allowedEmails | list | `[]` | E-mail addresses that may sign in (`CASHFLUT_ALLOWED_EMAILS`). Required. |
 | api.allowedHosts | list | `[]` | Host names the API answers to besides the one of `publicUrl` (`CASHFLUT_ALLOWED_HOSTS`). |
 | api.databaseUrlSecretKey | string | `"url"` | Key in that Secret. |

@@ -32,6 +32,8 @@ type reply struct {
 	content string
 	// tokens is the usage it reports, none when 0.
 	tokens int
+	// calls are tool calls in place of a text.
+	calls []ai.ToolCall
 }
 
 func named(label string) reply {
@@ -57,7 +59,15 @@ func (m *fakeModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	m.mu.Unlock()
 	a := answer(n)
 	w.WriteHeader(a.status)
-	out := map[string]any{"choices": []any{map[string]any{"message": map[string]any{"content": a.content}, "finish_reason": "stop"}}}
+	message, finish := map[string]any{"content": a.content}, "stop"
+	if len(a.calls) > 0 {
+		calls := []any{}
+		for _, c := range a.calls {
+			calls = append(calls, map[string]any{"id": c.ID, "type": "function", "function": map[string]any{"name": c.Name, "arguments": c.Arguments}})
+		}
+		message, finish = map[string]any{"content": nil, "tool_calls": calls}, "tool_calls"
+	}
+	out := map[string]any{"choices": []any{map[string]any{"message": message, "finish_reason": finish}}}
 	if a.tokens > 0 {
 		out["usage"] = map[string]any{"prompt_tokens": a.tokens}
 	}
@@ -106,6 +116,7 @@ func (f *fixture) useModel(url string, budget int64, allowed func(string) bool) 
 		Pool: f.pool, Provider: ai.NewOpenAI(url, modelToken), Model: "example-model", DailyTokens: budget,
 		Allowed: allowed, Logger: f.logger, Now: f.clock.Now,
 	})
+	f.questions = f.newQuestions(ai.NewOpenAI(url, modelToken), budget)
 	f.handler = f.build(f.connections, ada, grace, eve)
 }
 
@@ -479,8 +490,10 @@ func TestTheBudgetOfADayIsAHardLimit(t *testing.T) {
 		t.Fatalf("%d reserved, want %d", reserved, want)
 	}
 
-	// Room for one request more, and two at once: one of them goes out.
-	budget := int64(2*reserved + 10)
+	// Sorting has half of the budget: room for one request more, and two at once: one of them goes
+	// out.
+	half := 2*reserved + 10
+	budget := int64(2 * half)
 	f.useModel(url, budget, nil)
 	spent := make(chan suggestion.Step, 1)
 	m.answer(func(int) reply {
@@ -498,7 +511,7 @@ func TestTheBudgetOfADayIsAHardLimit(t *testing.T) {
 	if n := len(m.requests()); n != 2 {
 		t.Errorf("%d requests", n)
 	}
-	if s := ben.aiStatus(); int64(s.TokensUsed) > budget || s.TokensUsed != 2*reserved {
+	if s := ben.aiStatus(); s.TokensUsed > half || s.TokensUsed != 2*reserved {
 		t.Errorf("%d tokens used of %d", s.TokensUsed, budget)
 	}
 

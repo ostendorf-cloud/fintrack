@@ -34,6 +34,7 @@ export function useMutations() {
       'categories',
       'rules',
       'contracts',
+      'conversations',
       'ai',
     )
   }
@@ -389,6 +390,28 @@ export function useMutations() {
     onSettled: () => refresh('budgets'),
   })
 
+  const createConversation = useMutation({
+    mutation: async (question: string) => body(await $api.POST('/v1/conversations', { body: { question } })),
+    onSettled: () => refresh('conversations', 'ai'),
+  })
+  const askQuestion = useMutation({
+    mutation: async (input: { id: string; question: string }) =>
+      body(
+        await $api.POST('/v1/conversations/{id}/questions', {
+          params: { path: { id: input.id } },
+          body: { question: input.question },
+        }),
+      ),
+    onSettled: () => reread('conversations', 'ai'),
+  })
+  const deleteConversation = useMutation({
+    mutation: async (id: string) => {
+      await $api.DELETE('/v1/conversations/{id}', { params: { path: { id } } })
+    },
+    // Only the list: the page of the deleted conversation is still open and would ask for it again.
+    onSuccess: () => void cache.invalidateQueries({ key: ['conversations', 'list'] }),
+  })
+
   const deleteMe = useMutation({
     mutation: async () => {
       await $api.DELETE('/v1/me')
@@ -439,6 +462,9 @@ export function useMutations() {
     createBudget,
     updateBudget,
     deleteBudget,
+    createConversation,
+    askQuestion,
+    deleteConversation,
     deleteMe,
   }
 }
