@@ -29,6 +29,7 @@ const rows = computed(
         ...transaction,
         // The list has no category button. A suggestion can still be accepted or dismissed.
         category_id: undefined,
+        project_ids: undefined,
         counted_amount,
       })),
     ) ?? [],

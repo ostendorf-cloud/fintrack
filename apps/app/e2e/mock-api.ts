@@ -189,6 +189,37 @@ function contractOf(body: Record<string, unknown>, contractId: string): Schemas[
   } as Schemas['Contract']
 }
 
+const emptyProject = {
+  space_id: personalSpace.id,
+  budget: null,
+  closed_at: null,
+  transactions: 0,
+  spent: [],
+}
+
+/** A project with what the transactions in it add up to, each counted in full. */
+function projectOf(project: Schemas['Project']): Schemas['Project'] {
+  const held = state.transactions.filter((entry) => entry.project_ids.includes(project.id))
+  const cents = held.reduce((sum, entry) => sum - Math.round(Number(entry.amount) * 100), 0)
+  const left = project.budget ? Math.round(Number(project.budget.amount) * 100) - cents : null
+  return {
+    ...project,
+    transactions: held.length,
+    spent: held.length > 0 ? [{ currency: 'EUR', amount: (cents / 100).toFixed(2) }] : [],
+    budget_left: left === null ? null : (left / 100).toFixed(2),
+  }
+}
+
+/** Puts a transaction into a project, out of the other one of its space, or takes it out. */
+function move(entry: Schemas['Transaction'], project: Schemas['Project'], add: boolean) {
+  const others = entry.project_ids.filter(
+    (other) => state.projects.find((item) => item.id === other)?.space_id !== project.space_id,
+  )
+  entry.project_ids = add
+    ? [...others, project.id]
+    : entry.project_ids.filter((other) => other !== project.id)
+}
+
 function act(action: string) {
   if (action === 'reset') {
     state = seed(Date.now())
@@ -202,6 +233,7 @@ function act(action: string) {
   if (action === 'empty') {
     state = { ...state, accounts: [], transactions: [], pending: [], applications: [], connections: [] }
     Object.assign(state, { contracts: [], suggestions: [], rejections: [], budgets: [], goals: [] })
+    state.projects = []
   }
   if (action === 'no-household') {
     state.household = null
@@ -209,6 +241,7 @@ function act(action: string) {
     state.contracts = state.contracts.filter((entry) => entry.space_id === personalSpace.id)
     state.budgets = state.budgets.filter((entry) => entry.space_id === personalSpace.id)
     state.goals = state.goals.filter((entry) => entry.space_id === personalSpace.id)
+    state.projects = state.projects.filter((entry) => entry.space_id === personalSpace.id)
   }
   if (action === 'invitation') {
     state.received = [
@@ -598,6 +631,76 @@ createServer(async (request, response) => {
     return send(response, 200, forecast)
   }
 
+  if (resource === 'projects') {
+    if (!item) {
+      if (method === 'GET') return send(response, 200, page(state.projects.map(projectOf)))
+      const created = { ...emptyProject, ...(body as Partial<Schemas['Project']>), id: id(counter++) }
+      state.projects.push(created as Schemas['Project'])
+      return send(response, 201, projectOf(created as Schemas['Project']))
+    }
+    const found = state.projects.find((entry) => entry.id === item)
+    if (!found) return problem(response, 404, 'not_found')
+    const held = state.transactions.filter((entry) => entry.project_ids.includes(found.id))
+    if (action === 'close' || action === 'reopen') {
+      found.closed_at = action === 'close' ? new Date().toISOString() : null
+      return send(response, 200, projectOf(found))
+    }
+    if (action === 'transactions' && method === 'GET') {
+      const items = held.map((transaction) => ({ transaction, counted_amount: transaction.amount }))
+      return send(response, 200, { items, next_cursor: null })
+    }
+    if (method === 'GET') {
+      const project = projectOf(found)
+      const currencies = project.spent.map(({ currency, amount }) => ({
+        currency,
+        spent: amount,
+        categories: [{ category_ids: [], spent: amount, subcategories: [] }],
+      }))
+      return send(response, 200, { project, currencies })
+    }
+    if (method === 'DELETE' && !action) {
+      state.projects = state.projects.filter((entry) => entry !== found)
+      for (const entry of held) entry.project_ids = entry.project_ids.filter((other) => other !== found.id)
+      return send(response, 204)
+    }
+    if (found.closed_at) return problem(response, 409, 'project_closed')
+    if (action === 'transactions') {
+      const entry = state.transactions.find((transaction) => transaction.id === sub)
+      if (!entry) return problem(response, 404, 'not_found')
+      move(entry, found, method === 'PUT')
+      return method === 'PUT' ? send(response, 200, entry) : send(response, 204)
+    }
+    if (action === 'add-transactions' || action === 'remove-transactions') {
+      const add = action === 'add-transactions'
+      const skipped = new Map<Schemas['ProjectSkipReason'], number>()
+      let changed = 0
+      for (const wanted of body.transaction_ids as string[]) {
+        const entry = state.transactions.find((transaction) => transaction.id === wanted)!
+        const inside = entry.project_ids.includes(found.id)
+        const reason =
+          add && found.space_id === householdSpace.id && entry.space_id !== householdSpace.id
+            ? 'not_household'
+            : add === inside
+              ? add
+                ? 'already_in_project'
+                : 'not_in_project'
+              : null
+        if (reason) skipped.set(reason, (skipped.get(reason) ?? 0) + 1)
+        else {
+          move(entry, found, add)
+          changed++
+        }
+      }
+      return send(response, 200, {
+        changed,
+        moved: 0,
+        skipped: [...skipped].map(([reason, count]) => ({ reason, count })),
+      })
+    }
+    Object.assign(found, body)
+    return send(response, 200, projectOf(found))
+  }
+
   if (resource === 'goals') {
     if (method === 'GET') {
       if (failing) return problem(response, 500, 'internal')
@@ -812,6 +915,7 @@ createServer(async (request, response) => {
       category_id: null,
       category_source: null,
       suggestion: null,
+      project_ids: [],
     }
     state.transactions.unshift(entry)
     return send(response, 201, entry)

@@ -11,8 +11,8 @@ export function useMutations() {
 
   /** Resolves when the reads on the screen are there again. */
   function reread(...roots: string[]) {
-    // A budget adds up the same transactions as the statistics.
-    const all = new Set(roots.includes('statistics') ? [...roots, 'budgets'] : roots)
+    // A budget and a project add up the same transactions as the statistics.
+    const all = new Set(roots.includes('statistics') ? [...roots, 'budgets', 'projects'] : roots)
     // Goals count balances, and the forecast balances, transactions and contracts.
     if (['statistics', 'contracts', 'accounts'].some((root) => all.has(root))) {
       all.add('goals')
@@ -411,6 +411,68 @@ export function useMutations() {
     onSettled: () => refresh('goals', 'forecast'),
   })
 
+  const createProject = useMutation({
+    mutation: async (input: Schemas['ProjectInput']) =>
+      body(await $api.POST('/v1/projects', { body: input })),
+    onSettled: () => refresh('projects'),
+  })
+  const updateProject = useMutation({
+    mutation: async (input: { id: string; project: Schemas['ProjectUpdate'] }) =>
+      body(await $api.PUT('/v1/projects/{id}', { params: { path: { id: input.id } }, body: input.project })),
+    onSettled: () => refresh('projects'),
+  })
+  const closeProject = useMutation({
+    mutation: async (id: string) =>
+      body(await $api.POST('/v1/projects/{id}/close', { params: { path: { id } } })),
+    onSettled: () => reread('projects'),
+  })
+  const reopenProject = useMutation({
+    mutation: async (id: string) =>
+      body(await $api.POST('/v1/projects/{id}/reopen', { params: { path: { id } } })),
+    onSettled: () => reread('projects'),
+  })
+  const deleteProject = useMutation({
+    mutation: async (id: string) => {
+      await $api.DELETE('/v1/projects/{id}', { params: { path: { id } } })
+    },
+    // Only the list: the page of the deleted project is still open and would ask for it once more.
+    onSuccess: () => {
+      void cache.invalidateQueries({ key: ['projects', 'list'] })
+      refresh('transactions')
+    },
+  })
+  // What a project holds shows on its page and on the rows of the transactions.
+  const refreshLinks = () => refresh('projects', 'transactions')
+  const addProjectTransaction = useMutation({
+    mutation: async (input: { id: string; transactionId: string }) =>
+      body(
+        await $api.PUT('/v1/projects/{id}/transactions/{transaction_id}', {
+          params: { path: { id: input.id, transaction_id: input.transactionId } },
+        }),
+      ),
+    onSettled: refreshLinks,
+  })
+  const removeProjectTransaction = useMutation({
+    mutation: async (input: { id: string; transactionId: string }) => {
+      await $api.DELETE('/v1/projects/{id}/transactions/{transaction_id}', {
+        params: { path: { id: input.id, transaction_id: input.transactionId } },
+      })
+    },
+    // Awaited: the page of the project moves the focus once the row is gone.
+    onSettled: () => reread('projects', 'transactions'),
+  })
+  const changeProjectSelection = useMutation({
+    mutation: async (input: { id: string; action: 'add' | 'remove'; ids: string[] }) => {
+      const request = { params: { path: { id: input.id } }, body: { transaction_ids: input.ids } }
+      return body(
+        input.action === 'add'
+          ? await $api.POST('/v1/projects/{id}/add-transactions', request)
+          : await $api.POST('/v1/projects/{id}/remove-transactions', request),
+      )
+    },
+    onSettled: refreshLinks,
+  })
+
   const createConversation = useMutation({
     mutation: async (question: string) => body(await $api.POST('/v1/conversations', { body: { question } })),
     onSettled: () => refresh('conversations', 'ai'),
@@ -486,6 +548,14 @@ export function useMutations() {
     createGoal,
     updateGoal,
     deleteGoal,
+    createProject,
+    updateProject,
+    closeProject,
+    reopenProject,
+    deleteProject,
+    addProjectTransaction,
+    removeProjectTransaction,
+    changeProjectSelection,
     createConversation,
     askQuestion,
     deleteConversation,

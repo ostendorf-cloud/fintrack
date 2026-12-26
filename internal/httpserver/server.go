@@ -29,6 +29,7 @@ import (
 	"github.com/ostendorf-cloud/cashflut/internal/goal"
 	"github.com/ostendorf-cloud/cashflut/internal/household"
 	"github.com/ostendorf-cloud/cashflut/internal/importer"
+	"github.com/ostendorf-cloud/cashflut/internal/project"
 	"github.com/ostendorf-cloud/cashflut/internal/push"
 	"github.com/ostendorf-cloud/cashflut/internal/question"
 	"github.com/ostendorf-cloud/cashflut/internal/statement"
@@ -77,6 +78,7 @@ type Options struct {
 	Contracts   *contract.Service
 	Budgets     *budget.Service
 	Goals       *goal.Service
+	Projects    *project.Service
 	Forecasts   *forecast.Service
 	Suggestions *suggestion.Service
 	Questions   *question.Service

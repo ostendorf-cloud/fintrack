@@ -16,7 +16,7 @@ const props = withDefaults(
   }>(),
   { busy: false, failure: undefined, destructive: false },
 )
-const emit = defineEmits<{ submit: [] }>()
+const emit = defineEmits<{ submit: []; closeAutoFocus: [event: Event] }>()
 const open = defineModel<boolean>('open', { required: true })
 const { t } = useI18n()
 const formId = useId()
@@ -33,7 +33,11 @@ function submit() {
 
 <template>
   <UiDialog v-model:open="open">
-    <CustomDialogContent :close-label="t('dialog.close')" class="max-h-dvh overflow-y-auto sm:max-w-lg">
+    <CustomDialogContent
+      :close-label="t('dialog.close')"
+      class="max-h-dvh overflow-y-auto sm:max-w-lg"
+      @close-auto-focus="emit('closeAutoFocus', $event)"
+    >
       <UiDialogHeader>
         <UiDialogTitle>{{ title }}</UiDialogTitle>
         <UiDialogDescription>{{ description }}</UiDialogDescription>

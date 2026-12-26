@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
 import type { Transaction } from '@cashflut/api-client'
+import { skipReasonKey, type SelectionReport } from '~/utils/project'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -99,6 +100,42 @@ const categoryChoices = computed(() => {
   ]
 })
 
+// Several rows at once go into a project or out of one. Only rows that are shown stay selected.
+const grouping = ref<Transaction | null>(null)
+const projects = useProjectsQuery()
+const selectable = computed(() => (projects.data.value?.items ?? []).some((item) => item.closed_at === null))
+const selected = ref<string[]>([])
+const selection = computed(() => rows.value.filter((row) => selected.value.includes(row.id)))
+const allSelected = computed(() => rows.value.length > 0 && selection.value.length === rows.value.length)
+function selectAll(on: boolean) {
+  selected.value = on ? rows.value.map((row) => row.id) : []
+}
+const action = ref<'add' | 'remove'>('add')
+const selectionOpen = ref(false)
+function startSelection(chosen: 'add' | 'remove') {
+  action.value = chosen
+  selectionOpen.value = true
+}
+const reports = ref<SelectionReport[]>([])
+function finished(stored: SelectionReport[]) {
+  reports.value = stored
+  selected.value = []
+}
+// A report ends the selection, and the button that opened the dialog is gone with it.
+function focusAfterSelection(event: Event) {
+  if (selection.value.length > 0) return
+  event.preventDefault()
+  const target = document.querySelector<HTMLElement>('#main [data-select-all]')
+  ;(target ?? document.querySelector<HTMLElement>('#main h1'))?.focus()
+}
+watch(
+  () => JSON.stringify(filters.value),
+  () => {
+    selected.value = []
+    reports.value = []
+  },
+)
+
 function reset() {
   search.value = ''
   void router.replace({ query: {} })
@@ -167,7 +204,59 @@ function reset() {
     <PendingRows :items="pendingRows" :failed="pendingFailed" show-account @retry="pending.refetch()" />
     <section v-if="rows.length > 0" class="flex flex-col gap-3">
       <h2 v-if="hasPending" class="font-semibold">{{ t('transactions.booked') }}</h2>
+      <div role="status">
+        <UiAlert v-if="reports.length > 0">
+          <UiAlertDescription>
+            <template v-for="(report, index) in reports" :key="index">
+              <p>
+                {{
+                  t(
+                    `projects.selection.${report.action}.done`,
+                    { count: report.result.changed, name: report.project },
+                    report.result.changed,
+                  )
+                }}
+              </p>
+              <p v-if="report.result.moved > 0">
+                {{ t('projects.selection.moved', { count: report.result.moved }, report.result.moved) }}
+              </p>
+              <p v-for="item in report.result.skipped" :key="item.reason">
+                {{ t(skipReasonKey(item.reason), { count: item.count }, item.count) }}
+              </p>
+            </template>
+          </UiAlertDescription>
+        </UiAlert>
+      </div>
+      <div v-if="selectable" class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <label class="flex min-h-6 items-center gap-2 text-sm max-md:min-h-11">
+          <UiCheckbox
+            data-select-all
+            :model-value="allSelected"
+            @update:model-value="selectAll($event === true)"
+          />
+          {{ t('projects.selection.all', { count: rows.length }, rows.length) }}
+        </label>
+        <template v-if="selection.length > 0">
+          <p class="text-sm font-medium">
+            {{ t('projects.selection.count', { count: selection.length }, selection.length) }}
+          </p>
+          <UiButton size="sm" class="max-md:h-11" @click="startSelection('add')">
+            {{ t('projects.selection.add.title') }}
+          </UiButton>
+          <UiButton
+            v-if="selection.some((row) => row.project_ids.length > 0)"
+            variant="outline"
+            size="sm"
+            class="max-md:h-11"
+            @click="startSelection('remove')"
+          >
+            {{ t('projects.selection.remove.title') }}
+          </UiButton>
+        </template>
+      </div>
       <TransactionRows
+        v-model:selected="selected"
+        :selectable="selectable"
         :items="rows"
         :label="t('transactions.booked')"
         :more="transactions.hasNextPage.value"
@@ -175,11 +264,20 @@ function reset() {
         show-account
         @more="transactions.loadNextPage()"
         @categorize="correcting = rows.find((row) => row.id === $event) ?? null"
+        @project="grouping = rows.find((row) => row.id === $event) ?? null"
       />
     </section>
 
     <template #dialogs>
       <CategoryFlow v-model:transaction="correcting" />
+      <ProjectFlow v-model:transaction="grouping" />
+      <ProjectSelectionDialog
+        v-model:open="selectionOpen"
+        :action="action"
+        :transactions="selection"
+        @done="finished"
+        @close-auto-focus="focusAfterSelection"
+      />
     </template>
   </ViewFrame>
 </template>

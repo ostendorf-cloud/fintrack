@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 // Package export reads what a person takes with them: the accounts they manage, with all their
-// transactions, their own shares and settings, the budgets and goals
+// transactions, their own shares and settings, the budgets, goals and projects
 // they see and their questions. It reads no key and no session.
 package export
 
@@ -21,6 +21,7 @@ import (
 	"github.com/ostendorf-cloud/cashflut/internal/db/sqlcgen"
 	"github.com/ostendorf-cloud/cashflut/internal/goal"
 	"github.com/ostendorf-cloud/cashflut/internal/importer"
+	"github.com/ostendorf-cloud/cashflut/internal/project"
 	"github.com/ostendorf-cloud/cashflut/internal/question"
 )
 
@@ -46,6 +47,8 @@ type Data struct {
 	Budgets []Budget
 	// Goals are the own ones and those of the household.
 	Goals []Goal
+	// Projects are the own ones and those of the household.
+	Projects []Project
 	// Conversations are the questions to the own data with their answers.
 	Conversations []question.Conversation
 }
@@ -54,6 +57,12 @@ type Data struct {
 type Budget struct {
 	sqlcgen.ExportBudgetsRow
 	Limits []Limit
+}
+
+// Project is a project with the transactions it holds of the accounts that the person manages.
+type Project struct {
+	sqlcgen.ListProjectsRow
+	TransactionIDs []uuid.UUID
 }
 
 // Goal is a savings goal as it is stored.
@@ -217,6 +226,9 @@ func (s *Service) Data(ctx context.Context, userID uuid.UUID) (out Data, err err
 		if out.Goals, err = goals(ctx, q, userID); err != nil {
 			return err
 		}
+		if out.Projects, err = projects(ctx, q, userID); err != nil {
+			return err
+		}
 		if out.Conversations, err = question.All(ctx, q, userID, time.Now()); err != nil {
 			return err
 		}
@@ -224,6 +236,27 @@ func (s *Service) Data(ctx context.Context, userID uuid.UUID) (out Data, err err
 		return err
 	})
 	return out, err
+}
+
+// projects reads the stored projects. What they cost is a computed figure and not part of them.
+func projects(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) ([]Project, error) {
+	rows, err := q.ListProjects(ctx, sqlcgen.ListProjectsParams{UserID: userID, MaxRows: project.MaxRows})
+	if err != nil {
+		return nil, fmt.Errorf("list the projects: %w", err)
+	}
+	links, err := q.ExportProjectTransactions(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list the transactions of the projects: %w", err)
+	}
+	held := map[uuid.UUID][]uuid.UUID{}
+	for _, l := range links {
+		held[l.ProjectID] = append(held[l.ProjectID], l.TransactionID)
+	}
+	out := make([]Project, len(rows))
+	for i, row := range rows {
+		out[i] = Project{ListProjectsRow: row, TransactionIDs: held[row.ID]}
+	}
+	return out, nil
 }
 
 // goals reads the stored goals. What is saved of them is a computed figure and not part of it.

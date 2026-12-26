@@ -73,3 +73,14 @@ JOIN budget_limits l ON l.budget_id = b.id
 WHERE b.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = @user_id)
 ORDER BY b.id, l.valid_from
 LIMIT 100000;
+
+-- name: ExportProjectTransactions :many
+-- What the own projects and those of the household hold of the accounts that the person manages.
+SELECT x.project_id, x.transaction_id
+FROM project_transactions x
+JOIN space_members pm ON pm.space_id = x.space_id AND pm.user_id = @user_id
+JOIN transactions t ON t.id = x.transaction_id AND (pm.kind = 'personal' OR t.space_id = x.space_id)
+JOIN accounts a ON a.id = t.account_id
+WHERE a.managed_by = @user_id
+ORDER BY x.project_id, t.booking_date, t.id
+LIMIT 1000000;
