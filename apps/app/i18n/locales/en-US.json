@@ -465,6 +465,17 @@
       "unsupported": "This browser cannot show notifications from Cashflut. Use another browser or device.",
       "denied": "Your browser blocks notifications from Cashflut. Allow them in the settings of the browser, then switch this on.",
       "failed": "The notifications of this device could not be read or changed. Check your connection and reload the page."
+    },
+    "ai": {
+      "title": "Category suggestions by AI",
+      "text": "Choose where a model of your operator suggests categories for transactions that no rule sorted. A suggestion counts after you accept it. The model gets the name of the other side, the purpose, the amount, the merchant category code and the names of your categories. IBANs, card numbers and names of people of this installation are removed first.",
+      "model": "Model: {model}",
+      "unconfigured": "The operator of this installation has set up no model.",
+      "personal": "Suggest categories for my personal area",
+      "household": "Suggest categories for the household {name}",
+      "householdNote": "This applies to all members.",
+      "used": "{used} of {limit} tokens used today by the whole installation. The count starts again at midnight UTC.",
+      "failed": "The settings of the suggestions did not load."
     }
   },
   "errors": {
@@ -513,7 +524,8 @@
       "categoryInUse": "Transactions or rules use this category. Choose a category that takes over.",
       "categoryFixed": "Transfers and contributions have no subcategories and cannot be deleted.",
       "limitReached": "An area holds at most 200 categories, 200 rules, 200 contracts and 100 budgets. Delete one first.",
-      "budgetExists": "This category already has a budget for this period and currency. Change that one."
+      "budgetExists": "This category already has a budget for this period and currency. Change that one.",
+      "aiUnavailable": "The operator of this installation has set up no model, so suggestions cannot be switched on."
     }
   },
   "categoryName": {
@@ -582,6 +594,14 @@
     "offer": {
       "title": "Create a rule too?",
       "text": "A rule sorts transactions like this one into the same category. You can check what it hits before you save it."
+    },
+    "suggestion": {
+      "text": "AI suggests: {category}",
+      "accept": "Accept",
+      "dismiss": "Dismiss",
+      "acceptName": "Accept the suggestion for {name}, {date}",
+      "dismissName": "Dismiss the suggestion for {name}, {date}",
+      "dismissed": "The suggestion is dismissed."
     }
   },
   "rule": {

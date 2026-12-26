@@ -29,6 +29,7 @@ export interface State {
   contracts: Schemas['Contract'][]
   suggestions: Schemas['ContractSuggestion'][]
   rejections: (Schemas['ContractRejection'] & { suggestion: Schemas['ContractSuggestion'] })[]
+  ai: Schemas['AiStatus']
 }
 
 type Seeded = [n: number, key: string, kind: Schemas['CategoryKind'], parent?: number]
@@ -383,6 +384,16 @@ export function seed(now: number): State {
       ),
     ],
     rejections: [],
+    ai: {
+      available: true,
+      model: 'example-model',
+      tokens_used: 50_000,
+      daily_tokens: 200_000,
+      spaces: [
+        { space_id: personalSpace.id, enabled: false },
+        { space_id: householdSpace.id, enabled: false },
+      ],
+    },
     accounts,
     transactions,
     applications: [

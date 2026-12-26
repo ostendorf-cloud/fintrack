@@ -29,6 +29,7 @@ export function useMutations() {
       'categories',
       'rules',
       'contracts',
+      'ai',
     )
   }
 
@@ -299,6 +300,24 @@ export function useMutations() {
     onSettled: () => refresh('transactions', 'statistics', 'contracts'),
   })
 
+  const dismissSuggestion = useMutation({
+    mutation: async (id: string) => {
+      await $api.DELETE('/v1/transactions/{id}/category-suggestion', { params: { path: { id } } })
+    },
+    onSettled: () => refresh('transactions'),
+  })
+  // Switching off removes the suggestions.
+  const setAiEnabled = useMutation({
+    mutation: async (input: { spaceId: string; enabled: boolean }) =>
+      body(
+        await $api.PUT('/v1/spaces/{id}/ai', {
+          params: { path: { id: input.spaceId } },
+          body: { enabled: input.enabled },
+        }),
+      ),
+    onSettled: () => refresh('ai', 'transactions'),
+  })
+
   const createContract = useMutation({
     mutation: async (input: Schemas['ContractInput']) =>
       body(await $api.POST('/v1/contracts', { body: input })),
@@ -393,6 +412,8 @@ export function useMutations() {
     previewRule,
     setCategory,
     resetCategory,
+    dismissSuggestion,
+    setAiEnabled,
     createContract,
     updateContract,
     deleteContract,

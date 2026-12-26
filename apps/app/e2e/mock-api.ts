@@ -3,10 +3,19 @@
 // A small stand-in for the Cashflut API, for the browser tests. It answers the calls of the web app
 // and keeps the changes in memory. It is not a server.
 // `POST /__mock/<action>` changes the data: reset, empty, no-household, invitation, limit, ending,
-// fail and new-transaction. `GET /__mock/sent` returns the body of the last writing request.
+// fail, new-transaction, suggest and no-model. `GET /__mock/sent` returns the body of the last writing request.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { Schemas } from '../../../packages/api-client/src/index.ts'
-import { alex, householdSpace, id, personalSpace, seed, statisticsOf, type State } from './data.ts'
+import {
+  alex,
+  categoryId,
+  householdSpace,
+  id,
+  personalSpace,
+  seed,
+  statisticsOf,
+  type State,
+} from './data.ts'
 
 const port = Number(process.env.E2E_API_PORT ?? 0)
 const appOrigin = process.env.E2E_APP_ORIGIN ?? ''
@@ -208,6 +217,18 @@ function act(action: string) {
   }
   if (action === 'fail') failing = true
   if (action === 'recover') failing = false
+  if (action === 'suggest') {
+    // Two unsorted payments of the bakery get a suggestion.
+    const open = state.transactions.filter((entry) => entry.counterparty_name === 'Corner Bakery')
+    for (const entry of open.slice(0, 2)) {
+      entry.suggestion = { category_id: categoryId(entry.space_id, 3), source: 'ai' }
+    }
+  }
+  if (action === 'no-model') {
+    Object.assign(state.ai, { available: false, model: null, daily_tokens: null, tokens_used: 0 })
+    // A switch that stayed on can still be switched off.
+    state.ai.spaces[0]!.enabled = true
+  }
   if (action === 'new-transaction') {
     state.transactions.unshift({
       ...state.transactions[0]!,
@@ -613,12 +634,28 @@ createServer(async (request, response) => {
     return send(response, item ? 200 : 201, rule)
   }
 
+  if (resource === 'ai') return send(response, 200, state.ai)
+  if (resource === 'spaces' && action === 'ai') {
+    const space = state.ai.spaces.find((entry) => entry.space_id === item)
+    if (!space) return problem(response, 404, 'not_found')
+    if (body.enabled && !state.ai.available) return problem(response, 409, 'ai_unavailable')
+    space.enabled = Boolean(body.enabled)
+    return send(response, 200, space)
+  }
+  if (resource === 'transactions' && action === 'category-suggestion') {
+    const entry = state.transactions.find((transaction) => transaction.id === item)
+    if (!entry?.suggestion) return problem(response, 404, 'not_found')
+    entry.suggestion = null
+    return send(response, 204)
+  }
+
   if (resource === 'transactions' && action === 'category') {
     const entry = state.transactions.find((transaction) => transaction.id === item)
     if (!entry) return problem(response, 404, 'not_found')
     const value = method === 'PUT' ? (body.category_id as string | null) : null
     entry.category_id = value
     entry.category_source = method === 'PUT' ? 'manual' : null
+    entry.suggestion = null
     return send(response, 200, entry)
   }
 

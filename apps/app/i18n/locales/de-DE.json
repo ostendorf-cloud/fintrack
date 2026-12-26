@@ -465,6 +465,17 @@
       "unsupported": "Dieser Browser kann keine Mitteilungen von Cashflut anzeigen. Nutze einen anderen Browser oder ein anderes Gerät.",
       "denied": "Dein Browser blockiert die Mitteilungen von Cashflut. Erlaube sie in den Einstellungen des Browsers und schalte sie dann hier ein.",
       "failed": "Die Mitteilungen dieses Geräts ließen sich nicht lesen oder ändern. Prüfe deine Verbindung und lade die Seite neu."
+    },
+    "ai": {
+      "title": "Kategorievorschläge durch KI",
+      "text": "Wähle, wo ein Modell des Betreibers Kategorien für Umsätze vorschlägt, die keine Regel sortiert hat. Ein Vorschlag zählt erst, wenn du ihn übernimmst. Das Modell bekommt den Namen der Gegenseite, den Verwendungszweck, den Betrag, den Händlercode und die Namen deiner Kategorien. IBANs, Kartennummern und Namen von Personen dieser Installation werden vorher entfernt.",
+      "model": "Modell: {model}",
+      "unconfigured": "Wer diese Installation betreibt, hat kein Modell eingerichtet.",
+      "personal": "Kategorien für meinen persönlichen Bereich vorschlagen",
+      "household": "Kategorien für den Haushalt {name} vorschlagen",
+      "householdNote": "Das gilt für alle Mitglieder.",
+      "used": "{used} von {limit} Token hat die ganze Installation heute verbraucht. Die Zählung beginnt um Mitternacht UTC neu.",
+      "failed": "Die Einstellungen der Vorschläge wurden nicht geladen."
     }
   },
   "errors": {
@@ -513,7 +524,8 @@
       "categoryInUse": "Umsätze oder Regeln benutzen diese Kategorie. Wähle eine Kategorie, die übernimmt.",
       "categoryFixed": "Umbuchungen und Beiträge haben keine Unterkategorien und lassen sich nicht löschen.",
       "limitReached": "Ein Bereich fasst höchstens 200 Kategorien, 200 Regeln, 200 Verträge und 100 Budgets. Lösche zuerst etwas davon.",
-      "budgetExists": "Diese Kategorie hat für Zeitraum und Währung schon ein Budget. Ändere das vorhandene."
+      "budgetExists": "Diese Kategorie hat für Zeitraum und Währung schon ein Budget. Ändere das vorhandene.",
+      "aiUnavailable": "Wer diese Installation betreibt, hat kein Modell eingerichtet. Vorschläge lassen sich daher nicht einschalten."
     }
   },
   "categoryName": {
@@ -582,6 +594,14 @@
     "offer": {
       "title": "Auch eine Regel anlegen?",
       "text": "Eine Regel sortiert Umsätze wie diesen in dieselbe Kategorie. Vor dem Speichern siehst du, was sie trifft."
+    },
+    "suggestion": {
+      "text": "KI schlägt vor: {category}",
+      "accept": "Übernehmen",
+      "dismiss": "Verwerfen",
+      "acceptName": "Übernehmen: Vorschlag für {name}, {date}",
+      "dismissName": "Verwerfen: Vorschlag für {name}, {date}",
+      "dismissed": "Der Vorschlag ist verworfen."
     }
   },
   "rule": {

@@ -9,6 +9,7 @@
     > & {
       source?: Transaction['source']
       category_id?: Transaction['category_id']
+      suggestion?: Transaction['suggestion']
       counted_amount?: string
     }
   "
@@ -17,8 +18,8 @@ import type { Transaction } from '@cashflut/api-client'
 
 // Transactions, newest first, with the button that loads the next page. The label names the list. A
 // row that did not come from a bank says so. With `editable`, a row entered by hand can be changed
-// and deleted. A booked transaction has a category, which is a button. A pending row has no source
-// and no category. A row behind a figure of the statistics shows what counts, and what was booked
+// and deleted. A booked transaction has a category, which is a button, and may have a suggested one.
+// A pending row has no source and no category. A row behind a figure of the statistics shows what counts, and what was booked
 // when that differs.
 defineProps<{
   items: Row[]
@@ -32,12 +33,27 @@ const emit = defineEmits<{ more: []; edit: [item: Row]; remove: [item: Row]; cat
 const { t } = useI18n()
 const { name } = useCategories()
 const { day, signedMoney } = useFormat()
+
+/** The buttons of a suggestion go away after a choice, so the category of the row takes the focus. */
+function focusCategory(row: HTMLElement | null) {
+  row?.querySelector<HTMLElement>('[data-category]')?.focus()
+}
+const rows = new Map<string, HTMLElement>()
+function keepRow(id: string, element: unknown) {
+  if (element instanceof HTMLElement) rows.set(id, element)
+  else rows.delete(id)
+}
 </script>
 
 <template>
   <div class="flex flex-col gap-3">
     <ul class="divide-y overflow-hidden rounded-lg border bg-card" :aria-label="label">
-      <li v-for="item in items" :key="item.id" class="flex items-start justify-between gap-4 p-4">
+      <li
+        v-for="item in items"
+        :key="item.id"
+        :ref="(element) => keepRow(item.id, element)"
+        class="flex items-start justify-between gap-4 p-4"
+      >
         <div class="flex min-w-0 flex-col gap-0.5">
           <p class="font-medium break-words">
             {{ item.counterparty_name || t('transactions.noCounterparty') }}
@@ -49,6 +65,7 @@ const { day, signedMoney } = useFormat()
           </p>
           <UiButton
             v-if="item.category_id !== undefined"
+            data-category
             variant="outline"
             size="sm"
             class="mt-1.5 h-auto max-w-full self-start py-1 text-left whitespace-normal max-md:min-h-11"
@@ -60,6 +77,7 @@ const { day, signedMoney } = useFormat()
               {{ item.counterparty_name || t('transactions.noCounterparty') }}, {{ day(item.booking_date) }}
             </span>
           </UiButton>
+          <CategorySuggestion :transaction="item" @done="focusCategory(rows.get(item.id) ?? null)" />
           <p v-if="item.source && item.source !== 'bank'">
             <UiBadge variant="secondary">{{ t(`transactionSource.${item.source}`) }}</UiBadge>
           </p>
