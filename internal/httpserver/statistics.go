@@ -98,3 +98,37 @@ func (a *api) ListStatisticsTransactions(ctx context.Context, r gen.ListStatisti
 	}
 	return out, nil
 }
+
+func toNetWorthCurrency(c statistics.NetWorthCurrency) gen.NetWorthCurrency {
+	out := gen.NetWorthCurrency{Currency: c.Currency, Months: []gen.NetWorthMonth{}, Accounts: []gen.NetWorthAccount{}}
+	for _, m := range c.Months {
+		out.Months = append(out.Months, gen.NetWorthMonth{
+			Month: m.Month, Amount: m.Net, Assets: m.Assets, Debts: m.Debts, Computed: m.Computed,
+			AccountsMissing: int(m.AccountsMissing),
+		})
+	}
+	for _, x := range c.Accounts {
+		out.Accounts = append(out.Accounts, gen.NetWorthAccount{
+			Id: x.ID, Name: x.AccountName, Kind: gen.AccountKind(x.AccountKind), Amount: optional(x.Net), Computed: x.Computed,
+		})
+	}
+	return out
+}
+
+func (a *api) GetNetWorth(ctx context.Context, r gen.GetNetWorthRequestObject) (gen.GetNetWorthResponseObject, error) {
+	leave, err := a.turn(ctx, a.limits.statistics, userFrom(ctx).ID)
+	if err != nil {
+		return nil, err
+	}
+	defer leave()
+	p := r.Params
+	currencies, err := a.Statistics.NetWorth(ctx, userFrom(ctx).ID, string(p.View), p.Month)
+	if err != nil {
+		return nil, err
+	}
+	out := gen.GetNetWorth200JSONResponse{View: p.View, Month: p.Month, Currencies: []gen.NetWorthCurrency{}}
+	for _, c := range currencies {
+		out.Currencies = append(out.Currencies, toNetWorthCurrency(c))
+	}
+	return out, nil
+}

@@ -1157,6 +1157,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/net-worth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The net worth over 13 months
+         * @description What is owned and owed at the end of the chosen month and of the 12 before it, today for the running month, per currency. Nothing is converted. The view person has the own accounts in full and the own share of household accounts, household the accounts of the household in full. A loan always counts as a minus.
+         */
+        get: operations["getNetWorth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/statistics/transactions": {
         parameters: {
             query?: never;
@@ -1723,7 +1743,7 @@ export interface components {
          * @description The kind of an account.
          * @enum {string}
          */
-        AccountKind: "current" | "savings" | "card" | "loan" | "cash" | "other";
+        AccountKind: "current" | "savings" | "card" | "loan" | "cash" | "depot" | "other";
         /** @description The part of a household account that counts for a member. */
         Share: {
             /**
@@ -3870,6 +3890,87 @@ export interface components {
              * @example 0
              */
             accounts_missing: number;
+        };
+        /** @description What is owned and owed, per currency. */
+        NetWorth: {
+            view: components["schemas"]["StatisticsView"];
+            /**
+             * @description The chosen month.
+             * @example 2026-01
+             */
+            month: string;
+            /** @description One entry per currency with a known balance in one of the months. Nothing is converted. */
+            currencies: components["schemas"]["NetWorthCurrency"][];
+        };
+        /** @description The net worth in one currency. */
+        NetWorthCurrency: {
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /** @description Up to 13 months, oldest first, only those with a known balance. */
+            months: components["schemas"]["NetWorthMonth"][];
+            /** @description The accounts of the chosen month, by name. */
+            accounts: components["schemas"]["NetWorthAccount"][];
+        };
+        /** @description The net worth at the end of a month, or today for the running one. */
+        NetWorthMonth: {
+            /**
+             * @description The month.
+             * @example 2026-01
+             */
+            month: string;
+            /**
+             * @description The net worth: assets and debts together.
+             * @example 4700.00
+             */
+            amount: string;
+            /**
+             * @description The sum of all parts above zero.
+             * @example 5000.00
+             */
+            assets: string;
+            /**
+             * @description The sum of all parts below zero, a negative number or 0.
+             * @example -300.00
+             */
+            debts: string;
+            /**
+             * @description Whether a part is computed back from the transactions.
+             * @example false
+             */
+            computed: boolean;
+            /**
+             * @description Accounts without a known balance, which the amount leaves out.
+             * @example 0
+             */
+            accounts_missing: number;
+        };
+        /** @description What an account counts in the chosen month. */
+        NetWorthAccount: {
+            /**
+             * Format: uuid
+             * @description The account.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * @description Its name.
+             * @example Depot
+             */
+            name: string;
+            kind: components["schemas"]["AccountKind"];
+            /**
+             * @description What it counts in the view, negative for a debt. Null when no balance is known.
+             * @example 5000.00
+             */
+            amount: string | null;
+            /**
+             * @description Whether a part is computed back from the transactions.
+             * @example false
+             */
+            computed: boolean;
         };
         /** @description A transaction behind a figure. */
         StatisticsTransaction: {
@@ -6609,6 +6710,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Statistics"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    getNetWorth: {
+        parameters: {
+            query: {
+                /**
+                 * @description Whose figures.
+                 * @example person
+                 */
+                view: components["schemas"]["StatisticsView"];
+                /**
+                 * @description The chosen month.
+                 * @example 2026-01
+                 */
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetWorth"];
                 };
             };
             400: components["responses"]["Problem"];

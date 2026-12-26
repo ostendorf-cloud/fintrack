@@ -24,6 +24,7 @@ const (
 	Card    AccountKind = "card"
 	Cash    AccountKind = "cash"
 	Current AccountKind = "current"
+	Depot   AccountKind = "depot"
 	Loan    AccountKind = "loan"
 	Other   AccountKind = "other"
 	Savings AccountKind = "savings"
@@ -37,6 +38,8 @@ func (e AccountKind) Valid() bool {
 	case Cash:
 		return true
 	case Current:
+		return true
+	case Depot:
 		return true
 	case Loan:
 		return true
@@ -2906,6 +2909,93 @@ type Me struct {
 	PersonalSpaceId openapi_types.UUID `json:"personal_space_id"`
 }
 
+// NetWorth What is owned and owed, per currency.
+type NetWorth struct {
+	// Currencies One entry per currency with a known balance in one of the months. Nothing is converted.
+	Currencies []NetWorthCurrency `json:"currencies"`
+
+	// Month The chosen month.
+	//
+	// Examples: 2026-01
+	Month string `json:"month"`
+
+	// View Whose figures.
+	View StatisticsView `json:"view"`
+}
+
+// NetWorthAccount What an account counts in the chosen month.
+type NetWorthAccount struct {
+	// Amount What it counts in the view, negative for a debt. Null when no balance is known.
+	//
+	// Examples: 5000.00
+	Amount *string `json:"amount"`
+
+	// Computed Whether a part is computed back from the transactions.
+	//
+	// Examples: false
+	Computed bool `json:"computed"`
+
+	// Id The account.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Kind The kind of an account.
+	Kind AccountKind `json:"kind"`
+
+	// Name Its name.
+	//
+	// Examples: Depot
+	Name string `json:"name"`
+}
+
+// NetWorthCurrency The net worth in one currency.
+type NetWorthCurrency struct {
+	// Accounts The accounts of the chosen month, by name.
+	Accounts []NetWorthAccount `json:"accounts"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Months Up to 13 months, oldest first, only those with a known balance.
+	Months []NetWorthMonth `json:"months"`
+}
+
+// NetWorthMonth The net worth at the end of a month, or today for the running one.
+type NetWorthMonth struct {
+	// AccountsMissing Accounts without a known balance, which the amount leaves out.
+	//
+	// Examples: 0
+	AccountsMissing int `json:"accounts_missing"`
+
+	// Amount The net worth: assets and debts together.
+	//
+	// Examples: 4700.00
+	Amount string `json:"amount"`
+
+	// Assets The sum of all parts above zero.
+	//
+	// Examples: 5000.00
+	Assets string `json:"assets"`
+
+	// Computed Whether a part is computed back from the transactions.
+	//
+	// Examples: false
+	Computed bool `json:"computed"`
+
+	// Debts The sum of all parts below zero, a negative number or 0.
+	//
+	// Examples: -300.00
+	Debts string `json:"debts"`
+
+	// Month The month.
+	//
+	// Examples: 2026-01
+	Month string `json:"month"`
+}
+
 // NoticeUnit The unit of a notice period.
 type NoticeUnit string
 
@@ -3896,6 +3986,15 @@ type ListReceivedInvitationsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// GetNetWorthParams defines parameters for GetNetWorth.
+type GetNetWorthParams struct {
+	// View Whose figures.
+	View StatisticsView `form:"view" json:"view"`
+
+	// Month The chosen month.
+	Month string `form:"month" json:"month"`
+}
+
 // ListPendingTransactionsParams defines parameters for ListPendingTransactions.
 type ListPendingTransactionsParams struct {
 	// AccountId Only this account.
@@ -4270,6 +4369,9 @@ type ServerInterface interface {
 	// GetMe The signed-in person
 	// (GET /v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// GetNetWorth The net worth over 13 months
+	// (GET /v1/net-worth)
+	GetNetWorth(w http.ResponseWriter, r *http.Request, params GetNetWorthParams)
 	// ListPendingTransactions The pending transactions
 	// (GET /v1/pending-transactions)
 	ListPendingTransactions(w http.ResponseWriter, r *http.Request, params ListPendingTransactionsParams)
@@ -6202,6 +6304,52 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 	handler.ServeHTTP(w, r)
 }
 
+// GetNetWorth operation middleware
+func (siw *ServerInterfaceWrapper) GetNetWorth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetNetWorthParams
+
+	// ------------- Required query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "month" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "month", r.URL.Query(), &params.Month, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "month"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "month", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNetWorth(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPendingTransactions operation middleware
 func (siw *ServerInterfaceWrapper) ListPendingTransactions(w http.ResponseWriter, r *http.Request) {
 
@@ -7097,6 +7245,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/push/subscriptions", wrapper.CreatePushSubscription)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/push/subscriptions/{id}", wrapper.DeletePushSubscription)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/statistics", wrapper.GetStatistics)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/net-worth", wrapper.GetNetWorth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/statistics/transactions", wrapper.ListStatisticsTransactions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/budgets", wrapper.ListBudgets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/budgets", wrapper.CreateBudget)
@@ -11929,6 +12078,86 @@ func (response GetMe401ApplicationProblemPlusJSONResponse) VisitGetMeResponse(w 
 	return err
 }
 
+type GetNetWorthRequestObject struct {
+	Params GetNetWorthParams
+}
+
+type GetNetWorthResponseObject interface {
+	VisitGetNetWorthResponse(w http.ResponseWriter) error
+}
+
+type GetNetWorth200JSONResponse NetWorth
+
+func (response GetNetWorth200JSONResponse) VisitGetNetWorthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNetWorth400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetNetWorth400ApplicationProblemPlusJSONResponse) VisitGetNetWorthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNetWorth401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetNetWorth401ApplicationProblemPlusJSONResponse) VisitGetNetWorthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNetWorth404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetNetWorth404ApplicationProblemPlusJSONResponse) VisitGetNetWorthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNetWorth429ApplicationProblemPlusJSONResponse Problem
+
+func (response GetNetWorth429ApplicationProblemPlusJSONResponse) VisitGetNetWorthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPendingTransactionsRequestObject struct {
 	Params ListPendingTransactionsParams
 }
@@ -13164,6 +13393,9 @@ type StrictServerInterface interface {
 	// GetMe The signed-in person
 	// (GET /v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// GetNetWorth The net worth over 13 months
+	// (GET /v1/net-worth)
+	GetNetWorth(ctx context.Context, request GetNetWorthRequestObject) (GetNetWorthResponseObject, error)
 	// ListPendingTransactions The pending transactions
 	// (GET /v1/pending-transactions)
 	ListPendingTransactions(ctx context.Context, request ListPendingTransactionsRequestObject) (ListPendingTransactionsResponseObject, error)
@@ -15018,6 +15250,32 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMeResponseObject); ok {
 		if err := validResponse.VisitGetMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetNetWorth operation middleware
+func (sh *strictHandler) GetNetWorth(w http.ResponseWriter, r *http.Request, params GetNetWorthParams) {
+	var request GetNetWorthRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetNetWorth(ctx, request.(GetNetWorthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNetWorth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNetWorthResponseObject); ok {
+		if err := validResponse.VisitGetNetWorthResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

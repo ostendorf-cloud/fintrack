@@ -2174,6 +2174,43 @@ paths:
           $ref: "#/components/responses/Problem"
         "429":
           $ref: "#/components/responses/Problem"
+  "/v1/net-worth":
+    get:
+      operationId: "getNetWorth"
+      tags: ["statistics"]
+      summary: "The net worth over 13 months"
+      description: "What is owned and owed at the end of the chosen month and of the 12 before it, today for the running month, per currency. Nothing is converted. The view person has the own accounts in full and the own share of household accounts, household the accounts of the household in full. A loan always counts as a minus."
+      parameters:
+        - name: "view"
+          in: "query"
+          required: true
+          description: "Whose figures."
+          schema:
+            $ref: "#/components/schemas/StatisticsView"
+          example: "person"
+        - name: "month"
+          in: "query"
+          required: true
+          description: "The chosen month."
+          schema:
+            type: "string"
+            pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          example: "2026-01"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/NetWorth"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
   "/v1/statistics/transactions":
     get:
       operationId: "listStatisticsTransactions"
@@ -3027,7 +3064,7 @@ components:
     AccountKind:
       type: "string"
       description: "The kind of an account."
-      enum: ["current", "savings", "card", "loan", "cash", "other"]
+      enum: ["current", "savings", "card", "loan", "cash", "depot", "other"]
     Share:
       type: "object"
       description: "The part of a household account that counts for a member."
@@ -5364,6 +5401,101 @@ components:
           type: "integer"
           description: "Accounts without a known balance, which the amount leaves out."
           examples: [0]
+    NetWorth:
+      type: "object"
+      description: "What is owned and owed, per currency."
+      required: ["view", "month", "currencies"]
+      properties:
+        view:
+          $ref: "#/components/schemas/StatisticsView"
+        month:
+          type: "string"
+          description: "The chosen month."
+          pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          examples: ["2026-01"]
+        currencies:
+          type: "array"
+          description: "One entry per currency with a known balance in one of the months. Nothing is converted."
+          items:
+            $ref: "#/components/schemas/NetWorthCurrency"
+    NetWorthCurrency:
+      type: "object"
+      description: "The net worth in one currency."
+      required: ["currency", "months", "accounts"]
+      properties:
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          examples: ["EUR"]
+        months:
+          type: "array"
+          description: "Up to 13 months, oldest first, only those with a known balance."
+          maxItems: 13
+          items:
+            $ref: "#/components/schemas/NetWorthMonth"
+        accounts:
+          type: "array"
+          description: "The accounts of the chosen month, by name."
+          items:
+            $ref: "#/components/schemas/NetWorthAccount"
+    NetWorthMonth:
+      type: "object"
+      description: "The net worth at the end of a month, or today for the running one."
+      required: ["month", "amount", "assets", "debts", "computed", "accounts_missing"]
+      properties:
+        month:
+          type: "string"
+          description: "The month."
+          pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+          examples: ["2026-01"]
+        amount:
+          type: "string"
+          description: "The net worth: assets and debts together."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["4700.00"]
+        assets:
+          type: "string"
+          description: "The sum of all parts above zero."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["5000.00"]
+        debts:
+          type: "string"
+          description: "The sum of all parts below zero, a negative number or 0."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["-300.00"]
+        computed:
+          type: "boolean"
+          description: "Whether a part is computed back from the transactions."
+          examples: [false]
+        accounts_missing:
+          type: "integer"
+          description: "Accounts without a known balance, which the amount leaves out."
+          examples: [0]
+    NetWorthAccount:
+      type: "object"
+      description: "What an account counts in the chosen month."
+      required: ["id", "name", "kind", "amount", "computed"]
+      properties:
+        id:
+          type: "string"
+          description: "The account."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        name:
+          type: "string"
+          description: "Its name."
+          examples: ["Depot"]
+        kind:
+          $ref: "#/components/schemas/AccountKind"
+        amount:
+          type: ["string", "null"]
+          description: "What it counts in the view, negative for a debt. Null when no balance is known."
+          pattern: "^-?[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["5000.00"]
+        computed:
+          type: "boolean"
+          description: "Whether a part is computed back from the transactions."
+          examples: [false]
     StatisticsTransaction:
       type: "object"
       description: "A transaction behind a figure."

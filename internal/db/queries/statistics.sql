@@ -95,6 +95,10 @@ LIMIT 500;
 -- The balance at the end of the chosen month and of the 12 before it, today for the running month.
 -- With a stored balance on that day or later, it is the next one minus the transactions in between.
 -- After the last stored one it is what ListAccounts shows: keep both the same.
+-- A depot has no course between its values: it keeps the last one until the next.
+-- A row with an empty account_id is the total of a month. A row with one is that account in the chosen
+-- month. balance is the sum with the stored signs. net is the one of the net worth, where a loan is
+-- always a minus, and assets and debts are its parts above and below zero.
 WITH chosen AS (
     SELECT CAST(CAST(@month AS text) AS date) AS month, CAST(CAST(@today AS text) AS date) AS today
 ), days AS (
@@ -102,7 +106,7 @@ WITH chosen AS (
     FROM chosen CROSS JOIN generate_series(chosen.month - interval '12 months', chosen.month, interval '1 month') AS m (month)
     WHERE m.month <= chosen.today
 ), own AS (
-    SELECT a.id, a.currency,
+    SELECT a.id, a.currency, a.name, a.kind,
            CASE WHEN @view::text = 'household' OR s.kind = 'personal' THEN 100 ELSE COALESCE(sh.percent, 0) END AS percent,
            (SELECT min(b.as_of) FROM balances b WHERE b.account_id = a.id) AS first_stored,
            (SELECT min(t.booking_date) FROM transactions t WHERE t.account_id = a.id) AS first_booked
@@ -112,7 +116,7 @@ WITH chosen AS (
     LEFT JOIN account_shares sh ON sh.account_id = a.id AND sh.user_id = m.user_id
     WHERE @view::text = 'person' OR s.kind = 'household'
 ), points AS (
-    SELECT o.currency, d.month, o.percent, d.day < o.first_stored AS computed,
+    SELECT o.currency, o.id, o.name, o.kind, d.month, o.percent, d.day < o.first_stored AS computed,
            CASE WHEN d.day < LEAST(o.first_stored, o.first_booked) THEN NULL
                 WHEN n.as_of IS NOT NULL THEN n.amount - (
                     SELECT COALESCE(sum(t.amount), 0) FROM transactions t
@@ -124,21 +128,34 @@ WITH chosen AS (
            END AS balance
     FROM own o CROSS JOIN days d
     LEFT JOIN LATERAL (
-        SELECT b.as_of, b.amount FROM balances b WHERE b.account_id = o.id AND b.as_of >= d.day ORDER BY b.as_of LIMIT 1
+        SELECT b.as_of, b.amount FROM balances b WHERE b.account_id = o.id AND b.as_of >= d.day AND (o.kind <> 'depot' OR b.as_of = d.day)
+        ORDER BY b.as_of LIMIT 1
     ) n ON true
     LEFT JOIN LATERAL (
         SELECT b.as_of, b.amount FROM balances b WHERE b.account_id = o.id AND b.as_of < d.day ORDER BY b.as_of DESC LIMIT 1
     ) l ON true
     WHERE o.percent > 0
+), parts AS (
+    SELECT currency, month, id, name, kind, computed,
+           CASE WHEN percent = 100 THEN balance ELSE round(balance * percent / 100, 2) END AS part
+    FROM points
+), counted AS (
+    SELECT currency, month, id, name, kind, computed, part,
+           CASE WHEN kind = 'loan' THEN -abs(part) ELSE part END AS net
+    FROM parts
 )
-SELECT currency, to_char(month, 'YYYY-MM')::text AS month,
-       COALESCE(sum(CASE WHEN percent = 100 THEN balance ELSE round(balance * percent / 100, 2) END)::text, '')::text AS balance,
-       COALESCE(bool_or(computed) FILTER (WHERE balance IS NOT NULL), false)::boolean AS computed,
-       (count(*) FILTER (WHERE balance IS NULL))::int AS accounts_missing
-FROM points
-GROUP BY currency, month
-ORDER BY currency, month
-LIMIT 1000;
+SELECT currency, to_char(month, 'YYYY-MM')::text AS month, COALESCE(id::text, '')::text AS account_id,
+       COALESCE(name, '')::text AS account_name, COALESCE(kind, '')::text AS account_kind,
+       COALESCE(sum(part)::text, '')::text AS balance, COALESCE(sum(net)::text, '')::text AS net,
+       COALESCE(sum(net) FILTER (WHERE net > 0), 0)::text AS assets,
+       COALESCE(sum(net) FILTER (WHERE net < 0), 0)::text AS debts,
+       COALESCE(bool_or(computed) FILTER (WHERE part IS NOT NULL), false)::boolean AS computed,
+       (count(*) FILTER (WHERE part IS NULL))::int AS accounts_missing
+FROM counted
+GROUP BY GROUPING SETS ((currency, month), (currency, month, id, name, kind))
+HAVING GROUPING(id) = 1 OR month = CAST(CAST(@month AS text) AS date)
+ORDER BY currency, month, GROUPING(id) DESC, name, id
+LIMIT 5000;
 
 -- name: ListCountedTransactions :many
 -- The transactions behind a figure, newest first, each with what it counts.

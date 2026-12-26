@@ -128,6 +128,17 @@ func checkView(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, view s
 	}
 }
 
+// course reads the balances at the end of the month that starts on day and of the 12 before it.
+func (s *Service) course(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, view, day string) ([]sqlcgen.ListBalanceCourseRow, error) {
+	rows, err := q.ListBalanceCourse(ctx, sqlcgen.ListBalanceCourseParams{
+		Month: day, Today: s.now().UTC().Format(time.DateOnly), View: view, UserID: userID,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("add up the balances: %w", err)
+	}
+	return rows, nil
+}
+
 // Get returns the figures of a month, ordered by currency.
 func (s *Service) Get(ctx context.Context, userID uuid.UUID, view, month string) ([]Currency, error) {
 	day, err := firstDay(month)
@@ -153,13 +164,8 @@ func (s *Service) Get(ctx context.Context, userID uuid.UUID, view, month string)
 		if counterparties, err = q.ListCounterpartySums(ctx, sqlcgen.ListCounterpartySumsParams{UserID: userID, View: view, Month: day}); err != nil {
 			return fmt.Errorf("add up the counterparties: %w", err)
 		}
-		balances, err = q.ListBalanceCourse(ctx, sqlcgen.ListBalanceCourseParams{
-			Month: day, Today: s.now().UTC().Format(time.DateOnly), View: view, UserID: userID,
-		})
-		if err != nil {
-			return fmt.Errorf("add up the balances: %w", err)
-		}
-		return nil
+		balances, err = s.course(ctx, q, userID, view, day)
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -187,8 +193,8 @@ func join(
 		c.Months, c.AverageMonths = append(c.Months, row), int(row.AverageMonths)
 	}
 	for _, row := range balances {
-		// Without a value there is no point to show.
-		if row.Balance != "" {
+		// The rows of single accounts are for the net worth. Without a value there is no point to show.
+		if row.AccountID == "" && row.Balance != "" {
 			c := of(row.Currency)
 			c.Balances = append(c.Balances, row)
 		}
