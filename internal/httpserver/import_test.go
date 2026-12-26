@@ -589,6 +589,10 @@ func TestExport(t *testing.T) {
 	ben.addBudget(budgetBody(anna.category(h.Id, "living").Id, "yearly", "900", false))
 	anna.addBudget(budgetBody(anna.category(anna.me.PersonalSpaceId, "health").Id, "monthly", "77", false))
 
+	ben.addGoal(goalBody(ben.me.PersonalSpaceId, "Own goal", "10", &mine.Id, ""))
+	ben.addGoal(goalBody(h.Id, "Home goal", "20", nil, "5"))
+	anna.addGoal(goalBody(anna.me.PersonalSpaceId, "Goal of Ada", "30", nil, "0"))
+
 	rec := ben.send(http.MethodGet, "/v1/exports/data", nil)
 	var data gen.DataExport
 	if err := json.Unmarshal(rec.Body.Bytes(), &data); err != nil {
@@ -617,6 +621,11 @@ func TestExport(t *testing.T) {
 		case *b.CategoryKey != "living" || b.Period != "yearly" || b.CarryOverSince != nil || b.Limits[0].Amount != "900.0000":
 			t.Errorf("budget of the household %+v", b)
 		}
+	}
+	// The own goals and those of the household, with the name of a linked account.
+	if len(data.Goals) != 2 || data.Goals[0].Name != "Own goal" || text(data.Goals[0].AccountName) != mine.Name ||
+		data.Goals[0].Saved != nil || data.Goals[1].Name != "Home goal" || text(data.Goals[1].Saved) != "5.0000" {
+		t.Errorf("goals %+v", data.Goals)
 	}
 	// The account of another member is there with the own share only.
 	if len(data.Shares) != 1 || data.Shares[0].AccountId != shared.Id || data.Shares[0].Percent != "50.00" {

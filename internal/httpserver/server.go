@@ -25,6 +25,8 @@ import (
 	"github.com/ostendorf-cloud/cashflut/internal/contract"
 	"github.com/ostendorf-cloud/cashflut/internal/events"
 	"github.com/ostendorf-cloud/cashflut/internal/export"
+	"github.com/ostendorf-cloud/cashflut/internal/forecast"
+	"github.com/ostendorf-cloud/cashflut/internal/goal"
 	"github.com/ostendorf-cloud/cashflut/internal/household"
 	"github.com/ostendorf-cloud/cashflut/internal/importer"
 	"github.com/ostendorf-cloud/cashflut/internal/push"
@@ -74,6 +76,8 @@ type Options struct {
 	Statistics  *statistics.Service
 	Contracts   *contract.Service
 	Budgets     *budget.Service
+	Goals       *goal.Service
+	Forecasts   *forecast.Service
 	Suggestions *suggestion.Service
 	Questions   *question.Service
 	// Events feeds the event stream.

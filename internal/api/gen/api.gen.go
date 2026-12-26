@@ -283,6 +283,51 @@ func (e ConversationQueryTool) Valid() bool {
 	}
 }
 
+// Defines values for GoalState.
+const (
+	GoalStateOpen     GoalState = "open"
+	GoalStateOverdue  GoalState = "overdue"
+	GoalStateReached  GoalState = "reached"
+	GoalStateUnknown  GoalState = "unknown"
+	GoalStateUnlinked GoalState = "unlinked"
+)
+
+// Valid indicates whether the value is a known member of the GoalState enum.
+func (e GoalState) Valid() bool {
+	switch e {
+	case GoalStateOpen:
+		return true
+	case GoalStateOverdue:
+		return true
+	case GoalStateReached:
+		return true
+	case GoalStateUnknown:
+		return true
+	case GoalStateUnlinked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GoalsState.
+const (
+	Enough GoalsState = "enough"
+	Short  GoalsState = "short"
+)
+
+// Valid indicates whether the value is a known member of the GoalsState enum.
+func (e GoalsState) Valid() bool {
+	switch e {
+	case Enough:
+		return true
+	case Short:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ImportFormat.
 const (
 	Camt053 ImportFormat = "camt053"
@@ -385,6 +430,7 @@ const (
 	CategoryInUse             ProblemCode = "category_in_use"
 	ConnectionNotActive       ProblemCode = "connection_not_active"
 	Forbidden                 ProblemCode = "forbidden"
+	GoalAccountUsed           ProblemCode = "goal_account_used"
 	HouseholdExists           ProblemCode = "household_exists"
 	ImportTooManyRows         ProblemCode = "import_too_many_rows"
 	ImportUnreadable          ProblemCode = "import_unreadable"
@@ -440,6 +486,8 @@ func (e ProblemCode) Valid() bool {
 	case ConnectionNotActive:
 		return true
 	case Forbidden:
+		return true
+	case GoalAccountUsed:
 		return true
 	case HouseholdExists:
 		return true
@@ -2147,6 +2195,9 @@ type DataExport struct {
 	// Conversations The questions to the own data with their answers, oldest first.
 	Conversations []ConversationDetail `json:"conversations"`
 
+	// Goals The savings goals of the own spaces.
+	Goals []ExportGoal `json:"goals"`
+
 	// Household The household, or null.
 	Household *ExportHousehold `json:"household"`
 
@@ -2390,6 +2441,47 @@ type ExportContractRejection struct {
 	LastChargeOn string `json:"last_charge_on"`
 }
 
+// ExportGoal A savings goal.
+type ExportGoal struct {
+	// AccountName The name of the linked account. Null without one that the goal may count.
+	//
+	// Examples: Savings
+	AccountName *string `json:"account_name"`
+
+	// Amount The amount to reach.
+	//
+	// Examples: 1500.00
+	Amount string `json:"amount"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// DueOn The day to reach it by, or null.
+	//
+	// Examples: 2027-06-01
+	DueOn *string `json:"due_on"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Name What it is for.
+	//
+	// Examples: Holiday
+	Name string `json:"name"`
+
+	// Saved The amount entered by hand, or null.
+	//
+	// Examples: 1500.00
+	Saved *string `json:"saved"`
+
+	// Space A space.
+	Space SpaceRef `json:"space"`
+}
+
 // ExportHousehold The household of the person.
 type ExportHousehold struct {
 	// Name Its name.
@@ -2541,6 +2633,257 @@ type ExportTransaction struct {
 	// Examples: 2026-01-15
 	ValueDate *string `json:"value_date"`
 }
+
+// Forecast The forecast of the liquid money of a view.
+type Forecast struct {
+	// Currencies One entry per currency of the counted accounts.
+	Currencies []ForecastCurrency `json:"currencies"`
+
+	// Today The day it starts from, in UTC.
+	//
+	// Examples: 2026-06-15
+	Today string `json:"today"`
+
+	// View Whose figures.
+	View StatisticsView `json:"view"`
+}
+
+// ForecastCurrency The forecast of one currency.
+type ForecastCurrency struct {
+	// AccountsMissing Accounts without a known balance, which are left out.
+	//
+	// Examples: 0
+	AccountsMissing int `json:"accounts_missing"`
+
+	// Balance The balance of today of the counted accounts. Null when none of them has a known balance.
+	//
+	// Examples: 1000.00
+	Balance *string `json:"balance"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// FullMonths The full months of history the averages cover, at most 12.
+	//
+	// Examples: 12
+	FullMonths int `json:"full_months"`
+
+	// GoalsPerMonth What the goals of the personal or household space need per month. Null without such a goal or without a forecast.
+	//
+	// Examples: 400.00
+	GoalsPerMonth *string `json:"goals_per_month"`
+
+	// GoalsState Whether what is left is enough for the goals. Null with goals_per_month.
+	GoalsState *GoalsState `json:"goals_state"`
+
+	// LeftPerMonth Usual income minus usual spending plus moved, minus the contracts that are no savings. Null without enough history.
+	//
+	// Examples: 520.00
+	LeftPerMonth *string `json:"left_per_month"`
+
+	// Months The end of the running month and of the 12 months after it. Empty without enough history.
+	Months []ForecastMonth `json:"months"`
+
+	// Usual The usual change per month. Null with fewer than 3 full months.
+	Usual *ForecastUsual `json:"usual"`
+}
+
+// ForecastMonth The balance expected at the end of a month.
+type ForecastMonth struct {
+	// Amount The expected balance.
+	//
+	// Examples: 1030.00
+	Amount string `json:"amount"`
+
+	// Contracts The contract payments due in it, those overdue in the running month.
+	//
+	// Examples: 20.00
+	Contracts string `json:"contracts"`
+
+	// High The upper end of the range.
+	//
+	// Examples: 1100.71
+	High string `json:"high"`
+
+	// Low The lower end of the range.
+	//
+	// Examples: 959.29
+	Low string `json:"low"`
+
+	// Month The month.
+	//
+	// Examples: 2026-06
+	Month string `json:"month"`
+}
+
+// ForecastUsual What usually changes the balance per month.
+type ForecastUsual struct {
+	// Contracts Average of the contracts per month over the 12 months ahead, savings contracts included.
+	//
+	// Examples: 450.00
+	Contracts string `json:"contracts"`
+
+	// Income Average income without the payments of contracts.
+	//
+	// Examples: 3000.00
+	Income string `json:"income"`
+
+	// Moved Average of what the statistics leave out, such as money moved to a loan or a depot.
+	//
+	// Examples: -100.00
+	Moved string `json:"moved"`
+
+	// Saved Average saved money without the payments of savings contracts.
+	//
+	// Examples: 200.00
+	Saved string `json:"saved"`
+
+	// Spending Average spending without the payments of contracts.
+	//
+	// Examples: 1800.00
+	Spending string `json:"spending"`
+}
+
+// Goal A savings goal with what of it is saved.
+type Goal struct {
+	// AccountId The linked account. Null when the amount is entered by hand, and when unlinked.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	AccountId *openapi_types.UUID `json:"account_id"`
+
+	// Amount The amount to reach.
+	//
+	// Examples: 1500.00
+	Amount string `json:"amount"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// DueOn The day to reach it by, or null.
+	//
+	// Examples: 2027-06-01
+	DueOn *string `json:"due_on"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Missing What is still to save, at least zero. Null with saved.
+	//
+	// Examples: 900.0000
+	Missing *string `json:"missing"`
+
+	// Name What it is for.
+	//
+	// Examples: Holiday
+	Name string `json:"name"`
+
+	// PerMonth What to save per month to reach it in time, rounded up. Only for an open goal with a date, else null.
+	//
+	// Examples: 150.00
+	PerMonth *string `json:"per_month"`
+
+	// Saved What is saved. Null when unlinked or unknown.
+	//
+	// Examples: 600.0000
+	Saved *string `json:"saved"`
+
+	// SpaceId Its space.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	SpaceId openapi_types.UUID `json:"space_id"`
+
+	// State unlinked: the account was deleted or the goal may no longer count it. unknown: the account has no known balance. reached: saved is at least the amount. overdue: the date is before today. open: none of these.
+	State GoalState `json:"state"`
+}
+
+// GoalInput A savings goal to add. Exactly one of account_id and saved is set.
+type GoalInput struct {
+	// AccountId The account whose balance is saved, or null when saved is set.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	AccountId *openapi_types.UUID `json:"account_id"`
+
+	// Amount The amount to reach, above zero.
+	//
+	// Examples: 1500.00
+	Amount string `json:"amount"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// DueOn The day to reach it by, or null.
+	//
+	// Examples: 2027-06-01
+	DueOn *string `json:"due_on"`
+
+	// Name What it is for.
+	//
+	// Examples: Holiday
+	Name string `json:"name"`
+
+	// Saved The amount saved, entered by hand, or null when account_id is set.
+	//
+	// Examples: 1500.00
+	Saved *string `json:"saved"`
+
+	// SpaceId The space it belongs to.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	SpaceId openapi_types.UUID `json:"space_id"`
+}
+
+// GoalList A page of Goal entries.
+type GoalList struct {
+	// Items The entries.
+	Items []Goal `json:"items"`
+
+	// NextCursor The cursor of the next page, or null.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	NextCursor *string `json:"next_cursor"`
+}
+
+// GoalState unlinked: the account was deleted or the goal may no longer count it. unknown: the account has no known balance. reached: saved is at least the amount. overdue: the date is before today. open: none of these.
+type GoalState string
+
+// GoalUpdate What can change of a savings goal. Exactly one of account_id and saved is set.
+type GoalUpdate struct {
+	// AccountId The account whose balance is saved, or null when saved is set.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	AccountId *openapi_types.UUID `json:"account_id"`
+
+	// Amount The amount to reach, above zero.
+	//
+	// Examples: 1500.00
+	Amount string `json:"amount"`
+
+	// DueOn The day to reach it by, or null.
+	//
+	// Examples: 2027-06-01
+	DueOn *string `json:"due_on"`
+
+	// Name What it is for.
+	//
+	// Examples: Holiday
+	Name string `json:"name"`
+
+	// Saved The amount saved, entered by hand, or null when account_id is set.
+	//
+	// Examples: 1500.00
+	Saved *string `json:"saved"`
+}
+
+// GoalsState enough: the goals need at most what is left per month. short: they need more.
+type GoalsState string
 
 // Household A household with its members.
 type Household struct {
@@ -3968,6 +4311,24 @@ type ListConversationsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// GetForecastParams defines parameters for GetForecast.
+type GetForecastParams struct {
+	// View person: the own accounts and the own part of the household ones. household: the household accounts in full.
+	View StatisticsView `form:"view" json:"view"`
+}
+
+// ListGoalsParams defines parameters for ListGoals.
+type ListGoalsParams struct {
+	// SpaceId Only this space.
+	SpaceId *openapi_types.UUID `form:"space_id,omitempty" json:"space_id,omitempty"`
+
+	// Limit The most entries of a page.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The next_cursor of the page before.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListInvitationsParams defines parameters for ListInvitations.
 type ListInvitationsParams struct {
 	// Limit The most entries of a page.
@@ -4154,6 +4515,12 @@ type CreateConversationJSONRequestBody = QuestionInput
 // AskQuestionJSONRequestBody defines body for AskQuestion for application/json ContentType.
 type AskQuestionJSONRequestBody = QuestionInput
 
+// CreateGoalJSONRequestBody defines body for CreateGoal for application/json ContentType.
+type CreateGoalJSONRequestBody = GoalInput
+
+// UpdateGoalJSONRequestBody defines body for UpdateGoal for application/json ContentType.
+type UpdateGoalJSONRequestBody = GoalUpdate
+
 // CreateHouseholdJSONRequestBody defines body for CreateHousehold for application/json ContentType.
 type CreateHouseholdJSONRequestBody = HouseholdInput
 
@@ -4333,6 +4700,21 @@ type ServerInterface interface {
 	// ExportTransactions The transactions as CSV
 	// (GET /v1/exports/transactions)
 	ExportTransactions(w http.ResponseWriter, r *http.Request)
+	// GetForecast The forecast of the liquid money
+	// (GET /v1/forecast)
+	GetForecast(w http.ResponseWriter, r *http.Request, params GetForecastParams)
+	// ListGoals The savings goals
+	// (GET /v1/goals)
+	ListGoals(w http.ResponseWriter, r *http.Request, params ListGoalsParams)
+	// CreateGoal Add a savings goal
+	// (POST /v1/goals)
+	CreateGoal(w http.ResponseWriter, r *http.Request)
+	// DeleteGoal Delete a savings goal
+	// (DELETE /v1/goals/{id})
+	DeleteGoal(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateGoal Change a savings goal
+	// (PUT /v1/goals/{id})
+	UpdateGoal(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// CreateHousehold Create a household
 	// (POST /v1/households)
 	CreateHousehold(w http.ResponseWriter, r *http.Request)
@@ -5970,6 +6352,164 @@ func (siw *ServerInterfaceWrapper) ExportTransactions(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetForecast operation middleware
+func (siw *ServerInterfaceWrapper) GetForecast(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetForecastParams
+
+	// ------------- Required query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetForecast(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGoals operation middleware
+func (siw *ServerInterfaceWrapper) ListGoals(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListGoalsParams
+
+	// ------------- Optional query parameter "space_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "space_id", r.URL.Query(), &params.SpaceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "space_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "space_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGoals(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateGoal operation middleware
+func (siw *ServerInterfaceWrapper) CreateGoal(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateGoal(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteGoal operation middleware
+func (siw *ServerInterfaceWrapper) DeleteGoal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteGoal(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateGoal operation middleware
+func (siw *ServerInterfaceWrapper) UpdateGoal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateGoal(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateHousehold operation middleware
 func (siw *ServerInterfaceWrapper) CreateHousehold(w http.ResponseWriter, r *http.Request) {
 
@@ -7238,6 +7778,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/contract-rejections", wrapper.ListContractRejections)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/contract-rejections/{id}", wrapper.DeleteContractRejection)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/contract-summary", wrapper.GetContractSummary)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/goals", wrapper.ListGoals)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/goals", wrapper.CreateGoal)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/goals/{id}", wrapper.DeleteGoal)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/goals/{id}", wrapper.UpdateGoal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/forecast", wrapper.GetForecast)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/accounts", wrapper.ExportAccounts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/transactions", wrapper.ExportTransactions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/exports/data", wrapper.ExportData)
@@ -11322,6 +11867,387 @@ func (response ExportTransactions429ApplicationProblemPlusJSONResponse) VisitExp
 	return err
 }
 
+type GetForecastRequestObject struct {
+	Params GetForecastParams
+}
+
+type GetForecastResponseObject interface {
+	VisitGetForecastResponse(w http.ResponseWriter) error
+}
+
+type GetForecast200JSONResponse Forecast
+
+func (response GetForecast200JSONResponse) VisitGetForecastResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForecast400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetForecast400ApplicationProblemPlusJSONResponse) VisitGetForecastResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForecast401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetForecast401ApplicationProblemPlusJSONResponse) VisitGetForecastResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForecast404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetForecast404ApplicationProblemPlusJSONResponse) VisitGetForecastResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetForecast429ApplicationProblemPlusJSONResponse Problem
+
+func (response GetForecast429ApplicationProblemPlusJSONResponse) VisitGetForecastResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGoalsRequestObject struct {
+	Params ListGoalsParams
+}
+
+type ListGoalsResponseObject interface {
+	VisitListGoalsResponse(w http.ResponseWriter) error
+}
+
+type ListGoals200JSONResponse GoalList
+
+func (response ListGoals200JSONResponse) VisitListGoalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGoals400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListGoals400ApplicationProblemPlusJSONResponse) VisitListGoalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGoals401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListGoals401ApplicationProblemPlusJSONResponse) VisitListGoalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGoalRequestObject struct {
+	Body *CreateGoalJSONRequestBody
+}
+
+type CreateGoalResponseObject interface {
+	VisitCreateGoalResponse(w http.ResponseWriter) error
+}
+
+type CreateGoal201JSONResponse Goal
+
+func (response CreateGoal201JSONResponse) VisitCreateGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGoal400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateGoal400ApplicationProblemPlusJSONResponse) VisitCreateGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGoal401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateGoal401ApplicationProblemPlusJSONResponse) VisitCreateGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGoal403ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateGoal403ApplicationProblemPlusJSONResponse) VisitCreateGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGoal404ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateGoal404ApplicationProblemPlusJSONResponse) VisitCreateGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateGoal409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateGoal409ApplicationProblemPlusJSONResponse) VisitCreateGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGoalRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteGoalResponseObject interface {
+	VisitDeleteGoalResponse(w http.ResponseWriter) error
+}
+
+type DeleteGoal204Response struct {
+}
+
+func (response DeleteGoal204Response) VisitDeleteGoalResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteGoal401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteGoal401ApplicationProblemPlusJSONResponse) VisitDeleteGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGoal403ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteGoal403ApplicationProblemPlusJSONResponse) VisitDeleteGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteGoal404ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteGoal404ApplicationProblemPlusJSONResponse) VisitDeleteGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGoalRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateGoalJSONRequestBody
+}
+
+type UpdateGoalResponseObject interface {
+	VisitUpdateGoalResponse(w http.ResponseWriter) error
+}
+
+type UpdateGoal200JSONResponse Goal
+
+func (response UpdateGoal200JSONResponse) VisitUpdateGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGoal400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateGoal400ApplicationProblemPlusJSONResponse) VisitUpdateGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGoal401ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateGoal401ApplicationProblemPlusJSONResponse) VisitUpdateGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGoal403ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateGoal403ApplicationProblemPlusJSONResponse) VisitUpdateGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGoal404ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateGoal404ApplicationProblemPlusJSONResponse) VisitUpdateGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateGoal409ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateGoal409ApplicationProblemPlusJSONResponse) VisitUpdateGoalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateHouseholdRequestObject struct {
 	Body *CreateHouseholdJSONRequestBody
 }
@@ -13357,6 +14283,21 @@ type StrictServerInterface interface {
 	// ExportTransactions The transactions as CSV
 	// (GET /v1/exports/transactions)
 	ExportTransactions(ctx context.Context, request ExportTransactionsRequestObject) (ExportTransactionsResponseObject, error)
+	// GetForecast The forecast of the liquid money
+	// (GET /v1/forecast)
+	GetForecast(ctx context.Context, request GetForecastRequestObject) (GetForecastResponseObject, error)
+	// ListGoals The savings goals
+	// (GET /v1/goals)
+	ListGoals(ctx context.Context, request ListGoalsRequestObject) (ListGoalsResponseObject, error)
+	// CreateGoal Add a savings goal
+	// (POST /v1/goals)
+	CreateGoal(ctx context.Context, request CreateGoalRequestObject) (CreateGoalResponseObject, error)
+	// DeleteGoal Delete a savings goal
+	// (DELETE /v1/goals/{id})
+	DeleteGoal(ctx context.Context, request DeleteGoalRequestObject) (DeleteGoalResponseObject, error)
+	// UpdateGoal Change a savings goal
+	// (PUT /v1/goals/{id})
+	UpdateGoal(ctx context.Context, request UpdateGoalRequestObject) (UpdateGoalResponseObject, error)
 	// CreateHousehold Create a household
 	// (POST /v1/households)
 	CreateHousehold(ctx context.Context, request CreateHouseholdRequestObject) (CreateHouseholdResponseObject, error)
@@ -14921,6 +15862,148 @@ func (sh *strictHandler) ExportTransactions(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportTransactionsResponseObject); ok {
 		if err := validResponse.VisitExportTransactionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetForecast operation middleware
+func (sh *strictHandler) GetForecast(w http.ResponseWriter, r *http.Request, params GetForecastParams) {
+	var request GetForecastRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetForecast(ctx, request.(GetForecastRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetForecast")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetForecastResponseObject); ok {
+		if err := validResponse.VisitGetForecastResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListGoals operation middleware
+func (sh *strictHandler) ListGoals(w http.ResponseWriter, r *http.Request, params ListGoalsParams) {
+	var request ListGoalsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListGoals(ctx, request.(ListGoalsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListGoals")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListGoalsResponseObject); ok {
+		if err := validResponse.VisitListGoalsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateGoal operation middleware
+func (sh *strictHandler) CreateGoal(w http.ResponseWriter, r *http.Request) {
+	var request CreateGoalRequestObject
+
+	var body CreateGoalJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateGoal(ctx, request.(CreateGoalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateGoal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateGoalResponseObject); ok {
+		if err := validResponse.VisitCreateGoalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteGoal operation middleware
+func (sh *strictHandler) DeleteGoal(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteGoalRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteGoal(ctx, request.(DeleteGoalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteGoal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteGoalResponseObject); ok {
+		if err := validResponse.VisitDeleteGoalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateGoal operation middleware
+func (sh *strictHandler) UpdateGoal(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateGoalRequestObject
+
+	request.Id = id
+
+	var body UpdateGoalJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateGoal(ctx, request.(UpdateGoalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateGoal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateGoalResponseObject); ok {
+		if err := validResponse.VisitUpdateGoalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

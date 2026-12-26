@@ -42,6 +42,10 @@ tags:
     description: "Recurring payments and contracts."
   - name: "budgets"
     description: "Limits per spending category, monthly or yearly, and what of them is spent."
+  - name: "goals"
+    description: "Savings goals of a space."
+  - name: "forecast"
+    description: "How the liquid money develops."
   - name: "auth"
     description: "Sign-in with OpenID Connect."
   - name: "bank-callback"
@@ -1894,6 +1898,152 @@ paths:
           $ref: "#/components/responses/Problem"
         "429":
           $ref: "#/components/responses/Problem"
+  "/v1/goals":
+    get:
+      operationId: "listGoals"
+      tags: ["goals"]
+      summary: "The savings goals"
+      description: "The goals of the own spaces, those of the personal space first, then by date. What is saved is read from the linked account or the amount entered by hand."
+      parameters:
+        - name: "space_id"
+          in: "query"
+          required: false
+          description: "Only this space."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/GoalList"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: "createGoal"
+      tags: ["goals"]
+      summary: "Add a savings goal"
+      description: "Saved is the balance of one account or an amount entered by hand, so exactly one of account_id and saved is set. An account serves one goal of a space. A space holds at most 100."
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/GoalInput"
+      responses:
+        "201":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Goal"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+  "/v1/goals/{id}":
+    put:
+      operationId: "updateGoal"
+      tags: ["goals"]
+      summary: "Change a savings goal"
+      description: "Replaces all values except the space and the currency."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/GoalUpdate"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Goal"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "409":
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: "deleteGoal"
+      tags: ["goals"]
+      summary: "Delete a savings goal"
+      description: "The linked account does not change."
+      parameters:
+        - name: "id"
+          in: "path"
+          required: true
+          description: "The id."
+          schema:
+            type: "string"
+            format: "uuid"
+          example: "01970000-0000-7000-8000-000000000001"
+      responses:
+        "204":
+          description: "Done."
+        "401":
+          $ref: "#/components/responses/Problem"
+        "403":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+  "/v1/forecast":
+    get:
+      operationId: "getForecast"
+      tags: ["forecast"]
+      summary: "The forecast of the liquid money"
+      description: "Per currency the balance of the current, savings, cash and card accounts, an estimate of it for the end of this month and of the 12 months after it with a range, and whether what is usually left is enough for the savings goals. It needs 3 full months of transactions. 404 for household without one."
+      parameters:
+        - name: "view"
+          in: "query"
+          required: true
+          description: "person: the own accounts and the own part of the household ones. household: the household accounts in full."
+          schema:
+            $ref: "#/components/schemas/StatisticsView"
+          example: "person"
+      responses:
+        "200":
+          description: "The answer."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Forecast"
+        "400":
+          $ref: "#/components/responses/Problem"
+        "401":
+          $ref: "#/components/responses/Problem"
+        "404":
+          $ref: "#/components/responses/Problem"
+        "429":
+          $ref: "#/components/responses/Problem"
   "/v1/exports/accounts":
     get:
       operationId: "exportAccounts"
@@ -2614,7 +2764,7 @@ components:
     ProblemCode:
       type: "string"
       description: "The stable name of an error."
-      enum: ["invalid_request", "unauthenticated", "forbidden", "not_found", "method_not_allowed", "too_large", "rate_limited", "internal", "unavailable", "household_exists", "account_already_in_household", "account_connected", "not_manager", "shares_exceed", "application_exists", "application_in_use", "application_missing", "application_rejected", "connection_not_active", "sync_limit_reached", "bank_unavailable", "bank_rate_limited", "account_exists", "transaction_not_manual", "preview_changed", "import_unreadable", "import_wrong_account", "import_too_many_rows", "category_in_use", "category_fixed", "limit_reached", "budget_exists", "ai_unavailable", "ai_switched_off", "question_running"]
+      enum: ["invalid_request", "unauthenticated", "forbidden", "not_found", "method_not_allowed", "too_large", "rate_limited", "internal", "unavailable", "household_exists", "account_already_in_household", "account_connected", "not_manager", "shares_exceed", "application_exists", "application_in_use", "application_missing", "application_rejected", "connection_not_active", "sync_limit_reached", "bank_unavailable", "bank_rate_limited", "account_exists", "transaction_not_manual", "preview_changed", "import_unreadable", "import_wrong_account", "import_too_many_rows", "category_in_use", "category_fixed", "limit_reached", "budget_exists", "goal_account_used", "ai_unavailable", "ai_switched_off", "question_running"]
     Problem:
       type: "object"
       description: "An error, as application/problem+json."
@@ -4787,10 +4937,331 @@ components:
           description: "The limit of one period, above zero."
           pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
           examples: ["300.00"]
+    GoalState:
+      type: "string"
+      description: "unlinked: the account was deleted or the goal may no longer count it. unknown: the account has no known balance. reached: saved is at least the amount. overdue: the date is before today. open: none of these."
+      enum: ["open", "reached", "overdue", "unlinked", "unknown"]
+    GoalsState:
+      type: "string"
+      description: "enough: the goals need at most what is left per month. short: they need more."
+      enum: ["enough", "short"]
+    GoalInput:
+      type: "object"
+      description: "A savings goal to add. Exactly one of account_id and saved is set."
+      required: ["space_id", "name", "amount", "currency", "due_on", "account_id", "saved"]
+      properties:
+        space_id:
+          type: "string"
+          description: "The space it belongs to."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          pattern: "^[A-Z]{3}$"
+          examples: ["EUR"]
+        name:
+          type: "string"
+          description: "What it is for."
+          minLength: 1
+          maxLength: 100
+          examples: ["Holiday"]
+        amount:
+          type: "string"
+          description: "The amount to reach, above zero."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["1500.00"]
+        due_on:
+          type: ["string", "null"]
+          description: "The day to reach it by, or null."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2027-06-01"]
+        account_id:
+          type: ["string", "null"]
+          description: "The account whose balance is saved, or null when saved is set."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        saved:
+          type: ["string", "null"]
+          description: "The amount saved, entered by hand, or null when account_id is set."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["1500.00"]
+    GoalUpdate:
+      type: "object"
+      description: "What can change of a savings goal. Exactly one of account_id and saved is set."
+      required: ["name", "amount", "due_on", "account_id", "saved"]
+      properties:
+        name:
+          type: "string"
+          description: "What it is for."
+          minLength: 1
+          maxLength: 100
+          examples: ["Holiday"]
+        amount:
+          type: "string"
+          description: "The amount to reach, above zero."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["1500.00"]
+        due_on:
+          type: ["string", "null"]
+          description: "The day to reach it by, or null."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2027-06-01"]
+        account_id:
+          type: ["string", "null"]
+          description: "The account whose balance is saved, or null when saved is set."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        saved:
+          type: ["string", "null"]
+          description: "The amount saved, entered by hand, or null when account_id is set."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["1500.00"]
+    Goal:
+      type: "object"
+      description: "A savings goal with what of it is saved."
+      required: ["id", "space_id", "name", "amount", "currency", "due_on", "account_id", "saved", "missing", "per_month", "state"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        space_id:
+          type: "string"
+          description: "Its space."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        name:
+          type: "string"
+          description: "What it is for."
+          minLength: 1
+          maxLength: 100
+          examples: ["Holiday"]
+        amount:
+          type: "string"
+          description: "The amount to reach."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["1500.00"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          pattern: "^[A-Z]{3}$"
+          examples: ["EUR"]
+        due_on:
+          type: ["string", "null"]
+          description: "The day to reach it by, or null."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2027-06-01"]
+        account_id:
+          type: ["string", "null"]
+          description: "The linked account. Null when the amount is entered by hand, and when unlinked."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        saved:
+          type: ["string", "null"]
+          description: "What is saved. Null when unlinked or unknown."
+          pattern: "^-?[0-9]{1,19}(\\.[0-9]{1,4})?$"
+          examples: ["600.0000"]
+        missing:
+          type: ["string", "null"]
+          description: "What is still to save, at least zero. Null with saved."
+          pattern: "^[0-9]{1,19}(\\.[0-9]{1,4})?$"
+          examples: ["900.0000"]
+        per_month:
+          type: ["string", "null"]
+          description: "What to save per month to reach it in time, rounded up. Only for an open goal with a date, else null."
+          pattern: "^[0-9]{1,19}\\.[0-9]{2}$"
+          examples: ["150.00"]
+        state:
+          $ref: "#/components/schemas/GoalState"
+    GoalList:
+      type: "object"
+      description: "A page of Goal entries."
+      required: ["items", "next_cursor"]
+      properties:
+        items:
+          type: "array"
+          description: "The entries."
+          items:
+            $ref: "#/components/schemas/Goal"
+        next_cursor:
+          type: ["string", "null"]
+          description: "The cursor of the next page, or null."
+          examples: ["01970000-0000-7000-8000-000000000001"]
+    Forecast:
+      type: "object"
+      description: "The forecast of the liquid money of a view."
+      required: ["view", "today", "currencies"]
+      properties:
+        view:
+          $ref: "#/components/schemas/StatisticsView"
+        today:
+          type: "string"
+          description: "The day it starts from, in UTC."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2026-06-15"]
+        currencies:
+          type: "array"
+          description: "One entry per currency of the counted accounts."
+          items:
+            $ref: "#/components/schemas/ForecastCurrency"
+    ForecastCurrency:
+      type: "object"
+      description: "The forecast of one currency."
+      required: ["currency", "balance", "accounts_missing", "full_months", "usual", "months", "left_per_month", "goals_per_month", "goals_state"]
+      properties:
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          pattern: "^[A-Z]{3}$"
+          examples: ["EUR"]
+        balance:
+          type: ["string", "null"]
+          description: "The balance of today of the counted accounts. Null when none of them has a known balance."
+          pattern: "^-?[0-9]{1,19}\\.[0-9]{2}$"
+          examples: ["1000.00"]
+        accounts_missing:
+          type: "integer"
+          description: "Accounts without a known balance, which are left out."
+          minimum: 0
+          examples: [0]
+        full_months:
+          type: "integer"
+          description: "The full months of history the averages cover, at most 12."
+          minimum: 0
+          examples: [12]
+        usual:
+          oneOf:
+            - $ref: "#/components/schemas/ForecastUsual"
+            - type: "null"
+          description: "The usual change per month. Null with fewer than 3 full months."
+        months:
+          type: "array"
+          description: "The end of the running month and of the 12 months after it. Empty without enough history."
+          items:
+            $ref: "#/components/schemas/ForecastMonth"
+        left_per_month:
+          type: ["string", "null"]
+          description: "Usual income minus usual spending plus moved, minus the contracts that are no savings. Null without enough history."
+          pattern: "^-?[0-9]{1,19}\\.[0-9]{2}$"
+          examples: ["520.00"]
+        goals_per_month:
+          type: ["string", "null"]
+          description: "What the goals of the personal or household space need per month. Null without such a goal or without a forecast."
+          pattern: "^[0-9]{1,19}\\.[0-9]{2}$"
+          examples: ["400.00"]
+        goals_state:
+          oneOf:
+            - $ref: "#/components/schemas/GoalsState"
+            - type: "null"
+          description: "Whether what is left is enough for the goals. Null with goals_per_month."
+    ForecastUsual:
+      type: "object"
+      description: "What usually changes the balance per month."
+      required: ["income", "spending", "saved", "moved", "contracts"]
+      properties:
+        income:
+          type: "string"
+          description: "Average income without the payments of contracts."
+          pattern: "^-?[0-9]{1,19}\\.[0-9]{2}$"
+          examples: ["3000.00"]
+        spending:
+          type: "string"
+          description: "Average spending without the payments of contracts."
+          pattern: "^-?[0-9]{1,19}\\.[0-9]{2}$"
+          examples: ["1800.00"]
+        saved:
+          type: "string"
+          description: "Average saved money without the payments of savings contracts."
+          pattern: "^-?[0-9]{1,19}\\.[0-9]{2}$"
+          examples: ["200.00"]
+        moved:
+          type: "string"
+          description: "Average of what the statistics leave out, such as money moved to a loan or a depot."
+          pattern: "^-?[0-9]{1,19}\\.[0-9]{2}$"
+          examples: ["-100.00"]
+        contracts:
+          type: "string"
+          description: "Average of the contracts per month over the 12 months ahead, savings contracts included."
+          pattern: "^-?[0-9]{1,19}\\.[0-9]{2}$"
+          examples: ["450.00"]
+    ForecastMonth:
+      type: "object"
+      description: "The balance expected at the end of a month."
+      required: ["month", "amount", "low", "high", "contracts"]
+      properties:
+        month:
+          type: "string"
+          description: "The month."
+          pattern: "^[0-9]{4}-[0-9]{2}$"
+          examples: ["2026-06"]
+        amount:
+          type: "string"
+          description: "The expected balance."
+          pattern: "^-?[0-9]{1,19}\\.[0-9]{2}$"
+          examples: ["1030.00"]
+        low:
+          type: "string"
+          description: "The lower end of the range."
+          pattern: "^-?[0-9]{1,19}\\.[0-9]{2}$"
+          examples: ["959.29"]
+        high:
+          type: "string"
+          description: "The upper end of the range."
+          pattern: "^-?[0-9]{1,19}\\.[0-9]{2}$"
+          examples: ["1100.71"]
+        contracts:
+          type: "string"
+          description: "The contract payments due in it, those overdue in the running month."
+          pattern: "^-?[0-9]{1,19}\\.[0-9]{2}$"
+          examples: ["20.00"]
+    ExportGoal:
+      type: "object"
+      description: "A savings goal."
+      required: ["id", "space", "name", "amount", "currency", "due_on", "account_name", "saved"]
+      properties:
+        id:
+          type: "string"
+          description: "The id."
+          format: "uuid"
+          examples: ["01970000-0000-7000-8000-000000000001"]
+        space:
+          $ref: "#/components/schemas/SpaceRef"
+        name:
+          type: "string"
+          description: "What it is for."
+          minLength: 1
+          maxLength: 100
+          examples: ["Holiday"]
+        amount:
+          type: "string"
+          description: "The amount to reach."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["1500.00"]
+        currency:
+          type: "string"
+          description: "ISO 4217."
+          pattern: "^[A-Z]{3}$"
+          examples: ["EUR"]
+        due_on:
+          type: ["string", "null"]
+          description: "The day to reach it by, or null."
+          pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          examples: ["2027-06-01"]
+        account_name:
+          type: ["string", "null"]
+          description: "The name of the linked account. Null without one that the goal may count."
+          examples: ["Savings"]
+        saved:
+          type: ["string", "null"]
+          description: "The amount entered by hand, or null."
+          pattern: "^[0-9]{1,15}(\\.[0-9]{1,4})?$"
+          examples: ["1500.00"]
     DataExport:
       type: "object"
       description: "The own data."
-      required: ["person", "household", "bank_applications", "bank_connections", "accounts", "shares", "budgets", "conversations"]
+      required: ["person", "household", "bank_applications", "bank_connections", "accounts", "shares", "budgets", "goals", "conversations"]
       properties:
         person:
           $ref: "#/components/schemas/ExportPerson"
@@ -4824,6 +5295,11 @@ components:
           description: "The own budgets and those of the household."
           items:
             $ref: "#/components/schemas/ExportBudget"
+        goals:
+          type: "array"
+          description: "The savings goals of the own spaces."
+          items:
+            $ref: "#/components/schemas/ExportGoal"
         conversations:
           type: "array"
           description: "The questions to the own data with their answers, oldest first."

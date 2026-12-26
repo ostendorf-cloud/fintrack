@@ -3,7 +3,7 @@
 -- name: ListGoals :many
 -- The goals of the spaces of a person: those of the personal space first, then by date. No balance:
 -- Go takes it from ListAccounts, so that the rule of a balance exists once.
-SELECT g.id, g.space_id, s.kind AS space_kind, g.name, g.amount::text AS amount, g.currency,
+SELECT g.id, g.space_id, s.kind AS space_kind, s.name AS space_name, g.name, g.amount::text AS amount, g.currency,
        COALESCE(g.due_on::text, '')::text AS due_on, g.account_id,
        COALESCE(g.saved_amount::text, '')::text AS saved_amount
 FROM goals g

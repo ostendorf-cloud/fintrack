@@ -95,7 +95,7 @@ func (q *Queries) InsertGoal(ctx context.Context, arg InsertGoalParams) error {
 
 const listGoals = `-- name: ListGoals :many
 
-SELECT g.id, g.space_id, s.kind AS space_kind, g.name, g.amount::text AS amount, g.currency,
+SELECT g.id, g.space_id, s.kind AS space_kind, s.name AS space_name, g.name, g.amount::text AS amount, g.currency,
        COALESCE(g.due_on::text, '')::text AS due_on, g.account_id,
        COALESCE(g.saved_amount::text, '')::text AS saved_amount
 FROM goals g
@@ -118,6 +118,7 @@ type ListGoalsRow struct {
 	ID          uuid.UUID
 	SpaceID     uuid.UUID
 	SpaceKind   string
+	SpaceName   string
 	Name        string
 	Amount      string
 	Currency    string
@@ -147,6 +148,7 @@ func (q *Queries) ListGoals(ctx context.Context, arg ListGoalsParams) ([]ListGoa
 			&i.ID,
 			&i.SpaceID,
 			&i.SpaceKind,
+			&i.SpaceName,
 			&i.Name,
 			&i.Amount,
 			&i.Currency,

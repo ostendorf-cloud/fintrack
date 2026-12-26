@@ -64,7 +64,7 @@ func paidBy(states []State, charges []*Charge, claimed map[uuid.UUID]bool, since
 		all = map[uuid.UUID]bool{}
 	}
 	for _, s := range states {
-		rule, amount := intervalRules[s.Interval], rat(s.Terms.Amount)
+		rule, amount := intervalRules[s.Interval], rat(s.Amount)
 		lists := found.lists(s.AccountID, s.Currency, s.Party.compared())
 		for n := 2; ; n++ {
 			due := addMonths(s.Due, -n*rule.months)
