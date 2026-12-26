@@ -23,6 +23,12 @@ var (
 	longNumber = regexp.MustCompile(`[0-9](?:[ ./-]{0,2}[0-9]){7,}`)
 	word       = regexp.MustCompile(`[\p{L}\p{M}]+`)
 
+	// space is every run of white space as Unicode defines it, dash every Unicode dash, and hidden
+	// every character that shows nothing, such as a zero width space or a soft hyphen.
+	space  = regexp.MustCompile(`[\s\v\x{0085}\p{Z}]+`)
+	dash   = regexp.MustCompile(`\p{Pd}`)
+	hidden = regexp.MustCompile(`\p{Cf}`)
+
 	// spelledOut is how a name is written without umlauts.
 	spelledOut = strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "ß", "ss")
 )
@@ -87,6 +93,10 @@ func NewRedactor(people []Person) *Redactor {
 // after Clean: a cut number would slip through.
 func (r *Redactor) Clean(text string) string {
 	text = norm.NFC.String(text)
+	// The expressions for numbers know only plain separators, so no other one may keep them apart.
+	text = hidden.ReplaceAllString(text, "")
+	text = space.ReplaceAllString(text, " ")
+	text = dash.ReplaceAllString(text, "-")
 	text = removeIBANs(text)
 	text = maskedCard.ReplaceAllString(text, numberPlaceholder)
 	text = longNumber.ReplaceAllString(text, numberPlaceholder)
