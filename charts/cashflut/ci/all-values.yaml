@@ -98,6 +98,11 @@ api:
   vapidSubject: "mailto:operator@example.com"
   vapidPrivateKeySecretName: "cashflut-vapid"
   vapidPrivateKeySecretKey: "privateKey"
+  aiUrl: "https://ai.example.com/v1"
+  aiModel: "example-model"
+  aiDailyTokens: 2000000
+  aiTokenSecretName: "cashflut-ai"
+  aiTokenSecretKey: "token"
   extraEnv:
     - name: CASHFLUT_DB_WAIT
       value: "30s"

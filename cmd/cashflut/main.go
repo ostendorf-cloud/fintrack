@@ -17,6 +17,7 @@ import (
 	"go.opentelemetry.io/otel"
 
 	"github.com/ostendorf-cloud/cashflut/internal/account"
+	"github.com/ostendorf-cloud/cashflut/internal/ai"
 	"github.com/ostendorf-cloud/cashflut/internal/auth"
 	"github.com/ostendorf-cloud/cashflut/internal/bank/enablebanking"
 	"github.com/ostendorf-cloud/cashflut/internal/budget"
@@ -35,6 +36,7 @@ import (
 	"github.com/ostendorf-cloud/cashflut/internal/seal"
 	"github.com/ostendorf-cloud/cashflut/internal/statement"
 	"github.com/ostendorf-cloud/cashflut/internal/statistics"
+	"github.com/ostendorf-cloud/cashflut/internal/suggestion"
 	"github.com/ostendorf-cloud/cashflut/internal/telemetry"
 	"github.com/ostendorf-cloud/cashflut/internal/worker"
 )
@@ -193,11 +195,20 @@ func serve(ctx context.Context, logger *slog.Logger, getenv config.Getenv, cfg c
 		Allowed: signIn.Allowed, Logger: logger,
 	})
 
+	var model ai.Provider
+	if service.AI.Enabled() {
+		model = ai.NewOpenAI(service.AI.URL, service.AI.Token)
+	}
+	suggestions := suggestion.New(suggestion.Options{
+		Pool: pool, Provider: model, Model: service.AI.Model, DailyTokens: service.AI.DailyTokens,
+		Allowed: signIn.Allowed, Metrics: counters, Logger: logger,
+	})
+
 	lifecycle := httpserver.NewLifecycle()
 	handler := httpserver.New(httpserver.Options{
 		Logger: logger, MeterProvider: tel.MeterProvider, Lifecycle: lifecycle, Pool: pool, Auth: signIn,
 		Households: household.New(pool, nil), Accounts: account.New(pool, cipher, nil), Connections: connections, Categories: category.New(pool), Contracts: contract.New(pool, nil), Budgets: budget.New(pool, nil), Statistics: statistics.New(pool, nil), Events: bus,
-		Statements: statement.New(pool, cipher), Exports: export.New(pool), Push: notifications,
+		Statements: statement.New(pool, cipher), Exports: export.New(pool), Push: notifications, Suggestions: suggestions,
 		AppURL: service.AppURL, AllowedHosts: service.AllowedHosts, TrustedProxyHeader: service.TrustedProxyHeader,
 	})
 
@@ -216,6 +227,7 @@ func serve(ctx context.Context, logger *slog.Logger, getenv config.Getenv, cfg c
 	jobs.Go(func() { bus.Run(background) })
 	jobs.Go(func() { syncs.Run(background) })
 	jobs.Go(func() { notifications.Run(background) })
+	jobs.Go(func() { suggestions.Run(background) })
 	// The jobs end before the pool closes.
 	defer jobs.Wait()
 	defer stop()

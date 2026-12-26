@@ -290,6 +290,10 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID, replacement 
 				return fault.CategoryInUse
 			}
 		}
+		// So these transactions are asked again.
+		if err := q.ClearSuggestionsOfCategories(ctx, sqlcgen.ClearSuggestionsOfCategoriesParams{SpaceID: row.SpaceID, Ids: ids}); err != nil {
+			return fmt.Errorf("clear the suggestions of the category: %w", err)
+		}
 		if err := q.DeleteCategories(ctx, sqlcgen.DeleteCategoriesParams{SpaceID: row.SpaceID, Ids: ids}); err != nil {
 			return fmt.Errorf("delete the category: %w", err)
 		}

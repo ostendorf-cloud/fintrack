@@ -10,6 +10,7 @@ useHead({ title: () => t('nav.settings') })
     <SettingsAccount />
     <SettingsAppearance />
     <SettingsNotifications />
+    <SettingsAi />
     <SettingsExport />
     <SettingsDelete />
   </section>

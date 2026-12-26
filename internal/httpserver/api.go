@@ -402,6 +402,15 @@ func (a *api) AssignAccount(ctx context.Context, r gen.AssignAccountRequestObjec
 	return gen.AssignAccount200JSONResponse(toAccount(x)), nil
 }
 
+// toSuggestion returns the suggestion that a person sees: only while nothing sorted the
+// transaction.
+func toSuggestion(t sqlcgen.ListTransactionsRow) *gen.CategorySuggestion {
+	if t.CategorySource != "" || t.SuggestedCategoryID == nil {
+		return nil
+	}
+	return &gen.CategorySuggestion{CategoryId: *t.SuggestedCategoryID, Source: gen.SuggestionSource(t.SuggestionSource)}
+}
+
 func toTransaction(t sqlcgen.ListTransactionsRow) gen.Transaction {
 	return gen.Transaction{
 		Id: t.ID, AccountId: t.AccountID, AccountName: t.AccountName, SpaceId: t.SpaceID,
@@ -409,6 +418,7 @@ func toTransaction(t sqlcgen.ListTransactionsRow) gen.Transaction {
 		CounterpartyName: t.CounterpartyName, CounterpartyIban: t.CounterpartyIban, Purpose: t.Purpose,
 		BankCode: t.BankCode, MerchantCategoryCode: t.MerchantCategoryCode, Source: gen.TransactionSource(t.Source),
 		CategoryId: t.CategoryID, CategorySource: (*gen.CategorySource)(optional(t.CategorySource)),
+		Suggestion: toSuggestion(t),
 	}
 }
 

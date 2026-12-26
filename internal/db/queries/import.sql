@@ -70,7 +70,8 @@ UPDATE transactions
 SET matched_key = sqlc.arg(matched_key)::text, value_date = CAST(CAST(sqlc.narg('value_date') AS text) AS date),
     counterparty_name = sqlc.arg(counterparty_name), counterparty_iban = sqlc.arg(counterparty_iban), purpose = sqlc.arg(purpose),
     bank_code = sqlc.arg(bank_code), merchant_category_code = sqlc.arg(merchant_category_code),
-    raw_payload = sqlc.arg(raw_payload), key_id = sqlc.arg(key_id), updated_at = now()
+    raw_payload = sqlc.arg(raw_payload), key_id = sqlc.arg(key_id),
+    suggested_category_id = NULL, suggestion_source = NULL, updated_at = now()
 WHERE account_id = sqlc.arg(account_id) AND id = sqlc.arg(id);
 
 -- name: MarkImportUndone :execrows

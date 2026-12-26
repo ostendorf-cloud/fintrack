@@ -109,6 +109,21 @@ spec:
             - name: CASHFLUT_VAPID_SUBJECT
               value: {{ required "set api.vapidSubject" $values.vapidSubject | quote }}
             {{- end }}
+            {{- with $values.aiUrl }}
+            - name: CASHFLUT_AI_URL
+              value: {{ . | quote }}
+            - name: CASHFLUT_AI_MODEL
+              value: {{ required "set api.aiModel" $values.aiModel | quote }}
+            - name: CASHFLUT_AI_DAILY_TOKENS
+              value: {{ required "set api.aiDailyTokens" $values.aiDailyTokens | int64 | quote }}
+            {{- with $values.aiTokenSecretName }}
+            - name: CASHFLUT_AI_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . | quote }}
+                  key: {{ $values.aiTokenSecretKey | quote }}
+            {{- end }}
+            {{- end }}
             {{- with $values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}

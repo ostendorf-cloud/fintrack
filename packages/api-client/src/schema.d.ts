@@ -709,6 +709,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the model does for the signed-in person
+         * @description Whether the installation has a model, how many tokens it used today and whether AI is on for the own spaces. It answers also while no model is set up.
+         */
+        get: operations["getAiStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/spaces/{id}/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch the suggestions of a space on or off
+         * @description Any member may change the switch of a household. Switching on answers ai_unavailable while no model is set up. Switching off removes the suggestions of the space.
+         */
+        put: operations["setAiEnabled"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/transactions/{id}/category-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Dismiss a suggestion
+         * @description Removes the suggested category. The model is not asked for this transaction again. To accept a suggestion, set the category.
+         */
+        delete: operations["dismissCategorySuggestion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/contracts": {
         parameters: {
             query?: never;
@@ -1173,7 +1233,7 @@ export interface components {
          * @description The stable name of an error.
          * @enum {string}
          */
-        ProblemCode: "invalid_request" | "unauthenticated" | "forbidden" | "not_found" | "method_not_allowed" | "too_large" | "rate_limited" | "internal" | "unavailable" | "household_exists" | "account_already_in_household" | "account_connected" | "not_manager" | "shares_exceed" | "application_exists" | "application_in_use" | "application_missing" | "application_rejected" | "connection_not_active" | "sync_limit_reached" | "bank_unavailable" | "bank_rate_limited" | "account_exists" | "transaction_not_manual" | "preview_changed" | "import_unreadable" | "import_wrong_account" | "import_too_many_rows" | "category_in_use" | "category_fixed" | "limit_reached" | "budget_exists";
+        ProblemCode: "invalid_request" | "unauthenticated" | "forbidden" | "not_found" | "method_not_allowed" | "too_large" | "rate_limited" | "internal" | "unavailable" | "household_exists" | "account_already_in_household" | "account_connected" | "not_manager" | "shares_exceed" | "application_exists" | "application_in_use" | "application_missing" | "application_rejected" | "connection_not_active" | "sync_limit_reached" | "bank_unavailable" | "bank_rate_limited" | "account_exists" | "transaction_not_manual" | "preview_changed" | "import_unreadable" | "import_wrong_account" | "import_too_many_rows" | "category_in_use" | "category_fixed" | "limit_reached" | "budget_exists" | "ai_unavailable";
         /** @description An error, as application/problem+json. */
         Problem: {
             /**
@@ -1814,6 +1874,70 @@ export interface components {
             category_id: string | null;
             /** @description How the category came about, or null when nothing sorted it. */
             category_source: components["schemas"]["CategorySource"] | null;
+            /** @description A category that waits for a person, or null. Only a transaction that nothing sorted has one. */
+            suggestion: components["schemas"]["CategorySuggestion"] | null;
+        };
+        /**
+         * @description Who suggested the category.
+         * @enum {string}
+         */
+        SuggestionSource: "ai";
+        /** @description A suggested category. It counts nowhere until a person sets it. */
+        CategorySuggestion: {
+            /**
+             * Format: uuid
+             * @description The suggested category.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            category_id: string;
+            source: components["schemas"]["SuggestionSource"];
+        };
+        /** @description The model of the installation and the switches of the own spaces. */
+        AiStatus: {
+            /**
+             * @description Whether the operator set up a model.
+             * @example true
+             */
+            available: boolean;
+            /**
+             * @description The name of the model, or null without one.
+             * @example example-model
+             */
+            model: string | null;
+            /**
+             * @description Tokens of the whole installation today, in UTC.
+             * @example 1200
+             */
+            tokens_used: number;
+            /**
+             * @description The budget of a day for the whole installation, or null without a model.
+             * @example 200000
+             */
+            daily_tokens: number | null;
+            /** @description The own spaces. */
+            spaces: components["schemas"]["AiSpace"][];
+        };
+        /** @description The switch of a space. */
+        AiSpace: {
+            /**
+             * Format: uuid
+             * @description The space.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            space_id: string;
+            /**
+             * @description Whether the model suggests categories for it.
+             * @example true
+             */
+            enabled: boolean;
+        };
+        /** @description The switch to set. */
+        AiSpaceInput: {
+            /**
+             * @description On or off.
+             * @example true
+             */
+            enabled: boolean;
         };
         /** @description A page of Transaction entries. */
         TransactionList: {
@@ -2361,6 +2485,18 @@ export interface components {
             category_name: string | null;
             /** @description How the category came about, or null when nothing sorted it. */
             category_source: components["schemas"]["CategorySource"] | null;
+            /**
+             * @description The key of a suggested category of the starting set, or null.
+             * @example living.groceries
+             */
+            suggested_category_key: string | null;
+            /**
+             * @description The name a person gave the suggested category, or null.
+             * @example Garden
+             */
+            suggested_category_name: string | null;
+            /** @description Who suggested it, or null without a waiting suggestion. */
+            suggestion_source: components["schemas"]["SuggestionSource"] | null;
         };
         /** @description An import, also an undone one. */
         ExportImport: {
@@ -5320,6 +5456,89 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Transaction"];
                 };
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getAiStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiStatus"];
+                };
+            };
+            401: components["responses"]["Problem"];
+        };
+    };
+    setAiEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSpaceInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSpace"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    dismissCategorySuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Problem"];
             403: components["responses"]["Problem"];

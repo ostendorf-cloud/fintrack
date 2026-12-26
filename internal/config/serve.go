@@ -53,6 +53,8 @@ type Service struct {
 	EnableBankingURL string
 	// VAPID is empty while the server sends no notifications.
 	VAPID VAPID
+	// AI is empty while no model is set up.
+	AI AI
 }
 
 type reader struct {
@@ -162,6 +164,7 @@ func LoadService(getenv Getenv) (Service, error) {
 		EnableBankingURL:   r.value("ENABLEBANKING_URL"),
 	}
 	s.VAPID = r.vapid()
+	s.AI = r.ai()
 	public, app := r.web("PUBLIC_URL"), r.web("APP_URL")
 	s.PublicURL, s.AppURL = public.String(), app.String()
 	// Plain HTTP sends the session in the clear, so it is for this machine only.

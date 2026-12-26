@@ -120,6 +120,40 @@ tests:
     asserts:
       - failedTemplate: { errorMessage: "set api.encryptionKeySecretName" }
 
+  - it: fails deployment-api with a model but without api.aiModel
+    template: templates/deployment-api.yaml
+    set:
+      publicUrl: https://api.example.com
+      appUrl: https://app.example.com
+      api.oidcIssuer: https://id.example.com
+      api.oidcClientId: cashflut
+      api.allowedEmails: [user@example.com]
+      api.databaseUrlSecretName: database
+      api.oidcClientSecretName: oidc
+      api.encryptionKeySecretName: key
+      migrate.databaseUrlSecretName: owner
+      api.aiUrl: https://ai.example.com/v1
+      api.aiDailyTokens: 200000
+    asserts:
+      - failedTemplate: { errorMessage: "set api.aiModel" }
+
+  - it: fails deployment-api with a model but without api.aiDailyTokens
+    template: templates/deployment-api.yaml
+    set:
+      publicUrl: https://api.example.com
+      appUrl: https://app.example.com
+      api.oidcIssuer: https://id.example.com
+      api.oidcClientId: cashflut
+      api.allowedEmails: [user@example.com]
+      api.databaseUrlSecretName: database
+      api.oidcClientSecretName: oidc
+      api.encryptionKeySecretName: key
+      migrate.databaseUrlSecretName: owner
+      api.aiUrl: https://ai.example.com/v1
+      api.aiModel: example-model
+    asserts:
+      - failedTemplate: { errorMessage: "set api.aiDailyTokens" }
+
   - it: fails deployment-api with push but without api.vapidSubject
     template: templates/deployment-api.yaml
     set:

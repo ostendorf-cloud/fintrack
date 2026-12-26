@@ -8,10 +8,14 @@ SELECT t.id, t.account_id, a.name AS account_name, t.booking_date::text AS booki
        COALESCE(t.value_date::text, '')::text AS value_date, t.amount::text AS amount, t.currency,
        t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code, t.source,
        COALESCE(c.key, '')::text AS category_key, COALESCE(c.name, '')::text AS category_name,
-       COALESCE(t.category_source, '')::text AS category_source
+       COALESCE(t.category_source, '')::text AS category_source,
+       COALESCE(s.key, '')::text AS suggested_category_key, COALESCE(s.name, '')::text AS suggested_category_name,
+       (CASE WHEN s.id IS NULL THEN '' ELSE t.suggestion_source END)::text AS suggestion_source
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
 LEFT JOIN categories c ON c.space_id = t.space_id AND c.id = t.category_id
+-- A suggestion shows only while nothing sorted the transaction.
+LEFT JOIN categories s ON s.space_id = t.space_id AND s.id = t.suggested_category_id AND t.category_source IS NULL
 WHERE a.managed_by = sqlc.arg(managed_by)
   AND (sqlc.narg('after_date')::text IS NULL
        OR (t.booking_date, t.id) > (CAST(CAST(sqlc.narg('after_date') AS text) AS date), sqlc.narg('after_id')::uuid))

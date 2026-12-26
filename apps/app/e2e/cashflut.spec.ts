@@ -209,6 +209,85 @@ test.describe('signed in', () => {
     })
   })
 
+  test('accepts and dismisses a suggestion', async ({ page, request }) => {
+    await mock(request, 'suggest')
+    await page.goto('/en-US/transactions')
+    const rows = page.getByRole('main').getByRole('listitem').filter({ hasText: 'AI suggests:' })
+    await expect(rows).toHaveCount(2)
+    await expect(rows.first()).toContainText('AI suggests: Living › Groceries')
+    await expectAccessible(page)
+
+    await rows
+      .first()
+      .getByRole('button', { name: /^Accept the suggestion for Corner Bakery, / })
+      .click()
+    await expect(rows).toHaveCount(1)
+    expect(await sent(request)).toEqual({ category_id: expect.any(String) })
+    // The buttons are gone, so the category of the row has the focus.
+    await expect(
+      page.getByRole('button', { name: /^Category: Living › Groceries Corner Bakery/ }),
+    ).toBeFocused()
+
+    await rows.getByRole('button', { name: /^Dismiss the suggestion for Corner Bakery, / }).click()
+    await expect(rows).toHaveCount(0)
+    await expect(page.getByText('The suggestion is dismissed.')).toBeVisible()
+  })
+
+  // The list behind a figure has its own reads and no category button.
+  test('dismisses a suggestion behind a figure', async ({ page, request }) => {
+    await mock(request, 'suggest')
+    // No live event: the list has to be read again because of the choice itself.
+    await page.route(/\/v1\/events/, (route) => route.fulfill({ status: 204 }))
+    await page.goto('/en-US/statistics/transactions?currency=EUR&figure=spending')
+    const row = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Corner Bakery' })
+    await row.getByRole('button', { name: /^Dismiss the suggestion for Corner Bakery, / }).click()
+    await expect(row).not.toContainText('AI suggests:')
+    await expect(row).toBeFocused()
+    await expectAccessible(page)
+  })
+
+  test('keeps the focus when an accepted suggestion leaves the list', async ({ page, request }) => {
+    await mock(request, 'suggest')
+    await page.route(/\/v1\/events/, (route) => route.fulfill({ status: 204 }))
+    await page.goto('/en-US/statistics/transactions?currency=EUR&figure=spending&unsorted=true')
+    const list = page.getByRole('main').getByRole('list')
+    const accept = page.getByRole('button', { name: /^Accept the suggestion for Corner Bakery, / })
+    await expect(accept).toHaveCount(2)
+
+    await accept.first().click()
+    await expect(accept).toHaveCount(1)
+    await expect(list).toBeFocused()
+  })
+
+  test('switches the suggestions on for both areas and shows the use', async ({ page, request }) => {
+    await page.goto('/en-US/settings')
+    const personal = page.getByRole('switch', { name: 'Suggest categories for my personal area' })
+    const home = page.getByRole('switch', { name: 'Suggest categories for the household Home' })
+    await expect(page.getByText('Model: example-model')).toBeVisible()
+    await expect(page.getByText('50,000 of 200,000 tokens used today')).toBeVisible()
+    await expect(home).toHaveAccessibleDescription('This applies to all members.')
+    await personal.click()
+    await expect(personal).toBeChecked()
+    await home.click()
+    await expect(home).toBeChecked()
+    expect(await sent(request)).toEqual({ enabled: true })
+    await expectAccessible(page)
+  })
+
+  test('says that no model is set up and lets a switch be switched off', async ({ page, request }) => {
+    await mock(request, 'no-model')
+    await page.goto('/en-US/settings')
+    await expect(page.getByText('The operator of this installation has set up no model.')).toBeVisible()
+    const personal = page.getByRole('switch', { name: 'Suggest categories for my personal area' })
+    const home = page.getByRole('switch', { name: 'Suggest categories for the household Home' })
+    await expect(home).toBeDisabled()
+    await expect(page.getByText('tokens used today')).toHaveCount(0)
+    await expectAccessible(page)
+    await personal.click()
+    await expect(personal).not.toBeChecked()
+    await expect(personal).toBeDisabled()
+  })
+
   test('takes a manual value back', async ({ page }) => {
     await page.goto('/en-US/transactions')
     await page

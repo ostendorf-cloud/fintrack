@@ -312,6 +312,7 @@ const (
 	AccountAlreadyInHousehold ProblemCode = "account_already_in_household"
 	AccountConnected          ProblemCode = "account_connected"
 	AccountExists             ProblemCode = "account_exists"
+	AiUnavailable             ProblemCode = "ai_unavailable"
 	ApplicationExists         ProblemCode = "application_exists"
 	ApplicationInUse          ProblemCode = "application_in_use"
 	ApplicationMissing        ProblemCode = "application_missing"
@@ -351,6 +352,8 @@ func (e ProblemCode) Valid() bool {
 	case AccountConnected:
 		return true
 	case AccountExists:
+		return true
+	case AiUnavailable:
 		return true
 	case ApplicationExists:
 		return true
@@ -469,6 +472,21 @@ func (e StatisticsView) Valid() bool {
 	case StatisticsViewHousehold:
 		return true
 	case StatisticsViewPerson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SuggestionSource.
+const (
+	Ai SuggestionSource = "ai"
+)
+
+// Valid indicates whether the value is a known member of the SuggestionSource enum.
+func (e SuggestionSource) Valid() bool {
+	switch e {
+	case Ai:
 		return true
 	default:
 		return false
@@ -637,6 +655,53 @@ type AccountList struct {
 	//
 	// Examples: 01970000-0000-7000-8000-000000000001
 	NextCursor *string `json:"next_cursor"`
+}
+
+// AiSpace The switch of a space.
+type AiSpace struct {
+	// Enabled Whether the model suggests categories for it.
+	//
+	// Examples: true
+	Enabled bool `json:"enabled"`
+
+	// SpaceId The space.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	SpaceId openapi_types.UUID `json:"space_id"`
+}
+
+// AiSpaceInput The switch to set.
+type AiSpaceInput struct {
+	// Enabled On or off.
+	//
+	// Examples: true
+	Enabled bool `json:"enabled"`
+}
+
+// AiStatus The model of the installation and the switches of the own spaces.
+type AiStatus struct {
+	// Available Whether the operator set up a model.
+	//
+	// Examples: true
+	Available bool `json:"available"`
+
+	// DailyTokens The budget of a day for the whole installation, or null without a model.
+	//
+	// Examples: 200000
+	DailyTokens *int `json:"daily_tokens"`
+
+	// Model The name of the model, or null without one.
+	//
+	// Examples: example-model
+	Model *string `json:"model"`
+
+	// Spaces The own spaces.
+	Spaces []AiSpace `json:"spaces"`
+
+	// TokensUsed Tokens of the whole installation today, in UTC.
+	//
+	// Examples: 1200
+	TokensUsed int `json:"tokens_used"`
 }
 
 // AssignmentInput Where an account belongs.
@@ -1224,6 +1289,17 @@ type CategoryRulePreviewInput struct {
 
 // CategorySource manual: set by a person. rule: set by a rule. transfer: recognized as a transfer.
 type CategorySource string
+
+// CategorySuggestion A suggested category. It counts nowhere until a person sets it.
+type CategorySuggestion struct {
+	// CategoryId The suggested category.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	CategoryId openapi_types.UUID `json:"category_id"`
+
+	// Source Who suggested the category.
+	Source SuggestionSource `json:"source"`
+}
 
 // CategoryUpdate The new name.
 type CategoryUpdate struct {
@@ -2103,6 +2179,19 @@ type ExportTransaction struct {
 	// Source Where a transaction comes from: the bank, an imported file or an entry by hand.
 	Source TransactionSource `json:"source"`
 
+	// SuggestedCategoryKey The key of a suggested category of the starting set, or null.
+	//
+	// Examples: living.groceries
+	SuggestedCategoryKey *string `json:"suggested_category_key"`
+
+	// SuggestedCategoryName The name a person gave the suggested category, or null.
+	//
+	// Examples: Garden
+	SuggestedCategoryName *string `json:"suggested_category_name"`
+
+	// SuggestionSource Who suggested it, or null without a waiting suggestion.
+	SuggestionSource *SuggestionSource `json:"suggestion_source"`
+
 	// ValueDate The value date.
 	//
 	// Examples: 2026-01-15
@@ -2923,6 +3012,9 @@ type StatisticsTransactionList struct {
 // StatisticsView Whose figures.
 type StatisticsView string
 
+// SuggestionSource Who suggested the category.
+type SuggestionSource string
+
 // SyncRun The latest sync of a connection.
 type SyncRun struct {
 	// ErrorCode Why it failed: consent_expired, consent_revoked, consent_renewed, bank_rate_limited, bank_unavailable or internal.
@@ -3019,6 +3111,9 @@ type Transaction struct {
 	//
 	// Examples: 01970000-0000-7000-8000-000000000001
 	SpaceId openapi_types.UUID `json:"space_id"`
+
+	// Suggestion A category that waits for a person, or null. Only a transaction that nothing sorted has one.
+	Suggestion *CategorySuggestion `json:"suggestion"`
 
 	// ValueDate The value date.
 	//
@@ -3417,6 +3512,9 @@ type CreateInvitationJSONRequestBody = InvitationInput
 // CreatePushSubscriptionJSONRequestBody defines body for CreatePushSubscription for application/json ContentType.
 type CreatePushSubscriptionJSONRequestBody = PushSubscriptionInput
 
+// SetAiEnabledJSONRequestBody defines body for SetAiEnabled for application/json ContentType.
+type SetAiEnabledJSONRequestBody = AiSpaceInput
+
 // CreateTransactionJSONRequestBody defines body for CreateTransaction for application/json ContentType.
 type CreateTransactionJSONRequestBody = TransactionCreateInput
 
@@ -3461,6 +3559,9 @@ type ServerInterface interface {
 	// UndoImport Undo an import
 	// (DELETE /v1/accounts/{id}/imports/{import_id})
 	UndoImport(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, importId openapi_types.UUID)
+	// GetAiStatus What the model does for the signed-in person
+	// (GET /v1/ai)
+	GetAiStatus(w http.ResponseWriter, r *http.Request)
 	// ListBankApplications The own bank applications
 	// (GET /v1/bank-applications)
 	ListBankApplications(w http.ResponseWriter, r *http.Request, params ListBankApplicationsParams)
@@ -3611,6 +3712,9 @@ type ServerInterface interface {
 	// DeletePushSubscription Switch notifications off for a device
 	// (DELETE /v1/push/subscriptions/{id})
 	DeletePushSubscription(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// SetAiEnabled Switch the suggestions of a space on or off
+	// (PUT /v1/spaces/{id}/ai)
+	SetAiEnabled(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetStatistics The statistics of a month
 	// (GET /v1/statistics)
 	GetStatistics(w http.ResponseWriter, r *http.Request, params GetStatisticsParams)
@@ -3638,6 +3742,9 @@ type ServerInterface interface {
 	// SetTransactionCategory Set the category by hand
 	// (PUT /v1/transactions/{id}/category)
 	SetTransactionCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// DismissCategorySuggestion Dismiss a suggestion
+	// (DELETE /v1/transactions/{id}/category-suggestion)
+	DismissCategorySuggestion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -3972,6 +4079,20 @@ func (siw *ServerInterfaceWrapper) UndoImport(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UndoImport(w, r, id, importId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAiStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetAiStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAiStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5538,6 +5659,32 @@ func (siw *ServerInterfaceWrapper) DeletePushSubscription(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// SetAiEnabled operation middleware
+func (siw *ServerInterfaceWrapper) SetAiEnabled(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAiEnabled(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetStatistics operation middleware
 func (siw *ServerInterfaceWrapper) GetStatistics(w http.ResponseWriter, r *http.Request) {
 
@@ -6015,6 +6162,32 @@ func (siw *ServerInterfaceWrapper) SetTransactionCategory(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// DismissCategorySuggestion operation middleware
+func (siw *ServerInterfaceWrapper) DismissCategorySuggestion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DismissCategorySuggestion(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -6184,6 +6357,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/category-rules/{id}", wrapper.UpdateCategoryRule)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/transactions/{id}/category", wrapper.ResetTransactionCategory)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/transactions/{id}/category", wrapper.SetTransactionCategory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/ai", wrapper.GetAiStatus)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/spaces/{id}/ai", wrapper.SetAiEnabled)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/transactions/{id}/category-suggestion", wrapper.DismissCategorySuggestion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/contracts", wrapper.ListContracts)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/contracts", wrapper.CreateContract)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/contracts/{id}", wrapper.DeleteContract)
@@ -7152,6 +7328,43 @@ func (response UndoImport404ApplicationProblemPlusJSONResponse) VisitUndoImportR
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiStatusRequestObject struct {
+}
+
+type GetAiStatusResponseObject interface {
+	VisitGetAiStatusResponse(w http.ResponseWriter) error
+}
+
+type GetAiStatus200JSONResponse AiStatus
+
+func (response GetAiStatus200JSONResponse) VisitGetAiStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAiStatus401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetAiStatus401ApplicationProblemPlusJSONResponse) VisitGetAiStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -10782,6 +10995,101 @@ func (response DeletePushSubscription404ApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type SetAiEnabledRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *SetAiEnabledJSONRequestBody
+}
+
+type SetAiEnabledResponseObject interface {
+	VisitSetAiEnabledResponse(w http.ResponseWriter) error
+}
+
+type SetAiEnabled200JSONResponse AiSpace
+
+func (response SetAiEnabled200JSONResponse) VisitSetAiEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAiEnabled400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response SetAiEnabled400ApplicationProblemPlusJSONResponse) VisitSetAiEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAiEnabled401ApplicationProblemPlusJSONResponse Problem
+
+func (response SetAiEnabled401ApplicationProblemPlusJSONResponse) VisitSetAiEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAiEnabled403ApplicationProblemPlusJSONResponse Problem
+
+func (response SetAiEnabled403ApplicationProblemPlusJSONResponse) VisitSetAiEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAiEnabled404ApplicationProblemPlusJSONResponse Problem
+
+func (response SetAiEnabled404ApplicationProblemPlusJSONResponse) VisitSetAiEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAiEnabled409ApplicationProblemPlusJSONResponse Problem
+
+func (response SetAiEnabled409ApplicationProblemPlusJSONResponse) VisitSetAiEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetStatisticsRequestObject struct {
 	Params GetStatisticsParams
 }
@@ -11456,6 +11764,66 @@ func (response SetTransactionCategory404ApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type DismissCategorySuggestionRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DismissCategorySuggestionResponseObject interface {
+	VisitDismissCategorySuggestionResponse(w http.ResponseWriter) error
+}
+
+type DismissCategorySuggestion204Response struct {
+}
+
+func (response DismissCategorySuggestion204Response) VisitDismissCategorySuggestionResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DismissCategorySuggestion401ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DismissCategorySuggestion401ApplicationProblemPlusJSONResponse) VisitDismissCategorySuggestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissCategorySuggestion403ApplicationProblemPlusJSONResponse Problem
+
+func (response DismissCategorySuggestion403ApplicationProblemPlusJSONResponse) VisitDismissCategorySuggestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DismissCategorySuggestion404ApplicationProblemPlusJSONResponse Problem
+
+func (response DismissCategorySuggestion404ApplicationProblemPlusJSONResponse) VisitDismissCategorySuggestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListAccounts The accounts
@@ -11491,6 +11859,9 @@ type StrictServerInterface interface {
 	// UndoImport Undo an import
 	// (DELETE /v1/accounts/{id}/imports/{import_id})
 	UndoImport(ctx context.Context, request UndoImportRequestObject) (UndoImportResponseObject, error)
+	// GetAiStatus What the model does for the signed-in person
+	// (GET /v1/ai)
+	GetAiStatus(ctx context.Context, request GetAiStatusRequestObject) (GetAiStatusResponseObject, error)
 	// ListBankApplications The own bank applications
 	// (GET /v1/bank-applications)
 	ListBankApplications(ctx context.Context, request ListBankApplicationsRequestObject) (ListBankApplicationsResponseObject, error)
@@ -11641,6 +12012,9 @@ type StrictServerInterface interface {
 	// DeletePushSubscription Switch notifications off for a device
 	// (DELETE /v1/push/subscriptions/{id})
 	DeletePushSubscription(ctx context.Context, request DeletePushSubscriptionRequestObject) (DeletePushSubscriptionResponseObject, error)
+	// SetAiEnabled Switch the suggestions of a space on or off
+	// (PUT /v1/spaces/{id}/ai)
+	SetAiEnabled(ctx context.Context, request SetAiEnabledRequestObject) (SetAiEnabledResponseObject, error)
 	// GetStatistics The statistics of a month
 	// (GET /v1/statistics)
 	GetStatistics(ctx context.Context, request GetStatisticsRequestObject) (GetStatisticsResponseObject, error)
@@ -11668,6 +12042,9 @@ type StrictServerInterface interface {
 	// SetTransactionCategory Set the category by hand
 	// (PUT /v1/transactions/{id}/category)
 	SetTransactionCategory(ctx context.Context, request SetTransactionCategoryRequestObject) (SetTransactionCategoryResponseObject, error)
+	// DismissCategorySuggestion Dismiss a suggestion
+	// (DELETE /v1/transactions/{id}/category-suggestion)
+	DismissCategorySuggestion(ctx context.Context, request DismissCategorySuggestionRequestObject) (DismissCategorySuggestionResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -12033,6 +12410,30 @@ func (sh *strictHandler) UndoImport(w http.ResponseWriter, r *http.Request, id o
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UndoImportResponseObject); ok {
 		if err := validResponse.VisitUndoImportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAiStatus operation middleware
+func (sh *strictHandler) GetAiStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetAiStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAiStatus(ctx, request.(GetAiStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAiStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAiStatusResponseObject); ok {
+		if err := validResponse.VisitGetAiStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -13425,6 +13826,39 @@ func (sh *strictHandler) DeletePushSubscription(w http.ResponseWriter, r *http.R
 	}
 }
 
+// SetAiEnabled operation middleware
+func (sh *strictHandler) SetAiEnabled(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request SetAiEnabledRequestObject
+
+	request.Id = id
+
+	var body SetAiEnabledJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetAiEnabled(ctx, request.(SetAiEnabledRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetAiEnabled")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetAiEnabledResponseObject); ok {
+		if err := validResponse.VisitSetAiEnabledResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetStatistics operation middleware
 func (sh *strictHandler) GetStatistics(w http.ResponseWriter, r *http.Request, params GetStatisticsParams) {
 	var request GetStatisticsRequestObject
@@ -13671,6 +14105,32 @@ func (sh *strictHandler) SetTransactionCategory(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetTransactionCategoryResponseObject); ok {
 		if err := validResponse.VisitSetTransactionCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DismissCategorySuggestion operation middleware
+func (sh *strictHandler) DismissCategorySuggestion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DismissCategorySuggestionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DismissCategorySuggestion(ctx, request.(DismissCategorySuggestionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DismissCategorySuggestion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DismissCategorySuggestionResponseObject); ok {
+		if err := validResponse.VisitDismissCategorySuggestionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

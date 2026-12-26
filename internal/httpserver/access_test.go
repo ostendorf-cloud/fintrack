@@ -123,6 +123,7 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 		"/v1/bank-applications/": applications.Items[0].Id.String(), "/v1/households/": h.Id.String(), "/v1/invitations/": invitation.Id.String(),
 		"/v1/push/subscriptions/": device.Id.String(),
 		"/v1/categories/":         category.String(), "/v1/category-rules/": rule.String(),
+		"/v1/spaces/": anna.me.PersonalSpaceId.String(),
 	}
 	bodies := map[string]any{
 		"PATCH /v1/accounts/{id}": map[string]any{"name": "x"}, "PUT /v1/accounts/{id}/assignment": map[string]any{"household_id": nil},
@@ -138,6 +139,7 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 		"PUT /v1/transactions/{id}/category":    map[string]any{"category_id": nil},
 		"PUT /v1/contracts/{id}":                terms,
 		"PUT /v1/budgets/{id}":                  map[string]any{"amount": "1", "carry_over": false},
+		"PUT /v1/spaces/{id}/ai":                map[string]any{"enabled": false},
 	}
 	called := 0
 	for _, r := range routes(t) {

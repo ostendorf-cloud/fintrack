@@ -307,3 +307,12 @@ export function useContractSummaryQuery(scope: MaybeRefOrGetter<'person' | 'hous
       ),
   })
 }
+
+/** Whether a model suggests categories, for which spaces, and what it used today. */
+export function useAiQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['ai'],
+    query: async ({ signal }) => body(await $api.GET('/v1/ai', { signal })),
+  })
+}

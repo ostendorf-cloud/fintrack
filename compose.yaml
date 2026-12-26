@@ -39,6 +39,11 @@ x-api-environment: &api-environment
   CASHFLUT_VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
   CASHFLUT_VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
   CASHFLUT_VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+  # No model is asked unless the shell brings one.
+  CASHFLUT_AI_URL: ${AI_URL:-}
+  CASHFLUT_AI_MODEL: ${AI_MODEL:-}
+  CASHFLUT_AI_TOKEN: ${AI_TOKEN:-}
+  CASHFLUT_AI_DAILY_TOKENS: ${AI_DAILY_TOKENS:-}
 
 x-hardening: &hardening
   read_only: true

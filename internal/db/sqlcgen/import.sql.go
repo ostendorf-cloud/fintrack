@@ -325,7 +325,8 @@ UPDATE transactions
 SET matched_key = $1::text, value_date = CAST(CAST($2 AS text) AS date),
     counterparty_name = $3, counterparty_iban = $4, purpose = $5,
     bank_code = $6, merchant_category_code = $7,
-    raw_payload = $8, key_id = $9, updated_at = now()
+    raw_payload = $8, key_id = $9,
+    suggested_category_id = NULL, suggestion_source = NULL, updated_at = now()
 WHERE account_id = $10 AND id = $11
 `
 

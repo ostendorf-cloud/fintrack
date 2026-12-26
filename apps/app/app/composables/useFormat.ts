@@ -43,7 +43,10 @@ export function useFormat() {
   /** The number at a tick of a chart, which the scale of the chart makes. */
   const tick = (value: number) => new Intl.NumberFormat(locale.value, { notation: 'compact' }).format(value)
 
-  return { money, signedMoney, percent, decimal, day, dateTime, country, monthName, tick }
+  /** A whole number, such as a count of tokens. */
+  const count = (value: number) => new Intl.NumberFormat(locale.value).format(value)
+
+  return { count, money, signedMoney, percent, decimal, day, dateTime, country, monthName, tick }
 }
 
 /** The current time, renewed every 15 seconds, so that a limit ends on the screen too. */
