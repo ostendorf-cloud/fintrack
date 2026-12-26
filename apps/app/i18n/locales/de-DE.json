@@ -469,7 +469,7 @@
     },
     "ai": {
       "title": "Vorschläge und Fragen mit KI",
-      "text": "Wähle, womit das Modell arbeitet, das für diese Installation eingerichtet ist. Es schlägt Kategorien für Buchungen vor, die keine Regel sortiert hat, und es beantwortet deine Fragen. Ein Vorschlag zählt erst, wenn du ihn annimmst. Für einen Vorschlag bekommt das Modell den Namen der Gegenseite, den Verwendungszweck, den Betrag, den Branchencode des Händlers und die Namen deiner Kategorien. Für eine Frage bekommt es die Frage, die Namen deiner Kategorien und die Ergebnisse der Abfragen, die es anfordert: Summen, Verträge und gefundene Buchungen mit Name und Verwendungszweck. IBANs, Kartennummern, andere lange Zahlen und Namen von Personen dieser Installation werden vorher entfernt.",
+      "text": "Wähle, womit das Modell arbeitet, das für diese Installation eingerichtet ist. Es schlägt Kategorien für Umsätze vor, die keine Regel sortiert hat, und es beantwortet deine Fragen. Ein Vorschlag zählt erst, wenn du ihn annimmst. Für einen Vorschlag bekommt das Modell den Namen der Gegenseite, den Verwendungszweck, den Betrag, den Branchencode des Händlers und die Namen deiner Kategorien. Für eine Frage bekommt es die Frage, die Namen deiner Kategorien und die Ergebnisse der Abfragen, die es anfordert: Summen, Verträge und gefundene Umsätze mit Name und Verwendungszweck. IBANs, Kartennummern, andere lange Zahlen und Namen von Personen dieser Installation werden vorher entfernt.",
       "model": "Modell: {model}",
       "unconfigured": "Wer diese Installation betreibt, hat kein Modell eingerichtet.",
       "personal": "KI für meinen persönlichen Bereich nutzen",
@@ -1046,7 +1046,7 @@
   },
   "questions": {
     "title": "Fragen",
-    "description": "Frage in eigenen Worten nach deinem Geld. Die Zahlen stammen aus deinen Daten, und jedes Ergebnis führt zu seinen Buchungen.",
+    "description": "Frage in eigenen Worten nach deinem Geld. Die Zahlen stammen aus deinen Daten, und jedes Ergebnis führt zu seinen Umsätzen.",
     "field": "Deine Frage",
     "next": "Eine weitere Frage",
     "example": "Zum Beispiel: Was haben Lebensmittel im Sommer gekostet?",
@@ -1066,7 +1066,7 @@
     "unconfigured": "Wer diese Installation betreibt, hat kein Modell eingerichtet. Deshalb kann keine Frage beantwortet werden.",
     "off": "KI ist für deinen persönlichen Bereich aus, deshalb kannst du nicht fragen. Schalte sie in den Einstellungen ein.",
     "toSettings": "Einstellungen öffnen",
-    "householdOff": "KI ist für deinen Haushalt aus. Antworten lassen die Konten des Haushalts weg, deshalb können die Zahlen von der Statistik abweichen.",
+    "householdOff": "KI ist für deinen Haushalt aus. Antworten lassen die Konten des Haushalts weg, deshalb können die Zahlen von den Auswertungen abweichen.",
     "running": "Die Antwort wird erstellt …",
     "tablesOnly": "Zu dieser Frage gibt es keinen Satz. Die Ergebnisse darunter zeigen die Zahlen.",
     "failed": {
@@ -1079,7 +1079,7 @@
     "delete": {
       "action": "Gespräch löschen",
       "title": "Das Gespräch „{name}“ löschen?",
-      "text": "Seine Fragen und Antworten gehen verloren. Deine Buchungen bleiben.",
+      "text": "Seine Fragen und Antworten gehen verloren. Deine Umsätze bleiben.",
       "confirm": "Gespräch löschen",
       "done": "Das Gespräch ist gelöscht."
     },
@@ -1088,7 +1088,7 @@
         "category_sums": "Summen nach Kategorie",
         "compare_periods": "Zwei Zeiträume im Vergleich",
         "contracts": "Verträge",
-        "search_transactions": "Suche in den Buchungen"
+        "search_transactions": "Suche in den Umsätzen"
       },
       "view": {
         "person": "Meine Zahlen",
@@ -1103,15 +1103,15 @@
       "name": "Kennzahl",
       "amount": "Betrag",
       "before": "Vorher:",
-      "open": "{name}: {amount}. Buchungen anzeigen.",
+      "open": "{name}: {amount}. Umsätze anzeigen.",
       "nothing": "Nichts gefunden.",
       "truncated": "Es gibt mehr, als diese Liste zeigt.",
       "matching": "{count} Zahlung passt. | {count} Zahlungen passen.",
       "spent": "Ausgegeben: {amount}.",
       "received": "Einnahmen: {amount}.",
       "saved": "Gespart: {amount}.",
-      "matchingNote": "Diese Summen zählen alle passenden Zahlungen mit deinen Anteilen und ohne Umbuchungen. Die Buchungen zeigen volle Beträge.",
-      "toTransactions": "Buchungen anzeigen",
+      "matchingNote": "Diese Summen zählen alle passenden Zahlungen mit deinen Anteilen und ohne Umbuchungen. Die Umsätze zeigen volle Beträge.",
+      "toTransactions": "Umsätze anzeigen",
       "toContracts": "Verträge anzeigen"
     }
   }
