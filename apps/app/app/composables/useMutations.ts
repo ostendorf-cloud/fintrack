@@ -458,7 +458,8 @@ export function useMutations() {
         params: { path: { id: input.id, transaction_id: input.transactionId } },
       })
     },
-    onSettled: refreshLinks,
+    // Awaited: the page of the project moves the focus once the row is gone.
+    onSettled: () => reread('projects', 'transactions'),
   })
   const changeProjectSelection = useMutation({
     mutation: async (input: { id: string; action: 'add' | 'remove'; ids: string[] }) => {

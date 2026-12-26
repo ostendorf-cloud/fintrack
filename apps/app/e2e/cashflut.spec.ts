@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
-import type { APIRequestContext, Page } from '@playwright/test'
+import type { APIRequestContext, Page, Route } from '@playwright/test'
 import { apiOrigin, expect, expectAccessible, expectNoSidewaysScroll, signIn, test } from './fixtures'
 
 const joint = '01970000-0000-7000-8000-000000000103'
@@ -1135,12 +1135,45 @@ test.describe('signed in', () => {
     await expect(rows).toHaveCount(1)
     await expect(page.getByRole('heading', { name: 'By category, EUR' })).toBeVisible()
     await expectAccessible(page)
-    await page.getByRole('button', { name: /^Take out/ }).click()
+    await page.getByRole('button', { name: /^Take out/ }).press('Enter')
     await expect(page.getByText('Nothing spent yet.')).toBeVisible()
+    await expect(page.getByRole('heading', { level: 2, name: 'Transactions', exact: true })).toBeFocused()
 
-    await page.getByRole('button', { name: 'Close', exact: true }).click()
-    await expect(page.getByRole('button', { name: 'Reopen' })).toBeVisible()
+    await page.getByRole('button', { name: 'Close', exact: true }).press('Enter')
+    await expect(page.getByRole('button', { name: 'Reopen' })).toBeFocused()
     await expect(page.getByRole('link', { name: 'Choose transactions' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'Reopen' }).press('Enter')
+    await expect(page.getByRole('button', { name: 'Close', exact: true })).toBeFocused()
+  })
+
+  test('moves the focus to the next row after taking one out', async ({ page }) => {
+    await page.goto('/en-US/transactions')
+    for (const nth of [0, 1]) {
+      await page
+        .getByRole('button', { name: /^Add to project/ })
+        .nth(nth)
+        .click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Your project').selectOption({ label: 'Summer trip' })
+      await dialog.getByRole('button', { name: 'Save' }).click()
+      await expect(dialog).toHaveCount(0)
+    }
+    await page.goto('/en-US/projects/01970000-0000-7000-8000-000000000800')
+    const rows = page.getByRole('list', { name: 'Booked' }).getByRole('listitem')
+    await expect(rows).toHaveCount(3)
+    await rows
+      .first()
+      .getByRole('button', { name: /^Take out/ })
+      .press('Enter')
+    await expect(rows).toHaveCount(2)
+    await expect(rows.first()).toBeFocused()
+    // The last row has no next one, so the one before it takes the focus.
+    await rows
+      .last()
+      .getByRole('button', { name: /^Take out/ })
+      .press('Enter')
+    await expect(rows).toHaveCount(1)
+    await expect(rows.first()).toBeFocused()
   })
 
   test('adds and takes out several shown transactions at once', async ({ page }) => {
@@ -1156,12 +1189,91 @@ test.describe('signed in', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Kitchen' })).toContainText(
       'not from a household account',
     )
+    await expect(page.getByRole('checkbox', { name: 'Select all shown (50)' })).toBeFocused()
 
     await page.getByRole('checkbox', { name: 'Select all shown (50)' }).check()
     await page.getByRole('button', { name: 'Take out of project' }).click()
     await dialog.getByLabel('Project').selectOption({ label: 'Home: Kitchen' })
     await dialog.getByRole('button', { name: 'Take out', exact: true }).click()
     await expect(page.getByRole('status').filter({ hasText: 'taken out of Kitchen' })).toBeVisible()
+  })
+
+  test.describe('with a selection above one request', () => {
+    test.use({ allowStatuses: [401, 409, 500] })
+
+    const kitchen = '01970000-0000-7000-8000-000000000801'
+    const cors = () => ({
+      'Access-Control-Allow-Origin': process.env.E2E_APP_ORIGIN!,
+      'Access-Control-Allow-Credentials': 'true',
+    })
+
+    // 150 rows, so that a save takes two requests. The first one stores 100, and `second` answers the
+    // next one. Rows to take out start with their first 100 in the project.
+    async function selectAll(page: Page, action: 'add' | 'remove', second: (route: Route) => Promise<void>) {
+      let requests = 0
+      await page.route('**/v1/transactions?*', async (route) => {
+        const response = await route.fetch()
+        const body = await response.json()
+        const items = Array.from({ length: 150 }, (_, n) => ({
+          ...body.items[0],
+          id: `01970000-0000-7000-9000-${String(n).padStart(12, '0')}`,
+          project_ids: action === 'remove' && requests === 0 && n < 100 ? [kitchen] : [],
+        }))
+        await route.fulfill({ response, json: { items, next_cursor: null } })
+      })
+      await page.route(`**/v1/projects/*/${action}-transactions`, async (route) => {
+        requests++
+        if (requests === 2) return second(route)
+        const changed = (route.request().postDataJSON().transaction_ids as string[]).length
+        await route.fulfill({ headers: cors(), json: { changed, moved: 0, skipped: [] } })
+      })
+      await page.goto('/en-US/transactions')
+      await page.getByRole('checkbox', { name: 'Select all shown (150)' }).check()
+      const title = action === 'add' ? 'Add to project' : 'Take out of project'
+      await page.getByRole('button', { name: title, exact: true }).click()
+    }
+
+    const fail = (status: number, code: string) => (route: Route) =>
+      route.fulfill({ status, headers: cors(), json: { title: 'x', status, code } })
+
+    test('reports what is stored when the project was closed meanwhile', async ({ page }) => {
+      await selectAll(page, 'add', async (route) => {
+        await page.request.post(`${apiOrigin}/v1/projects/${kitchen}/close`)
+        await fail(409, 'project_closed')(route)
+      })
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Project').selectOption({ label: 'Home: Kitchen' })
+      const reread = page.waitForResponse((response) => response.url().endsWith('/v1/projects?limit=200'))
+      await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+      await reread
+      await expect(dialog.getByRole('alert')).toBeVisible()
+      await expect(dialog.getByLabel('Project')).toHaveValue(kitchen)
+      await dialog.getByRole('button', { name: 'Cancel' }).click()
+      await expect(page.getByText('100 transactions added to Kitchen.')).toBeVisible()
+    })
+
+    test('reports what is stored when another project is chosen', async ({ page }) => {
+      await selectAll(page, 'add', fail(500, 'internal'))
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Project').selectOption({ label: 'Home: Kitchen' })
+      await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+      await expect(dialog.getByRole('alert')).toBeVisible()
+      await dialog.getByLabel('Project').selectOption({ label: 'Summer trip' })
+      await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+      await expect(page.getByText('100 transactions added to Kitchen.')).toBeVisible()
+      await expect(page.getByText('150 transactions added to Summer trip.')).toBeVisible()
+    })
+
+    test('takes out the rest when no row of it is in the project', async ({ page }) => {
+      await selectAll(page, 'remove', fail(500, 'internal'))
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Project').selectOption({ label: 'Home: Kitchen' })
+      await dialog.getByRole('button', { name: 'Take out', exact: true }).click()
+      await expect(dialog.getByRole('alert')).toBeVisible()
+      await expect(dialog.getByLabel('Project')).toHaveValue(kitchen)
+      await dialog.getByRole('button', { name: 'Take out', exact: true }).click()
+      await expect(page.getByText('150 transactions taken out of Kitchen.')).toBeVisible()
+    })
   })
 
   test('offers to create a project when there is none', async ({ page, request }) => {

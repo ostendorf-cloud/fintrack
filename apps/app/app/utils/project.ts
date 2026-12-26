@@ -11,6 +11,14 @@ type SelectionResult = Schemas['ProjectSelectionResult']
 /** The most transactions that one request adds or takes out. */
 export const selectionLimit = 100
 
+/** What a save of several transactions stored in one project. */
+export interface SelectionReport {
+  action: 'add' | 'remove'
+  /** The name of the project. */
+  project: string
+  result: SelectionResult
+}
+
 /** The fields of the form of a project, as the person typed them. */
 export interface ProjectForm {
   name: string

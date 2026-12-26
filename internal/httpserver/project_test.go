@@ -397,6 +397,16 @@ func TestProjectsOfAHousehold(t *testing.T) {
 		t.Errorf("of anna %v", got)
 	}
 	ben.refused(http.MethodGet, projectPath(annas.Id, ""), nil, 404, "not_found")
+	// The list of one space holds its projects only, with their sums.
+	for _, c := range []struct {
+		space, project uuid.UUID
+		spent          string
+	}{{anna.me.PersonalSpaceId, annas.Id, "15.0000"}, {h.Id, home.Id, "30.0000"}} {
+		got := anna.projects("?space_id=" + c.space.String())
+		if len(got) != 1 || got[0].Id != c.project || spentOf(got[0])["EUR"] != c.spent {
+			t.Errorf("projects of the space %s: %+v", c.space, got)
+		}
+	}
 	// A budget of a category does not change with a project.
 	if got := anna.budgets(""); len(got) != 1 || got[0].Spent != "30.0000" && got[0].Spent != "30.00" {
 		t.Errorf("budget %+v", got)

@@ -63,14 +63,33 @@ async function run(action: () => Promise<unknown>, done: string) {
   try {
     await action()
     notify.success(t(done))
+    return true
   } catch (error) {
     notify.failure(error)
+    return false
   }
 }
-const close = () => run(() => closeProject.mutateAsync(id.value), 'projects.closing.done')
-const reopen = () => run(() => reopenProject.mutateAsync(id.value), 'projects.reopening.done')
-const takeOut = (transactionId: string) =>
-  run(() => removeProjectTransaction.mutateAsync({ id: id.value, transactionId }), 'projects.taken')
+// A button that was used is gone afterwards, so the focus moves on: Close and Reopen replace each
+// other, and a row that was taken out gives it to the next one.
+async function toggle(action: () => Promise<unknown>, done: string) {
+  if (!(await run(action, done))) return
+  await nextTick()
+  document.querySelector<HTMLElement>('#main [data-closing]')?.focus()
+}
+const close = () => toggle(() => closeProject.mutateAsync(id.value), 'projects.closing.done')
+const reopen = () => toggle(() => reopenProject.mutateAsync(id.value), 'projects.reopening.done')
+
+const list = useTemplateRef<{ focusRow: (id: string) => void }>('list')
+const heading = useTemplateRef('heading')
+async function takeOut(transactionId: string) {
+  const index = rows.value.findIndex((row) => row.id === transactionId)
+  const action = () => removeProjectTransaction.mutateAsync({ id: id.value, transactionId })
+  if (!(await run(action, 'projects.taken'))) return
+  await nextTick()
+  const next = rows.value[index] ?? rows.value[index - 1]
+  if (next) list.value?.focusRow(next.id)
+  else heading.value?.focus()
+}
 
 const changeOpen = ref(false)
 const deleteOpen = ref(false)
@@ -111,10 +130,12 @@ async function remove() {
         <UiButton v-if="open" class="max-md:h-11" @click="changeOpen = true">
           {{ t('projects.change') }}
         </UiButton>
-        <UiButton v-if="open" variant="outline" class="max-md:h-11" @click="close">
+        <UiButton v-if="open" data-closing variant="outline" class="max-md:h-11" @click="close">
           {{ t('projects.closing.action') }}
         </UiButton>
-        <UiButton v-else class="max-md:h-11" @click="reopen">{{ t('projects.reopening.action') }}</UiButton>
+        <UiButton v-else data-closing class="max-md:h-11" @click="reopen">
+          {{ t('projects.reopening.action') }}
+        </UiButton>
         <UiButton variant="outline" class="max-md:h-11" @click="deleteOpen = true">
           {{ t('projects.delete.action') }}
         </UiButton>
@@ -158,7 +179,14 @@ async function remove() {
 
       <section aria-labelledby="project-transactions" class="flex flex-col gap-3">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="project-transactions" class="font-semibold">{{ t('transactions.title') }}</h2>
+          <h2
+            id="project-transactions"
+            ref="heading"
+            tabindex="-1"
+            class="rounded-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {{ t('transactions.title') }}
+          </h2>
           <NuxtLink
             v-if="open"
             :to="toTransactions"
@@ -181,6 +209,7 @@ async function remove() {
         </div>
         <TransactionRows
           v-else-if="rows.length > 0"
+          ref="list"
           :items="rows"
           :label="t('transactions.booked')"
           :more="transactions.hasNextPage.value"

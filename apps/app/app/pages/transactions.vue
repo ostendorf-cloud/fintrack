@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Elastic-2.0 -->
 <script setup lang="ts">
-import type { Schemas, Transaction } from '@cashflut/api-client'
-import { skipReasonKey } from '~/utils/project'
+import type { Transaction } from '@cashflut/api-client'
+import { skipReasonKey, type SelectionReport } from '~/utils/project'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -116,16 +116,23 @@ function startSelection(chosen: 'add' | 'remove') {
   action.value = chosen
   selectionOpen.value = true
 }
-const report = ref<{ action: 'add' | 'remove'; project: string; result: Schemas['ProjectSelectionResult'] }>()
-function finished(result: Schemas['ProjectSelectionResult'], project: string) {
-  report.value = { action: action.value, project, result }
+const reports = ref<SelectionReport[]>([])
+function finished(stored: SelectionReport[]) {
+  reports.value = stored
   selected.value = []
+}
+// A report ends the selection, and the button that opened the dialog is gone with it.
+function focusAfterSelection(event: Event) {
+  if (selection.value.length > 0) return
+  event.preventDefault()
+  const target = document.querySelector<HTMLElement>('#main [data-select-all]')
+  ;(target ?? document.querySelector<HTMLElement>('#main h1'))?.focus()
 }
 watch(
   () => JSON.stringify(filters.value),
   () => {
     selected.value = []
-    report.value = undefined
+    reports.value = []
   },
 )
 
@@ -198,29 +205,35 @@ function reset() {
     <section v-if="rows.length > 0" class="flex flex-col gap-3">
       <h2 v-if="hasPending" class="font-semibold">{{ t('transactions.booked') }}</h2>
       <div role="status">
-        <UiAlert v-if="report">
+        <UiAlert v-if="reports.length > 0">
           <UiAlertDescription>
-            <p>
-              {{
-                t(
-                  `projects.selection.${report.action}.done`,
-                  { count: report.result.changed, name: report.project },
-                  report.result.changed,
-                )
-              }}
-            </p>
-            <p v-if="report.result.moved > 0">
-              {{ t('projects.selection.moved', { count: report.result.moved }, report.result.moved) }}
-            </p>
-            <p v-for="item in report.result.skipped" :key="item.reason">
-              {{ t(skipReasonKey(item.reason), { count: item.count }, item.count) }}
-            </p>
+            <template v-for="(report, index) in reports" :key="index">
+              <p>
+                {{
+                  t(
+                    `projects.selection.${report.action}.done`,
+                    { count: report.result.changed, name: report.project },
+                    report.result.changed,
+                  )
+                }}
+              </p>
+              <p v-if="report.result.moved > 0">
+                {{ t('projects.selection.moved', { count: report.result.moved }, report.result.moved) }}
+              </p>
+              <p v-for="item in report.result.skipped" :key="item.reason">
+                {{ t(skipReasonKey(item.reason), { count: item.count }, item.count) }}
+              </p>
+            </template>
           </UiAlertDescription>
         </UiAlert>
       </div>
       <div v-if="selectable" class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <label class="flex min-h-6 items-center gap-2 text-sm max-md:min-h-11">
-          <UiCheckbox :model-value="allSelected" @update:model-value="selectAll($event === true)" />
+          <UiCheckbox
+            data-select-all
+            :model-value="allSelected"
+            @update:model-value="selectAll($event === true)"
+          />
           {{ t('projects.selection.all', { count: rows.length }, rows.length) }}
         </label>
         <template v-if="selection.length > 0">
@@ -263,6 +276,7 @@ function reset() {
         :action="action"
         :transactions="selection"
         @done="finished"
+        @close-auto-focus="focusAfterSelection"
       />
     </template>
   </ViewFrame>

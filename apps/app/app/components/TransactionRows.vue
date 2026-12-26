@@ -87,6 +87,9 @@ async function focusAfterChoice(id: string) {
     document.querySelector<HTMLElement>('#main h1')
   target?.focus()
 }
+
+// For a page whose button of a row takes that row off the list.
+defineExpose({ focusRow: (id: string) => rows.get(id)?.focus() })
 </script>
 
 <template>
