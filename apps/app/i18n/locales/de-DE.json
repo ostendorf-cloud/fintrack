@@ -17,7 +17,8 @@
     "settings": "Einstellungen",
     "categories": "Kategorien",
     "rules": "Regeln",
-    "contracts": "Verträge"
+    "contracts": "Verträge",
+    "budgets": "Budgets"
   },
   "userMenu": {
     "label": "Dein Menü öffnen",
@@ -511,7 +512,8 @@
       "importTooManyRows": "Die Datei hat mehr als 10.000 Zeilen. Exportiere bei deiner Bank einen kürzeren Zeitraum.",
       "categoryInUse": "Umsätze oder Regeln benutzen diese Kategorie. Wähle eine Kategorie, die übernimmt.",
       "categoryFixed": "Umbuchungen und Beiträge haben keine Unterkategorien und lassen sich nicht löschen.",
-      "limitReached": "Ein Bereich fasst höchstens 200 Kategorien, 200 Regeln und 200 Verträge. Lösche zuerst etwas davon."
+      "limitReached": "Ein Bereich fasst höchstens 200 Kategorien, 200 Regeln, 200 Verträge und 100 Budgets. Lösche zuerst etwas davon.",
+      "budgetExists": "Diese Kategorie hat für Zeitraum und Währung schon ein Budget. Ändere das vorhandene."
     }
   },
   "categoryName": {
@@ -674,8 +676,8 @@
       "action": "Löschen",
       "confirm": "Kategorie löschen",
       "title": "Die Kategorie {name} löschen?",
-      "text": "Die Kategorie verschwindet aus diesem Bereich.",
-      "textWithChildren": "Die Kategorie und ihre Unterkategorien verschwinden aus diesem Bereich.",
+      "text": "Die Kategorie verschwindet aus diesem Bereich. Auch ihre Budgets werden gelöscht.",
+      "textWithChildren": "Die Kategorie und ihre Unterkategorien verschwinden aus diesem Bereich. Auch ihre Budgets werden gelöscht.",
       "replacement": "Kategorie, die übernimmt",
       "none": "Keine",
       "hint": "Umsätze und Regeln ziehen dorthin um. Nötig, wenn die Kategorie benutzt wird.",
@@ -951,6 +953,71 @@
       "dueTooOld": "Gib ein Datum ein, das höchstens 10 Jahre zurückliegt.",
       "endNeeded": "Ein Vertrag, der sich selbst verlängert, braucht ein Enddatum.",
       "renewal": "Gib eine ganze Zahl von 1 bis 120 ein."
+    }
+  },
+  "budgets": {
+    "title": "Budgets",
+    "description": "Lege je Ausgabenkategorie ein Limit fest und sieh, was davon ausgegeben ist. Knapp ist ein Budget, das voraussichtlich über dem Verfügbaren endet.",
+    "create": "Budget anlegen",
+    "space": "Budgets von",
+    "empty": {
+      "title": "Noch kein Budget",
+      "text": "Ein Budget ist das Limit einer Ausgabenkategorie je Monat oder Jahr."
+    },
+    "section": {
+      "monthly": "Dieser Monat",
+      "yearly": "Dieses Jahr"
+    },
+    "period": {
+      "monthly": "Monatlich",
+      "yearly": "Jährlich"
+    },
+    "state": {
+      "ok": "Im Rahmen",
+      "tight": "Knapp",
+      "over": "Überschritten"
+    },
+    "spentOf": "ausgegeben von {amount}",
+    "left": "{amount} übrig",
+    "overBy": "{amount} darüber",
+    "carried": "Darin {amount} Übertrag aus früheren Monaten.",
+    "expected": {
+      "monthly": "Voraussichtlich bis Monatsende: {amount}",
+      "yearly": "Voraussichtlich bis Jahresende: {amount}"
+    },
+    "noExpectation": {
+      "monthly": "Noch keine Prognose. Dafür sind 3 volle Monate an Umsätzen nötig.",
+      "yearly": "Noch keine Prognose. Dafür müssen die Umsätze bis zum heutigen Tag des Vorjahres zurückreichen."
+    },
+    "open": "{name}: {amount} ausgegeben. Umsätze zeigen.",
+    "change": "Ändern",
+    "field": {
+      "category": "Kategorie",
+      "period": "Zeitraum",
+      "amount": "Limit",
+      "currency": "Währung",
+      "currencyHint": "Drei Buchstaben, zum Beispiel EUR. Nur Ausgaben in dieser Währung zählen.",
+      "carryOver": "Rest übertragen",
+      "carryOverHint": "Was übrig bleibt, kommt zum nächsten Monat dazu. Was über dem Limit liegt, wird nicht abgezogen."
+    },
+    "dialog": {
+      "chooseCategory": "Kategorie wählen",
+      "editTitle": "Budget für {name} ändern",
+      "createText": "Wähle eine Ausgabenkategorie und wie viel du höchstens dafür ausgeben willst.",
+      "editText": "Das neue Limit gilt ab dem laufenden Zeitraum.",
+      "saved": "Das Budget ist gespeichert."
+    },
+    "error": {
+      "category": "Wähle eine Kategorie.",
+      "amount": "Gib einen Betrag über null ein.",
+      "currency": "Gib drei Buchstaben ein, zum Beispiel EUR."
+    },
+    "delete": {
+      "action": "Löschen",
+      "title": "Das Budget für {name} löschen?",
+      "text": "Limit und Übertrag gehen verloren. Deine Umsätze bleiben.",
+      "confirm": "Budget löschen",
+      "done": "Das Budget ist gelöscht."
     }
   }
 }

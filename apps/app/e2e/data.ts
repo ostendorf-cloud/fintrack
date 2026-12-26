@@ -24,6 +24,7 @@ export interface State {
   connections: Schemas['BankConnection'][]
   imports: (Schemas['Import'] & { account_id: string })[]
   categories: Schemas['Category'][]
+  budgets: Schemas['Budget'][]
   rules: Schemas['CategoryRule'][]
   contracts: Schemas['Contract'][]
   suggestions: Schemas['ContractSuggestion'][]
@@ -135,6 +136,30 @@ const parties = [
   ['Public Library', 'Annual fee', '-20.00'],
 ] as const
 
+// A budget of this month with its figures, one for each state the page shows.
+function budget(
+  now: number,
+  values: Pick<Schemas['Budget'], 'id' | 'space_id' | 'category_id'> & Partial<Schemas['Budget']>,
+): Schemas['Budget'] {
+  const month = day(now, 0).slice(0, 7)
+  return {
+    category_ids: [values.category_id],
+    period: 'monthly',
+    currency: 'EUR',
+    amount: '300.00',
+    carry_over: false,
+    carried: '0.00',
+    available: '300.00',
+    spent: '120.00',
+    left: '180.00',
+    expected: '250.00',
+    state: 'ok',
+    from: month,
+    to: month,
+    ...values,
+  }
+}
+
 export function seed(now: number): State {
   const accounts = [
     account(now, { id: id(101), name: 'Everyday account', kind: 'current' }, '2431.18'),
@@ -233,6 +258,52 @@ export function seed(now: number): State {
       purpose,
     })),
     categories: [...categoriesOf(personalSpace.id), ...categoriesOf(householdSpace.id)],
+    budgets: [
+      budget(now, {
+        id: id(600),
+        space_id: personalSpace.id,
+        category_id: categoryId(personalSpace.id, 3),
+        category_ids: [categoryId(personalSpace.id, 3), categoryId(householdSpace.id, 3)],
+        carry_over: true,
+        carried: '20.00',
+        available: '320.00',
+        left: '200.00',
+      }),
+      budget(now, {
+        id: id(601),
+        space_id: personalSpace.id,
+        category_id: categoryId(personalSpace.id, 4),
+        amount: '100.00',
+        available: '100.00',
+        spent: '80.00',
+        left: '20.00',
+        expected: '130.00',
+        state: 'tight',
+      }),
+      budget(now, {
+        id: id(602),
+        space_id: personalSpace.id,
+        category_id: categoryId(personalSpace.id, 5),
+        period: 'yearly',
+        amount: '50.00',
+        available: '50.00',
+        spent: '62.50',
+        left: '-12.50',
+        expected: null,
+        state: 'over',
+        from: `${day(now, 0).slice(0, 4)}-01`,
+      }),
+      budget(now, {
+        id: id(603),
+        space_id: householdSpace.id,
+        category_id: categoryId(householdSpace.id, 2),
+        amount: '900.00',
+        available: '900.00',
+        spent: '410.00',
+        left: '490.00',
+        expected: '860.00',
+      }),
+    ],
     rules: [
       {
         id: id(70),

@@ -705,6 +705,91 @@ test.describe('signed in', () => {
     await expect(page.getByRole('dialog')).toBeVisible()
   })
 
+  test('shows the budgets and opens the list behind what is spent', async ({ page }) => {
+    await page.goto('/en-US/budgets')
+    const month = page.getByRole('region', { name: 'This month' })
+    await expect(month.getByRole('listitem')).toHaveCount(2)
+    const groceries = month.getByRole('listitem').filter({ hasText: 'Groceries' })
+    await expect(groceries).toContainText('On track')
+    await expect(groceries).toContainText('€200.00 left')
+    await expect(groceries).toContainText('Includes €20.00 carried over')
+    await expect(groceries).toContainText('Expected by the end of the month: €250.00')
+    await expect(month).toContainText('Tight')
+    const year = page.getByRole('region', { name: 'This year' })
+    await expect(year).toContainText('Over budget')
+    await expect(year).toContainText('€12.50 over')
+    await expect(year).toContainText('No expected end yet')
+    await expectAccessible(page)
+
+    await groceries.getByRole('link', { name: /€120.00 spent/ }).click()
+    await expect(page).toHaveURL(/\/statistics\/transactions\?.*view=person/)
+    await expect(page).toHaveURL(/category_id=.+&category_id=/)
+    await expect(page).toHaveURL(/figure=spending/)
+  })
+
+  test('switches to the budgets of the household', async ({ page }) => {
+    await page.goto('/en-US/budgets')
+    await page.getByLabel('Budgets of').selectOption({ label: 'Home' })
+    await expect(page.getByRole('listitem').filter({ hasText: '€490.00 left' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'This year' })).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByRole('link', { name: /€410.00 spent/ })).toHaveAttribute('href', /view=household/)
+  })
+
+  test('adds, changes and deletes a budget', async ({ page, request }) => {
+    await page.goto('/en-US/budgets')
+    await page.getByRole('button', { name: 'Create budget' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: 'Create budget' }).click()
+    await expect(dialog.getByText('Choose a category.')).toBeVisible()
+    await expect(dialog.getByLabel('Currency')).toHaveValue('EUR')
+    await expectAccessible(page)
+    await dialog.getByLabel('Category').selectOption({ label: 'Living' })
+    await dialog.getByLabel('Limit').fill('750')
+    await dialog.getByLabel('Carry over what is left').check()
+    await dialog.getByRole('button', { name: 'Create budget' }).click()
+    await expect(dialog).toBeHidden()
+    expect(await sent(request)).toMatchObject({ amount: '750', period: 'monthly', carry_over: true })
+    const item = page
+      .getByRole('listitem')
+      .filter({ has: page.getByRole('heading', { name: 'Living', exact: true }) })
+    await expect(item).toContainText('€750.00 left')
+
+    await page.getByRole('button', { name: 'Change Living', exact: true }).click()
+    await expect(dialog.getByLabel('Category')).toHaveCount(0)
+    await dialog.getByLabel('Limit').fill('800')
+    await dialog.getByLabel('Carry over what is left').uncheck()
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(dialog).toBeHidden()
+    expect(await sent(request)).toEqual({ amount: '800', carry_over: false })
+
+    await page.getByRole('button', { name: 'Delete Living', exact: true }).click()
+    const ask = page.getByRole('alertdialog')
+    await expect(ask).toContainText('Your transactions stay.')
+    await ask.getByRole('button', { name: 'Delete budget' }).click()
+    await expect(item).toHaveCount(0)
+  })
+
+  test('offers to create a budget when there is none', async ({ page, request }) => {
+    await mock(request, 'empty')
+    await page.goto('/en-US/budgets')
+    await expect(page.getByText('No budget yet')).toBeVisible()
+    await expectAccessible(page)
+  })
+
+  test.describe('when the budgets do not load', () => {
+    test.use({ allowStatuses: [401, 500] })
+    test('offers to try again', async ({ page, request }) => {
+      await mock(request, 'fail')
+      await page.goto('/en-US/budgets')
+      const retry = page.getByRole('button', { name: 'Try again' })
+      await expect(retry).toBeVisible()
+      await mock(request, 'recover')
+      await retry.click()
+      await expect(page.getByRole('heading', { level: 2, name: 'This month' })).toBeVisible()
+    })
+  })
+
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 360, height: 800 } })
     for (const locale of ['en-US', 'de-DE']) {
@@ -719,6 +804,7 @@ test.describe('signed in', () => {
           '/statistics?view=household&compare=average',
           '/statistics/transactions?currency=EUR&figure=spending',
           '/contracts',
+          '/budgets',
           '/categories',
           '/rules',
           '/household',
@@ -731,7 +817,7 @@ test.describe('signed in', () => {
           await expect(page.locator('[aria-busy="true"]')).toHaveCount(0)
           await expectNoSidewaysScroll(page)
         }
-        for (const path of ['/contracts', '/categories', '/rules', '/bank-access']) {
+        for (const path of ['/contracts', '/budgets', '/categories', '/rules', '/bank-access']) {
           await page.goto(`/${locale}${path}`)
           await expect(
             page.getByRole('heading', { level: path === '/bank-access' ? 3 : 2 }).first(),

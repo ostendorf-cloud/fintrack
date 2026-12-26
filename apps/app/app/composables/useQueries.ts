@@ -103,6 +103,18 @@ export function useCategoriesQuery() {
   })
 }
 
+/** The budgets of every space of the person with what is spent of them. */
+export function useBudgetsQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['budgets'],
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(await $api.GET('/v1/budgets', { params: { query: { limit, cursor } }, signal })),
+      ),
+  })
+}
+
 /** The rules of every space of the person, in the order they apply. */
 export function useRulesQuery() {
   const { $api } = useNuxtApp()

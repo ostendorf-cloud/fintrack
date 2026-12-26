@@ -17,7 +17,8 @@
     "settings": "Settings",
     "categories": "Categories",
     "rules": "Rules",
-    "contracts": "Contracts"
+    "contracts": "Contracts",
+    "budgets": "Budgets"
   },
   "userMenu": {
     "label": "Open your menu",
@@ -511,7 +512,8 @@
       "importTooManyRows": "The file has more than 10,000 rows. Export a shorter period from your bank.",
       "categoryInUse": "Transactions or rules use this category. Choose a category that takes over.",
       "categoryFixed": "Transfers and contributions have no subcategories and cannot be deleted.",
-      "limitReached": "An area holds at most 200 categories, 200 rules and 200 contracts. Delete one first."
+      "limitReached": "An area holds at most 200 categories, 200 rules, 200 contracts and 100 budgets. Delete one first.",
+      "budgetExists": "This category already has a budget for this period and currency. Change that one."
     }
   },
   "categoryName": {
@@ -674,8 +676,8 @@
       "action": "Delete",
       "confirm": "Delete category",
       "title": "Delete the category {name}?",
-      "text": "The category is gone for this area.",
-      "textWithChildren": "The category and its subcategories are gone for this area.",
+      "text": "The category is gone for this area. Its budgets are deleted too.",
+      "textWithChildren": "The category and its subcategories are gone for this area. Its budgets are deleted too.",
       "replacement": "Category that takes over",
       "none": "None",
       "hint": "Its transactions and rules move there. Needed when the category is in use.",
@@ -951,6 +953,71 @@
       "dueTooOld": "Enter a date no more than 10 years ago.",
       "endNeeded": "A contract that renews by itself needs an end date.",
       "renewal": "Enter a whole number from 1 to 120."
+    }
+  },
+  "budgets": {
+    "title": "Budgets",
+    "description": "Set a limit per spending category and see what of it is spent. A tight budget is expected to end above what is available.",
+    "create": "Create budget",
+    "space": "Budgets of",
+    "empty": {
+      "title": "No budget yet",
+      "text": "A budget is the limit of a spending category per month or year."
+    },
+    "section": {
+      "monthly": "This month",
+      "yearly": "This year"
+    },
+    "period": {
+      "monthly": "Monthly",
+      "yearly": "Yearly"
+    },
+    "state": {
+      "ok": "On track",
+      "tight": "Tight",
+      "over": "Over budget"
+    },
+    "spentOf": "spent of {amount}",
+    "left": "{amount} left",
+    "overBy": "{amount} over",
+    "carried": "Includes {amount} carried over from earlier months.",
+    "expected": {
+      "monthly": "Expected by the end of the month: {amount}",
+      "yearly": "Expected by the end of the year: {amount}"
+    },
+    "noExpectation": {
+      "monthly": "No expected end yet. It needs 3 full months of history.",
+      "yearly": "No expected end yet. It needs history that reaches back to this day last year."
+    },
+    "open": "{name}: {amount} spent. Show the transactions.",
+    "change": "Change",
+    "field": {
+      "category": "Category",
+      "period": "Period",
+      "amount": "Limit",
+      "currency": "Currency",
+      "currencyHint": "Three letters, for example EUR. Only spending in this currency counts.",
+      "carryOver": "Carry over what is left",
+      "carryOverHint": "Adds an unused rest to the next month. Spending above the limit is not taken off."
+    },
+    "dialog": {
+      "chooseCategory": "Choose a category",
+      "editTitle": "Change the budget for {name}",
+      "createText": "Choose a spending category and how much you want to spend on it at most.",
+      "editText": "The new limit applies from the running period on.",
+      "saved": "The budget is saved."
+    },
+    "error": {
+      "category": "Choose a category.",
+      "amount": "Enter an amount above zero.",
+      "currency": "Enter three letters, for example EUR."
+    },
+    "delete": {
+      "action": "Delete",
+      "title": "Delete the budget for {name}?",
+      "text": "Its limit and its carried rest are lost. Your transactions stay.",
+      "confirm": "Delete budget",
+      "done": "The budget is deleted."
     }
   }
 }
