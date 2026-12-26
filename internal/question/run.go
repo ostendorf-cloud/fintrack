@@ -34,6 +34,22 @@ type refusal string
 
 func (r refusal) Error() string { return string(r) }
 
+// errGone ends a run whose question was deleted or given up: nothing more is read, sent or stored.
+var errGone = errors.New("the question does not run any more")
+
+// stillRuns returns errGone when the question of the run is not running. Deleting a conversation,
+// leaving a household and deleting the account all remove it.
+func (r *run) stillRuns(ctx context.Context, q *sqlcgen.Queries) error {
+	ok, err := q.QuestionRuns(ctx, sqlcgen.QuestionRunsParams{ID: r.question.ID, UserID: r.userID})
+	if err != nil {
+		return fmt.Errorf("find the question: %w", err)
+	}
+	if !ok {
+		return errGone
+	}
+	return nil
+}
+
 // run is the work on one question.
 type run struct {
 	s                    *Service
@@ -58,6 +74,8 @@ func (s *Service) answer(userID, conversation uuid.UUID, asked Question) {
 	code := ""
 	var refused refusal
 	switch {
+	case errors.Is(err, errGone):
+		return
 	case err == nil && parts == nil && len(r.queries) == 0:
 		code = NoAnswer
 	case err == nil:
@@ -235,7 +253,7 @@ func (r *run) arguments(q Query) arguments {
 	return out
 }
 
-// answered is what a request gave, or why it failed.
+// response is what a request gave, or why it failed.
 type response struct {
 	response ai.ChatResponse
 	failure  error
@@ -251,6 +269,9 @@ func (r *run) request(ctx context.Context, req ai.ChatRequest) (out response, re
 	reserved = int64(len(body)) + maxAnswerTokens + overhead
 	day = r.s.o.Now().UTC().Format(time.DateOnly)
 	err = db.InUserTx(ctx, r.s.o.Pool, r.userID, func(q *sqlcgen.Queries) error {
+		if err := r.stillRuns(ctx, q); err != nil {
+			return err
+		}
 		ok, err := q.ReserveAITokens(ctx, sqlcgen.ReserveAITokensParams{SpaceID: r.spaceID, Day: day, Tokens: reserved, Budget: r.s.o.DailyTokens})
 		if err != nil {
 			return fmt.Errorf("reserve the tokens: %w", err)

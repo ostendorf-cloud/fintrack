@@ -50,6 +50,10 @@ UPDATE conversation_questions
 SET state = 'failed', error_code = 'interrupted', running_until = NULL, updated_at = now()
 WHERE user_id = @user_id AND state = 'running' AND running_until <= sqlc.arg(now)::timestamptz;
 
+-- name: QuestionRuns :one
+-- False when the question was deleted or given up: its run then stops.
+SELECT EXISTS (SELECT FROM conversation_questions WHERE id = @id AND user_id = @user_id AND state = 'running');
+
 -- name: FinishQuestion :execrows
 -- No row means that the question was deleted or given up meanwhile.
 UPDATE conversation_questions

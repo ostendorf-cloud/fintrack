@@ -584,6 +584,62 @@ func TestOneQuestionAtATimeAndTheLimits(t *testing.T) {
 	}
 }
 
+func TestARemovedConversationAsksTheModelNoMore(t *testing.T) {
+	t.Parallel()
+	deleted := func(anna *person, _ gen.Household, id uuid.UUID) {
+		anna.do(http.MethodDelete, "/v1/conversations/"+id.String(), nil, http.StatusNoContent, nil)
+	}
+	left := func(anna *person, household gen.Household, _ uuid.UUID) {
+		anna.do(http.MethodPost, "/v1/households/"+household.Id.String()+"/leave", nil, http.StatusNoContent, nil)
+	}
+	gone := func(anna *person, _ gen.Household, _ uuid.UUID) {
+		anna.do(http.MethodDelete, "/v1/me", nil, http.StatusNoContent, nil)
+	}
+	search := tool("search_transactions", `{"text":"Shop"}`)
+	for name, c := range map[string]struct {
+		remove func(*person, gen.Household, uuid.UUID)
+		// answer is what the model says to the request that runs during the removal.
+		answer reply
+	}{
+		"deleted before a query":           {deleted, search},
+		"deleted before a second try":      {deleted, says("It was 9999.")},
+		"left the household":               {left, search},
+		"deleted the account of the asker": {gone, search},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f, model, anna, _, household, _, common := shared(t)
+			anna.book(common.Id, "2026-06-10", "-3", "Shop")
+			// A query with household data, so that leaving removes the conversation.
+			model.script(search, says("See below."))
+			id, _ := anna.ask("q")
+
+			c.answer.tokens = 10
+			used := f.used(t, anna.me.PersonalSpaceId)
+			asked, release := hold(model, c.answer)
+			anna.do(http.MethodPost, "/v1/conversations/"+id.String()+"/questions", map[string]any{"question": "q"},
+				http.StatusCreated, nil)
+			<-asked
+			c.remove(anna, household, id)
+			release()
+			select {
+			case <-asked:
+				t.Fatal("a further request for a conversation that is gone")
+			case <-time.After(time.Second):
+			}
+			if n := f.count(t, "SELECT count(*) FROM conversation_questions"); n != 0 {
+				t.Errorf("%d questions stored", n)
+			}
+			// The request that was sent counts with what it used. A deleted account keeps no count.
+			if f.count(t, "SELECT count(*) FROM ai_spaces WHERE space_id = $1", anna.me.PersonalSpaceId) == 1 {
+				if got := f.used(t, anna.me.PersonalSpaceId); got != used+10 {
+					t.Errorf("%d tokens, want %d", got, used+10)
+				}
+			}
+		})
+	}
+}
+
 func TestAShutdownInterruptsAQuestion(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)

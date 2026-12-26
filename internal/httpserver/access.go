@@ -107,8 +107,9 @@ const (
 )
 
 // One statistics or budget request of a person runs at once, and ten wait: both compute from the
-// counted transactions. Each holds a database connection: with the two contract requests a person holds at most three, and the smallest default pool has
-// four.
+// counted transactions. Each holds a database connection: with the two contract requests a person
+// holds at most three. The queries of a running question take no turn here, so they can hold a
+// fourth for a moment, and the smallest default pool has four.
 const (
 	statisticsAtOnce  = 1
 	statisticsWaiting = 10

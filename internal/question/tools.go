@@ -256,6 +256,9 @@ func decode(text string, into any) error {
 func (r *run) call(ctx context.Context, c ai.ToolCall) (string, error) {
 	var on switches
 	err := db.InUserTx(ctx, r.s.o.Pool, r.userID, func(q *sqlcgen.Queries) (err error) {
+		if err := r.stillRuns(ctx, q); err != nil {
+			return err
+		}
 		on, err = readSwitches(ctx, q, r.userID)
 		return err
 	})

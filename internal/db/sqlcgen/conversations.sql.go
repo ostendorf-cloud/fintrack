@@ -342,6 +342,23 @@ func (q *Queries) ListQuestionsOfPerson(ctx context.Context, userID uuid.UUID) (
 	return items, nil
 }
 
+const questionRuns = `-- name: QuestionRuns :one
+SELECT EXISTS (SELECT FROM conversation_questions WHERE id = $1 AND user_id = $2 AND state = 'running')
+`
+
+type QuestionRunsParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+// False when the question was deleted or given up: its run then stops.
+func (q *Queries) QuestionRuns(ctx context.Context, arg QuestionRunsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, questionRuns, arg.ID, arg.UserID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const setConversationHousehold = `-- name: SetConversationHousehold :exec
 UPDATE conversations SET household_id = $1::uuid WHERE id = $2 AND user_id = $3
 `
