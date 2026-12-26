@@ -71,7 +71,7 @@ api:
   vapidPrivateKeySecretName: ""
   # -- Key in that Secret.
   vapidPrivateKeySecretKey: "privateKey"
-  # -- Address of an OpenAI-compatible server, before `/chat/completions` (`CASHFLUT_AI_URL`). It switches the category suggestions on. Empty asks no model.
+  # -- Address of an OpenAI-compatible server, before `/chat/completions` (`CASHFLUT_AI_URL`). It switches the category suggestions and the questions on. Empty asks no model.
   aiUrl: ""
   # -- Name of the model (`CASHFLUT_AI_MODEL`). Required with `api.aiUrl`.
   aiModel: ""
