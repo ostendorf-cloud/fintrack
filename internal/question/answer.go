@@ -66,6 +66,37 @@ var largeNumbers = []string{"hundred", "thousand", "million", "billion", "hunder
 // percentSigns are the percent and per mille signs of Unicode.
 const percentSigns = "%٪‰‱﹪％"
 
+// digitSeparators stand between the digits of one number.
+const digitSeparators = ".,'’‘ʼ´`·˙_٫٬，．﹐﹒＇"
+
+// signs are plus and minus and what reads as one. The long dash is punctuation.
+const signs = "+-±∓−‐‑‒–⁺⁻₊₋﹢﹣＋－➕➖"
+
+// unseen says that a browser shows no width or no sign of its own for a character, so that it cannot
+// keep two figures apart.
+func unseen(r rune) bool {
+	switch r {
+	case ' ', '\t', '\n', '\r':
+		return false
+	}
+	return unicode.In(r, unicode.Cc, unicode.Cf, unicode.M, unicode.Other_Default_Ignorable_Code_Point)
+}
+
+// joins says that a text between two filled values lets them read as one number: it holds nothing,
+// or only separators of digits and spaces that group them. A plain space keeps them apart.
+func joins(between string) bool {
+	return !strings.ContainsFunc(between, func(r rune) bool {
+		grouping := r != ' ' && unicode.Is(unicode.Zs, r)
+		return !unseen(r) && !grouping && !strings.ContainsRune(digitSeparators, r)
+	})
+}
+
+// signed says that a text ends in a sign, which would turn the filled value after it.
+func signed(before string) bool {
+	last, _ := utf8.DecodeLastRuneInString(strings.TrimRightFunc(before, unseen))
+	return strings.ContainsRune(signs, last)
+}
+
 // ownFigure says that a text of the model holds a figure that no query gave it, or a control of the
 // writing direction, which can show a filled value back to front.
 func ownFigure(text string) bool {
@@ -90,8 +121,8 @@ func ownFigure(text string) bool {
 }
 
 // render turns a text of the model into parts and fills the placeholders. It refuses a text with a
-// name of no value, with a figure of its own or a control of the writing direction, an empty one and a
-// long one.
+// name of no value, with a figure of its own or a control of the writing direction, one that puts a
+// sign before a value or joins two values to one number, an empty one and a long one.
 func render(text string, known values) ([]Part, bool) {
 	text = strings.TrimSpace(text)
 	if text == "" || !utf8.ValidString(text) || utf8.RuneCountInString(text) > maxAnswer || strings.ContainsRune(text, 0) {
@@ -110,10 +141,11 @@ func render(text string, known values) ([]Part, bool) {
 	done := 0
 	for _, at := range placeholder.FindAllStringSubmatchIndex(text, -1) {
 		value, ok := known[text[at[2]:at[3]]]
-		if !ok {
+		before := text[done:at[0]]
+		if !ok || signed(before) || (done > 0 && joins(before)) {
 			return nil, false
 		}
-		plain(text[done:at[0]])
+		plain(before)
 		parts = append(parts, value)
 		done = at[1]
 	}
