@@ -476,7 +476,8 @@ const listTransactions = `-- name: ListTransactions :many
 SELECT t.id, t.account_id, a.name AS account_name, t.space_id, t.booking_date::text AS booking_date,
        COALESCE(t.value_date::text, '')::text AS value_date, t.amount::text AS amount, t.currency,
        t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code, t.source,
-       t.category_id, COALESCE(t.category_source, '')::text AS category_source
+       t.category_id, COALESCE(t.category_source, '')::text AS category_source,
+       t.suggested_category_id, COALESCE(t.suggestion_source, '')::text AS suggestion_source
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
 WHERE t.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = $1)
@@ -530,6 +531,8 @@ type ListTransactionsRow struct {
 	Source               string
 	CategoryID           *uuid.UUID
 	CategorySource       string
+	SuggestedCategoryID  *uuid.UUID
+	SuggestionSource     string
 }
 
 func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsParams) ([]ListTransactionsRow, error) {
@@ -572,6 +575,8 @@ func (q *Queries) ListTransactions(ctx context.Context, arg ListTransactionsPara
 			&i.Source,
 			&i.CategoryID,
 			&i.CategorySource,
+			&i.SuggestedCategoryID,
+			&i.SuggestionSource,
 		); err != nil {
 			return nil, err
 		}
@@ -693,7 +698,9 @@ func (q *Queries) SetManualBalance(ctx context.Context, arg SetManualBalancePara
 const updateManualTransaction = `-- name: UpdateManualTransaction :exec
 UPDATE transactions
 SET booking_date = CAST(CAST($1 AS text) AS date), amount = CAST(CAST($2 AS text) AS numeric),
-    counterparty_name = $3, purpose = $4, updated_at = now()
+    counterparty_name = $3, purpose = $4,
+    -- The text changed, so a suggestion no longer fits and the model may be asked again.
+    suggested_category_id = NULL, suggestion_source = NULL, updated_at = now()
 WHERE account_id = $5 AND id = $6 AND source = 'manual'
 `
 

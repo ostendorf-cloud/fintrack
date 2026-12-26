@@ -308,10 +308,13 @@ SELECT t.id, t.account_id, a.name AS account_name, t.booking_date::text AS booki
        COALESCE(t.value_date::text, '')::text AS value_date, t.amount::text AS amount, t.currency,
        t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code, t.source,
        COALESCE(c.key, '')::text AS category_key, COALESCE(c.name, '')::text AS category_name,
-       COALESCE(t.category_source, '')::text AS category_source
+       COALESCE(t.category_source, '')::text AS category_source,
+       COALESCE(s.key, '')::text AS suggested_category_key, COALESCE(s.name, '')::text AS suggested_category_name,
+       (CASE WHEN s.id IS NULL THEN '' ELSE t.suggestion_source END)::text AS suggestion_source
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
 LEFT JOIN categories c ON c.space_id = t.space_id AND c.id = t.category_id
+LEFT JOIN categories s ON s.space_id = t.space_id AND s.id = t.suggested_category_id AND t.category_source IS NULL
 WHERE a.managed_by = $1
   AND ($2::text IS NULL
        OR (t.booking_date, t.id) > (CAST(CAST($2 AS text) AS date), $3::uuid))
@@ -327,27 +330,31 @@ type ExportTransactionsParams struct {
 }
 
 type ExportTransactionsRow struct {
-	ID                   uuid.UUID
-	AccountID            uuid.UUID
-	AccountName          string
-	BookingDate          string
-	ValueDate            string
-	Amount               string
-	Currency             string
-	CounterpartyName     string
-	CounterpartyIban     string
-	Purpose              string
-	BankCode             string
-	MerchantCategoryCode string
-	Source               string
-	CategoryKey          string
-	CategoryName         string
-	CategorySource       string
+	ID                    uuid.UUID
+	AccountID             uuid.UUID
+	AccountName           string
+	BookingDate           string
+	ValueDate             string
+	Amount                string
+	Currency              string
+	CounterpartyName      string
+	CounterpartyIban      string
+	Purpose               string
+	BankCode              string
+	MerchantCategoryCode  string
+	Source                string
+	CategoryKey           string
+	CategoryName          string
+	CategorySource        string
+	SuggestedCategoryKey  string
+	SuggestedCategoryName string
+	SuggestionSource      string
 }
 
 // SPDX-License-Identifier: Elastic-2.0
 // The reads of the export. Each filters on the manager, so that no row of an account that another
 // member manages leaves in a file.
+// A suggestion shows only while nothing sorted the transaction.
 func (q *Queries) ExportTransactions(ctx context.Context, arg ExportTransactionsParams) ([]ExportTransactionsRow, error) {
 	rows, err := q.db.Query(ctx, exportTransactions,
 		arg.ManagedBy,
@@ -379,6 +386,9 @@ func (q *Queries) ExportTransactions(ctx context.Context, arg ExportTransactions
 			&i.CategoryKey,
 			&i.CategoryName,
 			&i.CategorySource,
+			&i.SuggestedCategoryKey,
+			&i.SuggestedCategoryName,
+			&i.SuggestionSource,
 		); err != nil {
 			return nil, err
 		}

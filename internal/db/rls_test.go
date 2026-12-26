@@ -138,6 +138,8 @@ func seed(t *testing.T, owner *pgxpool.Pool, p person, household uuid.UUID) {
 			VALUES (gen_random_uuid(), $1, $2, 'c', 1, 'EUR', 'monthly', current_date)`, space, account)
 		exec(t, owner, `INSERT INTO contract_rejections (id, space_id, account_id, counterparty_name, amount, currency, billing_interval, last_charge_on)
 			VALUES (gen_random_uuid(), $1, $2, 'x', 1, 'EUR', 'monthly', current_date)`, space, account)
+		// The household has one switch, whoever is seeded first.
+		exec(t, owner, `INSERT INTO ai_spaces (id, space_id, enabled) VALUES (gen_random_uuid(), $1, true) ON CONFLICT (space_id) DO NOTHING`, space)
 	}
 	exec(t, owner, `INSERT INTO account_links (id, user_id, bank_connection_id, account_id, provider_uid)
 		VALUES (gen_random_uuid(), $1, $2, $3, 'uid')`, p.id, p.connection, p.account)
@@ -213,6 +215,8 @@ func TestPolicies(t *testing.T) {
 		"budget_limits":       {anna.id: 3, ben.id: 3, stranger.id: 1},
 		"contracts":           {anna.id: 3, ben.id: 3, stranger.id: 1},
 		"contract_rejections": {anna.id: 3, ben.id: 3, stranger.id: 1},
+		// One per space.
+		"ai_spaces": {anna.id: 2, ben.id: 2, stranger.id: 1},
 	}
 	for _, table := range policyTables(t, owner) {
 		if want[table] == nil {
@@ -273,6 +277,7 @@ func TestPolicies(t *testing.T) {
 			`INSERT INTO category_rules (id, space_id, category_id, priority, purpose) VALUES (gen_random_uuid(), $1, $2, 1, 'x')`:                                                                                         {anna.personal, anna.category},
 			`INSERT INTO contracts (id, space_id, account_id, name, amount, currency, billing_interval, due_on) VALUES (gen_random_uuid(), $1, $2, 'x', 1, 'EUR', 'monthly', current_date)`:                                {anna.personal, anna.account},
 			`INSERT INTO contract_rejections (id, space_id, account_id, counterparty_name, amount, currency, billing_interval, last_charge_on) VALUES (gen_random_uuid(), $1, $2, 'x', 1, 'EUR', 'monthly', current_date)`: {anna.personal, anna.account},
+			`INSERT INTO ai_spaces (id, space_id, enabled) VALUES (gen_random_uuid(), $1, true)`:                                                                                                                           {anna.personal},
 		}
 		statements[`INSERT INTO budgets (id, space_id, category_id, period, currency) VALUES (gen_random_uuid(), $1, $2, 'yearly', 'EUR')`] = []any{anna.personal, anna.category}
 		statements[`INSERT INTO budget_limits (id, space_id, budget_id, valid_from, amount) VALUES (gen_random_uuid(), $1, $2, '2000-01-01', 1)`] = []any{anna.personal, anna.budget}
@@ -294,6 +299,9 @@ func TestPolicies(t *testing.T) {
 			if n, err := as(t, app, ben.id, sql, anna.account); err != nil || n != 0 {
 				t.Errorf("%s: %d rows, %v", sql, n, err)
 			}
+		}
+		if n, err := as(t, app, ben.id, `SELECT 1 FROM ai_spaces WHERE space_id = $1`, anna.personal); err != nil || n != 0 {
+			t.Errorf("the switch of a personal space: %d rows, %v", n, err)
 		}
 		// Taking over an account of the household fails on the key of its manager.
 		if _, err := as(t, app, ben.id, `UPDATE accounts SET space_id = $1 WHERE id = $2`, ben.personal, anna.shared); err == nil {
@@ -335,6 +343,36 @@ func TestPolicies(t *testing.T) {
 			if err != nil || n != want {
 				t.Errorf("contributions seen: %d, want %d, %v", n, want, err)
 			}
+		}
+	})
+
+	t.Run("the functions of the suggestions", func(t *testing.T) {
+		reserve := `SELECT 1 WHERE cashflut_reserve_ai_tokens($1, current_date, $2, 100)`
+		for _, c := range []struct {
+			name          string
+			user, space   uuid.UUID
+			tokens, wantN int64
+		}{
+			{"a member", anna.id, household, 10, 1},
+			{"the own space", anna.id, anna.personal, 10, 1},
+			{"the space of another", ben.id, anna.personal, 10, 0},
+			{"a stranger", stranger.id, household, 10, 0},
+			{"nobody", uuid.Nil, household, 10, 0},
+			{"more than the budget", anna.id, household, 101, 0},
+			{"no tokens", anna.id, household, 0, 0},
+		} {
+			if n, err := as(t, app, c.user, reserve, c.space, c.tokens); err != nil || n != c.wantN {
+				t.Errorf("%s: %d, want %d, %v", c.name, n, c.wantN, err)
+			}
+		}
+		// The sum covers the spaces the caller does not see, and the budget with it.
+		exec(t, owner, `UPDATE ai_spaces SET used_on = current_date, used_tokens = 30`)
+		var used int64
+		if err := app.QueryRow(t.Context(), `SELECT cashflut_ai_tokens_used(current_date)`).Scan(&used); err != nil || used != 120 {
+			t.Errorf("%d tokens of four spaces, %v", used, err)
+		}
+		if n, err := as(t, app, stranger.id, reserve, stranger.personal, int64(1)); err != nil || n != 0 {
+			t.Errorf("over the budget of the installation: %d, %v", n, err)
 		}
 	})
 

@@ -45,6 +45,17 @@ type AccountShare struct {
 	UpdatedAt time.Time
 }
 
+type AiSpace struct {
+	ID          uuid.UUID
+	SpaceID     uuid.UUID
+	Enabled     bool
+	UsedOn      pgtype.Date
+	UsedTokens  int64
+	LeasedUntil *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type Balance struct {
 	ID        uuid.UUID
 	SpaceID   uuid.UUID
@@ -311,6 +322,8 @@ type Transaction struct {
 	MatchedKey           *string
 	CategoryID           *uuid.UUID
 	CategorySource       *string
+	SuggestedCategoryID  *uuid.UUID
+	SuggestionSource     *string
 }
 
 type User struct {

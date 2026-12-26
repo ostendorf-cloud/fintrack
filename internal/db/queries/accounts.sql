@@ -92,7 +92,8 @@ LIMIT 500;
 SELECT t.id, t.account_id, a.name AS account_name, t.space_id, t.booking_date::text AS booking_date,
        COALESCE(t.value_date::text, '')::text AS value_date, t.amount::text AS amount, t.currency,
        t.counterparty_name, t.counterparty_iban, t.purpose, t.bank_code, t.merchant_category_code, t.source,
-       t.category_id, COALESCE(t.category_source, '')::text AS category_source
+       t.category_id, COALESCE(t.category_source, '')::text AS category_source,
+       t.suggested_category_id, COALESCE(t.suggestion_source, '')::text AS suggestion_source
 FROM transactions t
 JOIN accounts a ON a.id = t.account_id
 WHERE t.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = sqlc.arg(user_id))
@@ -158,7 +159,9 @@ SELECT source FROM transactions WHERE account_id = @account_id AND id = @id;
 -- name: UpdateManualTransaction :exec
 UPDATE transactions
 SET booking_date = CAST(CAST(sqlc.arg(booking_date) AS text) AS date), amount = CAST(CAST(sqlc.arg(amount) AS text) AS numeric),
-    counterparty_name = sqlc.arg(counterparty_name), purpose = sqlc.arg(purpose), updated_at = now()
+    counterparty_name = sqlc.arg(counterparty_name), purpose = sqlc.arg(purpose),
+    -- The text changed, so a suggestion no longer fits and the model may be asked again.
+    suggested_category_id = NULL, suggestion_source = NULL, updated_at = now()
 WHERE account_id = sqlc.arg(account_id) AND id = sqlc.arg(id) AND source = 'manual';
 
 -- name: DeleteManualTransaction :exec
