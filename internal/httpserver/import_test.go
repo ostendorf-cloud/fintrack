@@ -581,6 +581,10 @@ func TestExport(t *testing.T) {
 		t.Errorf("transactions %q", rows)
 	}
 
+	ben.addBudget(budgetBody(groceries, "monthly", "100", true))
+	ben.addBudget(budgetBody(anna.category(h.Id, "living").Id, "yearly", "900", false))
+	anna.addBudget(budgetBody(anna.category(anna.me.PersonalSpaceId, "health").Id, "monthly", "77", false))
+
 	rec := ben.send(http.MethodGet, "/v1/exports/data", nil)
 	var data gen.DataExport
 	if err := json.Unmarshal(rec.Body.Bytes(), &data); err != nil {
@@ -595,6 +599,20 @@ func TestExport(t *testing.T) {
 		second.CategoryKey != nil || second.CategoryName == nil || *second.CategoryName != "=Own" ||
 		second.CategorySource == nil || *second.CategorySource != "manual" {
 		t.Errorf("categories %s", rec.Body)
+	}
+	// The own budgets and those of the household, not the personal ones of another member.
+	if len(data.Budgets) != 2 {
+		t.Fatalf("budgets %+v", data.Budgets)
+	}
+	for _, b := range data.Budgets {
+		switch {
+		case b.Space.Kind == "personal":
+			if *b.CategoryKey != "living.groceries" || b.CarryOverSince == nil || len(b.Limits) != 1 || b.Limits[0].Amount != "100.0000" {
+				t.Errorf("own budget %+v", b)
+			}
+		case *b.CategoryKey != "living" || b.Period != "yearly" || b.CarryOverSince != nil || b.Limits[0].Amount != "900.0000":
+			t.Errorf("budget of the household %+v", b)
+		}
 	}
 	// The account of another member is there with the own share only.
 	if len(data.Shares) != 1 || data.Shares[0].AccountId != shared.Id || data.Shares[0].Percent != "50.00" {

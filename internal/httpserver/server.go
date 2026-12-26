@@ -19,6 +19,7 @@ import (
 	"github.com/ostendorf-cloud/cashflut/internal/account"
 	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
 	"github.com/ostendorf-cloud/cashflut/internal/auth"
+	"github.com/ostendorf-cloud/cashflut/internal/budget"
 	"github.com/ostendorf-cloud/cashflut/internal/category"
 	"github.com/ostendorf-cloud/cashflut/internal/connection"
 	"github.com/ostendorf-cloud/cashflut/internal/contract"
@@ -70,6 +71,7 @@ type Options struct {
 	Categories  *category.Service
 	Statistics  *statistics.Service
 	Contracts   *contract.Service
+	Budgets     *budget.Service
 	// Events feeds the event stream.
 	Events *events.Bus
 	// Now is the clock, time.Now when nil.

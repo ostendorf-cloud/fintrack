@@ -55,3 +55,17 @@ FROM contract_rejections r
 JOIN accounts a ON a.id = r.account_id
 WHERE a.managed_by = @managed_by
 ORDER BY r.account_id, r.id;
+
+-- name: ExportBudgets :many
+-- The budgets of the person and of their household, one row per limit.
+SELECT b.id, b.space_id, s.kind AS space_kind, s.name AS space_name, COALESCE(c.key, '')::text AS category_key,
+       COALESCE(c.name, '')::text AS category_name, b.period, b.currency,
+       COALESCE(b.carry_over_since::text, '')::text AS carry_over_since,
+       l.valid_from::text AS valid_from, l.amount::text AS amount
+FROM budgets b
+JOIN spaces s ON s.id = b.space_id
+JOIN categories c ON c.id = b.category_id
+JOIN budget_limits l ON l.budget_id = b.id
+WHERE b.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = @user_id)
+ORDER BY b.id, l.valid_from
+LIMIT 100000;

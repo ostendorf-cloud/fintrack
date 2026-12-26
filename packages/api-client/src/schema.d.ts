@@ -605,7 +605,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a category
-         * @description Deletes its subcategories too. A category in use needs a replacement of the same space, which the transactions and rules get.
+         * @description Deletes its subcategories and the budgets of all of them too. A category in use needs a replacement of the same space, which the transactions and rules get.
          */
         delete: operations["deleteCategory"];
         options?: never;
@@ -1117,6 +1117,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List budgets
+         * @description The budgets of the own spaces, or of one of them, with what is spent in the running month or year. Those of the person come first.
+         */
+        get: operations["listBudgets"];
+        put?: never;
+        /**
+         * Add a budget
+         * @description Belongs to the space of its category, which is a spending category. A category has one budget per period and currency. A space holds at most 100.
+         */
+        post: operations["createBudget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/budgets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a budget
+         * @description The limit applies to the running period and the later ones. Category, period and currency stay.
+         */
+        put: operations["updateBudget"];
+        post?: never;
+        /**
+         * Delete a budget
+         * @description Removes the budget with all its limits.
+         */
+        delete: operations["deleteBudget"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1125,7 +1173,7 @@ export interface components {
          * @description The stable name of an error.
          * @enum {string}
          */
-        ProblemCode: "invalid_request" | "unauthenticated" | "forbidden" | "not_found" | "method_not_allowed" | "too_large" | "rate_limited" | "internal" | "unavailable" | "household_exists" | "account_already_in_household" | "account_connected" | "not_manager" | "shares_exceed" | "application_exists" | "application_in_use" | "application_missing" | "application_rejected" | "connection_not_active" | "sync_limit_reached" | "bank_unavailable" | "bank_rate_limited" | "account_exists" | "transaction_not_manual" | "preview_changed" | "import_unreadable" | "import_wrong_account" | "import_too_many_rows" | "category_in_use" | "category_fixed" | "limit_reached";
+        ProblemCode: "invalid_request" | "unauthenticated" | "forbidden" | "not_found" | "method_not_allowed" | "too_large" | "rate_limited" | "internal" | "unavailable" | "household_exists" | "account_already_in_household" | "account_connected" | "not_manager" | "shares_exceed" | "application_exists" | "application_in_use" | "application_missing" | "application_rejected" | "connection_not_active" | "sync_limit_reached" | "bank_unavailable" | "bank_rate_limited" | "account_exists" | "transaction_not_manual" | "preview_changed" | "import_unreadable" | "import_wrong_account" | "import_too_many_rows" | "category_in_use" | "category_fixed" | "limit_reached" | "budget_exists";
         /** @description An error, as application/problem+json. */
         Problem: {
             /**
@@ -2914,6 +2962,185 @@ export interface components {
              */
             percent: string;
         };
+        /**
+         * @description The calendar month or the calendar year.
+         * @enum {string}
+         */
+        BudgetPeriod: "monthly" | "yearly";
+        /**
+         * @description over: more is spent than is available. tight: the period is expected to end above it.
+         * @enum {string}
+         */
+        BudgetState: "ok" | "tight" | "over";
+        /** @description A limit for a spending category and what of it is spent in the running period. */
+        Budget: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Its space.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            space_id: string;
+            /**
+             * Format: uuid
+             * @description Its category.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            category_id: string;
+            /** @description All categories that count. A personal budget also counts the one of the household with the same key. */
+            category_ids: string[];
+            period: components["schemas"]["BudgetPeriod"];
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description The limit of one period, above zero.
+             * @example 300.00
+             */
+            amount: string;
+            /**
+             * @description Whether an unused rest is added to the next month. Monthly budgets only.
+             * @example false
+             */
+            carry_over: boolean;
+            /**
+             * @description The rest of earlier months, zero without a carry over.
+             * @example 20.00
+             */
+            carried: string;
+            /**
+             * @description The limit plus the carried rest.
+             * @example 320.00
+             */
+            available: string;
+            /**
+             * @description What is spent in the running period. Refunds reduce it.
+             * @example 120.50
+             */
+            spent: string;
+            /**
+             * @description available minus spent, below zero when over.
+             * @example 199.50
+             */
+            left: string;
+            /**
+             * @description What the period is expected to end at: spent plus the usual rest. Null without enough history.
+             * @example 280.00
+             */
+            expected: string | null;
+            state: components["schemas"]["BudgetState"];
+            /**
+             * @description The first month of the running period.
+             * @example 2026-01
+             */
+            from: string;
+            /**
+             * @description The running month.
+             * @example 2026-03
+             */
+            to: string;
+        };
+        /** @description A page of Budget entries. */
+        BudgetList: {
+            /** @description The entries. */
+            items: components["schemas"]["Budget"][];
+            /**
+             * @description The cursor of the next page, or null.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            next_cursor: string | null;
+        };
+        /** @description A budget to add. */
+        BudgetInput: {
+            /**
+             * Format: uuid
+             * @description A spending category.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            category_id: string;
+            period: components["schemas"]["BudgetPeriod"];
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description The limit of one period, above zero.
+             * @example 300.00
+             */
+            amount: string;
+            /**
+             * @description Whether an unused rest is added to the next month. Monthly budgets only.
+             * @example false
+             */
+            carry_over: boolean;
+        };
+        /** @description What can change of a budget. */
+        BudgetUpdate: {
+            /**
+             * @description The limit of one period, above zero.
+             * @example 300.00
+             */
+            amount: string;
+            /**
+             * @description Whether an unused rest is added to the next month. Monthly budgets only.
+             * @example false
+             */
+            carry_over: boolean;
+        };
+        /** @description A budget with its limits. */
+        ExportBudget: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            space: components["schemas"]["SpaceRef"];
+            /**
+             * @description The key of a category of the starting set.
+             * @example living.groceries
+             */
+            category_key: string | null;
+            /**
+             * @description The name a person gave the category.
+             * @example Market
+             */
+            category_name: string | null;
+            period: components["schemas"]["BudgetPeriod"];
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description The first day of the first month that carries over. Null when off.
+             * @example 2026-01-01
+             */
+            carry_over_since: string | null;
+            /** @description Every limit, oldest first. */
+            limits: components["schemas"]["ExportBudgetLimit"][];
+        };
+        /** @description A limit and the day from which it applies. */
+        ExportBudgetLimit: {
+            /**
+             * @description The first day of the first period it applies to.
+             * @example 2026-01-01
+             */
+            valid_from: string;
+            /**
+             * @description The limit of one period, above zero.
+             * @example 300.00
+             */
+            amount: string;
+        };
         /** @description The own data. */
         DataExport: {
             person: components["schemas"]["ExportPerson"];
@@ -2927,6 +3154,8 @@ export interface components {
             accounts: components["schemas"]["ExportAccount"][];
             /** @description The own shares. */
             shares: components["schemas"]["ExportShare"][];
+            /** @description The own budgets and those of the household. */
+            budgets: components["schemas"]["ExportBudget"][];
         };
         /** @description A transaction the bank has announced and not booked. */
         PendingTransaction: {
@@ -5789,6 +6018,138 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    listBudgets: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only the budgets of this space.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                space_id?: string;
+                /**
+                 * @description The most entries of a page.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description The next_cursor of the page before.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    createBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Budget"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    updateBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetUpdate"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Budget"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    deleteBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
         };

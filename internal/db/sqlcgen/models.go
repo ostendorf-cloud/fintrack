@@ -88,6 +88,27 @@ type BankConnection struct {
 	FailureNotifiedAt  *time.Time
 }
 
+type Budget struct {
+	ID             uuid.UUID
+	SpaceID        uuid.UUID
+	CategoryID     uuid.UUID
+	Period         string
+	Currency       string
+	CarryOverSince pgtype.Date
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type BudgetLimit struct {
+	ID        uuid.UUID
+	SpaceID   uuid.UUID
+	BudgetID  uuid.UUID
+	ValidFrom string
+	Amount    pgtype.Numeric
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type Category struct {
 	ID           uuid.UUID
 	SpaceID      uuid.UUID

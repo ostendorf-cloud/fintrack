@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 // Package export reads what a person takes with them: the accounts they manage, with all their
-// transactions, and their own shares and settings. It reads no key and no session.
+// transactions, their own shares and settings, and the budgets they see. It reads no key and no session.
 package export
 
 import (
@@ -38,7 +38,18 @@ type Data struct {
 	Accounts     []Account
 	// Shares are the own shares of household accounts, also of accounts of other members.
 	Shares []sqlcgen.ListSharesOfSpacesRow
+	// Budgets are the own ones and those of the household, which the person sees and changes.
+	Budgets []Budget
 }
+
+// Budget is a budget with every limit, oldest first.
+type Budget struct {
+	sqlcgen.ExportBudgetsRow
+	Limits []Limit
+}
+
+// Limit is a limit and the day from which it applies.
+type Limit struct{ ValidFrom, Amount string }
 
 // Account is a managed account with its rows.
 type Account struct {
@@ -185,10 +196,30 @@ func (s *Service) Data(ctx context.Context, userID uuid.UUID) (out Data, err err
 				out.Shares = append(out.Shares, share)
 			}
 		}
+		if out.Budgets, err = budgets(ctx, q, userID); err != nil {
+			return err
+		}
 		out.Accounts, err = accounts(ctx, q, userID)
 		return err
 	})
 	return out, err
+}
+
+// budgets puts the rows of one budget together, which follow each other.
+func budgets(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) ([]Budget, error) {
+	rows, err := q.ExportBudgets(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list the budgets: %w", err)
+	}
+	var out []Budget
+	for _, row := range rows {
+		if len(out) == 0 || out[len(out)-1].ID != row.ID {
+			out = append(out, Budget{ExportBudgetsRow: row})
+		}
+		last := &out[len(out)-1]
+		last.Limits = append(last.Limits, Limit{ValidFrom: row.ValidFrom, Amount: row.Amount})
+	}
+	return out, nil
 }
 
 func accounts(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID) ([]Account, error) {
