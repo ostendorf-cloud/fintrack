@@ -24,7 +24,13 @@ func (a *api) compute(ctx context.Context, userID uuid.UUID) (leave func(), err 
 	if err := a.limited(a.limits.contract, userID); err != nil {
 		return nil, err
 	}
-	leave, err = a.limits.computing.Enter(ctx, userID.String())
+	return a.turn(ctx, a.limits.computing, userID)
+}
+
+// turn waits for a turn of the person at the gate, and refuses when too many requests wait already.
+// The caller takes it before any transaction and calls leave when it is done.
+func (a *api) turn(ctx context.Context, gate *auth.Gate, userID uuid.UUID) (leave func(), err error) {
+	leave, err = gate.Enter(ctx, userID.String())
 	if errors.Is(err, auth.ErrBusy) {
 		at := a.Now().Add(time.Second)
 		return nil, &fault.Error{Status: http.StatusTooManyRequests, Code: "rate_limited", RetryAt: &at}
