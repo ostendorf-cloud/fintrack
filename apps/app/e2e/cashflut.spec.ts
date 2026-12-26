@@ -233,6 +233,32 @@ test.describe('signed in', () => {
     await expect(page.getByText('The suggestion is dismissed.')).toBeVisible()
   })
 
+  // The list behind a figure has its own reads and no category button.
+  test('dismisses a suggestion behind a figure', async ({ page, request }) => {
+    await mock(request, 'suggest')
+    // No live event: the list has to be read again because of the choice itself.
+    await page.route(/\/v1\/events/, (route) => route.fulfill({ status: 204 }))
+    await page.goto('/en-US/statistics/transactions?currency=EUR&figure=spending')
+    const row = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Corner Bakery' })
+    await row.getByRole('button', { name: /^Dismiss the suggestion for Corner Bakery, / }).click()
+    await expect(row).not.toContainText('AI suggests:')
+    await expect(row).toBeFocused()
+    await expectAccessible(page)
+  })
+
+  test('keeps the focus when an accepted suggestion leaves the list', async ({ page, request }) => {
+    await mock(request, 'suggest')
+    await page.route(/\/v1\/events/, (route) => route.fulfill({ status: 204 }))
+    await page.goto('/en-US/statistics/transactions?currency=EUR&figure=spending&unsorted=true')
+    const list = page.getByRole('main').getByRole('list')
+    const accept = page.getByRole('button', { name: /^Accept the suggestion for Corner Bakery, / })
+    await expect(accept).toHaveCount(2)
+
+    await accept.first().click()
+    await expect(accept).toHaveCount(1)
+    await expect(list).toBeFocused()
+  })
+
   test('switches the suggestions on for both areas and shows the use', async ({ page, request }) => {
     await page.goto('/en-US/settings')
     const personal = page.getByRole('switch', { name: 'Suggest categories for my personal area' })

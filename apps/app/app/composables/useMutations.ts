@@ -9,10 +9,15 @@ export function useMutations() {
   const cache = useQueryCache()
   const session = useSessionStore()
 
-  function refresh(...roots: string[]) {
+  /** Resolves when the reads on the screen are there again. */
+  function reread(...roots: string[]) {
     // A budget adds up the same transactions as the statistics.
     const all = roots.includes('statistics') ? [...roots, 'budgets'] : roots
-    for (const root of all) void cache.invalidateQueries({ key: [root] })
+    return Promise.all(all.map((root) => cache.invalidateQueries({ key: [root] })))
+  }
+
+  function refresh(...roots: string[]) {
+    void reread(...roots)
   }
 
   /** A change of the household changes who sees which account. */
@@ -300,11 +305,22 @@ export function useMutations() {
     onSettled: () => refresh('transactions', 'statistics', 'contracts'),
   })
 
+  // Accepting and dismissing wait for the list: the focus goes to what is left of it.
+  const acceptSuggestion = useMutation({
+    mutation: async (input: { id: string; categoryId: string }) =>
+      body(
+        await $api.PUT('/v1/transactions/{id}/category', {
+          params: { path: { id: input.id } },
+          body: { category_id: input.categoryId },
+        }),
+      ),
+    onSettled: () => reread('transactions', 'statistics', 'contracts'),
+  })
   const dismissSuggestion = useMutation({
     mutation: async (id: string) => {
       await $api.DELETE('/v1/transactions/{id}/category-suggestion', { params: { path: { id } } })
     },
-    onSettled: () => refresh('transactions'),
+    onSettled: () => reread('transactions', 'statistics'),
   })
   // Switching off removes the suggestions.
   const setAiEnabled = useMutation({
@@ -315,7 +331,7 @@ export function useMutations() {
           body: { enabled: input.enabled },
         }),
       ),
-    onSettled: () => refresh('ai', 'transactions'),
+    onSettled: () => refresh('ai', 'transactions', 'statistics'),
   })
 
   const createContract = useMutation({
@@ -412,6 +428,7 @@ export function useMutations() {
     previewRule,
     setCategory,
     resetCategory,
+    acceptSuggestion,
     dismissSuggestion,
     setAiEnabled,
     createContract,

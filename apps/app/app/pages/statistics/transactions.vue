@@ -27,7 +27,7 @@ const rows = computed(
     transactions.data.value?.pages.flatMap((page) =>
       page.items.map(({ transaction, counted_amount }) => ({
         ...transaction,
-        // The list shows no category button: it changes nothing here.
+        // The list has no category button. A suggestion can still be accepted or dismissed.
         category_id: undefined,
         counted_amount,
       })),

@@ -34,25 +34,43 @@ const { t } = useI18n()
 const { name } = useCategories()
 const { day, signedMoney } = useFormat()
 
-/** The buttons of a suggestion go away after a choice, so the category of the row takes the focus. */
-function focusCategory(row: HTMLElement | null) {
-  row?.querySelector<HTMLElement>('[data-category]')?.focus()
-}
+const list = useTemplateRef('list')
 const rows = new Map<string, HTMLElement>()
 function keepRow(id: string, element: unknown) {
   if (element instanceof HTMLElement) rows.set(id, element)
   else rows.delete(id)
 }
+
+/**
+ * The buttons of a suggestion go away after a choice. The category of the row takes the focus, else
+ * the row. A choice can also take the row off the list, or the last row and the list with it.
+ */
+async function focusAfterChoice(id: string) {
+  await nextTick()
+  const row = rows.get(id)
+  const target =
+    row?.querySelector<HTMLElement>('[data-category]') ??
+    row ??
+    list.value ??
+    document.querySelector<HTMLElement>('#main h1')
+  target?.focus()
+}
 </script>
 
 <template>
   <div class="flex flex-col gap-3">
-    <ul class="divide-y overflow-hidden rounded-lg border bg-card" :aria-label="label">
+    <ul
+      ref="list"
+      tabindex="-1"
+      class="divide-y overflow-hidden rounded-lg border bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      :aria-label="label"
+    >
       <li
         v-for="item in items"
         :key="item.id"
         :ref="(element) => keepRow(item.id, element)"
-        class="flex items-start justify-between gap-4 p-4"
+        tabindex="-1"
+        class="flex items-start justify-between gap-4 p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <div class="flex min-w-0 flex-col gap-0.5">
           <p class="font-medium break-words">
@@ -77,7 +95,7 @@ function keepRow(id: string, element: unknown) {
               {{ item.counterparty_name || t('transactions.noCounterparty') }}, {{ day(item.booking_date) }}
             </span>
           </UiButton>
-          <CategorySuggestion :transaction="item" @done="focusCategory(rows.get(item.id) ?? null)" />
+          <CategorySuggestion :transaction="item" :done="() => focusAfterChoice(item.id)" />
           <p v-if="item.source && item.source !== 'bank'">
             <UiBadge variant="secondary">{{ t(`transactionSource.${item.source}`) }}</UiBadge>
           </p>

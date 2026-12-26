@@ -443,7 +443,11 @@ createServer(async (request, response) => {
     }
     // A few of the stored transactions stand for those behind any figure: money out for spending.
     const spent = query.get('figure') === 'spending'
-    const behind = state.transactions.filter((entry) => !spent || entry.amount.startsWith('-')).slice(0, 5)
+    const unsorted = query.get('unsorted') === 'true'
+    const behind = state.transactions
+      .filter((entry) => !spent || entry.amount.startsWith('-'))
+      .filter((entry) => !unsorted || !entry.category_id)
+      .slice(0, 5)
     const items = behind.map((transaction) => {
       const shared = transaction.space_id === householdSpace.id && view === 'person'
       const counted = shared ? (Number(transaction.amount) / 2).toFixed(2) : transaction.amount

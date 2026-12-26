@@ -8,15 +8,17 @@ const props = defineProps<{
   transaction: Pick<Transaction, 'id' | 'booking_date' | 'counterparty_name'> & {
     suggestion?: Transaction['suggestion']
   }
+  // A prop, not an event: the choice can take the row off the list, and a component that is gone
+  // emits nothing.
+  done: () => void
 }>()
-const emit = defineEmits<{ done: [] }>()
 const { t } = useI18n()
 const { name } = useCategories()
 const { day } = useFormat()
 const notify = useNotify()
-const { setCategory, dismissSuggestion } = useMutations()
+const { acceptSuggestion, dismissSuggestion } = useMutations()
 
-const busy = computed(() => setCategory.isLoading.value || dismissSuggestion.isLoading.value)
+const busy = computed(() => acceptSuggestion.isLoading.value || dismissSuggestion.isLoading.value)
 const which = computed(() => ({
   name: props.transaction.counterparty_name || t('transactions.noCounterparty'),
   date: day(props.transaction.booking_date),
@@ -24,9 +26,9 @@ const which = computed(() => ({
 
 async function accept(categoryId: string) {
   try {
-    await setCategory.mutateAsync({ id: props.transaction.id, categoryId })
+    await acceptSuggestion.mutateAsync({ id: props.transaction.id, categoryId })
     notify.success(t('category.saved'))
-    emit('done')
+    props.done()
   } catch (error) {
     notify.failure(error)
   }
@@ -36,7 +38,7 @@ async function dismiss() {
   try {
     await dismissSuggestion.mutateAsync(props.transaction.id)
     notify.success(t('category.suggestion.dismissed'))
-    emit('done')
+    props.done()
   } catch (error) {
     notify.failure(error)
   }
