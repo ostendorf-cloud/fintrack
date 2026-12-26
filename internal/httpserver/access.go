@@ -106,6 +106,14 @@ const (
 	computingWaiting = 10
 )
 
+// One statistics request of a person runs at once, and ten wait. Each holds a database connection:
+// with the two contract requests a person holds at most three, and the smallest default pool has
+// four.
+const (
+	statisticsAtOnce  = 1
+	statisticsWaiting = 10
+)
+
 // limits are the rate limits of the process.
 type limits struct {
 	signIn, consent, application, upload, export *auth.Limiter
@@ -115,6 +123,8 @@ type limits struct {
 	// computing bounds how many of these requests of a person run at once: each holds a database
 	// connection while it loads the transactions, and the memory for them until it is done.
 	computing *auth.Gate
+	// statistics bounds the statistics requests of a person that run at once.
+	statistics *auth.Gate
 }
 
 func newLimits(now func() time.Time) limits {
@@ -126,6 +136,7 @@ func newLimits(now func() time.Time) limits {
 		export:      auth.NewLimiter(10, time.Minute, now),
 		contract:    auth.NewLimiter(120, time.Minute, now),
 		computing:   auth.NewGate(computingAtOnce, computingWaiting),
+		statistics:  auth.NewGate(statisticsAtOnce, statisticsWaiting),
 	}
 }
 

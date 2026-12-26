@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -376,5 +377,21 @@ func TestEveryViewRunsAsItsCaller(t *testing.T) {
 	})
 	if err != nil || views == 0 {
 		t.Fatalf("%d views, %v", views, err)
+	}
+}
+
+// A second read of transactions, joined by id, made the statistics slow under row-level security.
+func TestCountedTransactionsReadsTransactionsOncePerView(t *testing.T) {
+	t.Parallel()
+	app := connect(t, dbtest.AppURL(t, dbtest.NewMigrated(t)))
+	for _, view := range []string{"person", "household"} {
+		var plan string
+		err := app.QueryRow(t.Context(), "EXPLAIN (FORMAT JSON) SELECT * FROM counted_transactions WHERE view = '"+view+"'").Scan(&plan)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n := strings.Count(plan, `"Relation Name": "transactions"`); n != 1 {
+			t.Errorf("view %s reads transactions %d times, want 1:\n%s", view, n, plan)
+		}
 	}
 }

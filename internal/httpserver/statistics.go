@@ -57,6 +57,11 @@ func toCurrency(c statistics.Currency) gen.StatisticsCurrency {
 }
 
 func (a *api) GetStatistics(ctx context.Context, r gen.GetStatisticsRequestObject) (gen.GetStatisticsResponseObject, error) {
+	leave, err := a.turn(ctx, a.limits.statistics, userFrom(ctx).ID)
+	if err != nil {
+		return nil, err
+	}
+	defer leave()
 	p := r.Params
 	currencies, err := a.Statistics.Get(ctx, userFrom(ctx).ID, string(p.View), p.Month)
 	if err != nil {
@@ -70,6 +75,11 @@ func (a *api) GetStatistics(ctx context.Context, r gen.GetStatisticsRequestObjec
 }
 
 func (a *api) ListStatisticsTransactions(ctx context.Context, r gen.ListStatisticsTransactionsRequestObject) (gen.ListStatisticsTransactionsResponseObject, error) {
+	leave, err := a.turn(ctx, a.limits.statistics, userFrom(ctx).ID)
+	if err != nil {
+		return nil, err
+	}
+	defer leave()
 	p := r.Params
 	f := statistics.Filter{
 		View: string(p.View), Currency: p.Currency, Figure: string(p.Figure), From: p.From, To: p.To,

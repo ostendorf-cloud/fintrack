@@ -10118,6 +10118,20 @@ func (response GetStatistics404ApplicationProblemPlusJSONResponse) VisitGetStati
 	return err
 }
 
+type GetStatistics429ApplicationProblemPlusJSONResponse Problem
+
+func (response GetStatistics429ApplicationProblemPlusJSONResponse) VisitGetStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListStatisticsTransactionsRequestObject struct {
 	Params ListStatisticsTransactionsParams
 }
@@ -10180,6 +10194,20 @@ func (response ListStatisticsTransactions404ApplicationProblemPlusJSONResponse) 
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStatisticsTransactions429ApplicationProblemPlusJSONResponse Problem
+
+func (response ListStatisticsTransactions429ApplicationProblemPlusJSONResponse) VisitListStatisticsTransactionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
