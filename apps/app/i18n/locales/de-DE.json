@@ -469,7 +469,7 @@
     },
     "ai": {
       "title": "Vorschläge und Fragen mit KI",
-      "text": "Wähle, womit das Modell arbeitet, das für diese Installation eingerichtet ist. Es schlägt Kategorien für Umsätze vor, die keine Regel sortiert hat, und es beantwortet deine Fragen. Ein Vorschlag zählt erst, wenn du ihn annimmst. Für einen Vorschlag bekommt das Modell den Namen der Gegenseite, den Verwendungszweck, den Betrag, den Branchencode des Händlers und die Namen deiner Kategorien. Für eine Frage bekommt es die Frage, die Namen deiner Kategorien und die Ergebnisse der Abfragen, die es anfordert: Summen, Verträge und gefundene Umsätze mit Name und Verwendungszweck. IBANs, Kartennummern, andere lange Zahlen und Namen von Personen dieser Installation werden vorher entfernt.",
+      "text": "Wähle, womit das Modell arbeitet, das für diese Installation eingerichtet ist. Es schlägt Kategorien für Umsätze vor, die keine Regel sortiert hat, und es beantwortet deine Fragen. Ein Vorschlag zählt erst, wenn du ihn übernimmst. Für einen Vorschlag bekommt das Modell den Namen der Gegenseite, den Verwendungszweck, den Betrag, den Branchencode des Händlers und die Namen deiner Kategorien. Für eine Frage bekommt es die Frage, die Namen deiner Kategorien und die Ergebnisse der Abfragen, die es anfordert: Summen, Verträge und gefundene Umsätze mit Name und Verwendungszweck. IBANs, Kartennummern, andere lange Zahlen und Namen von Personen dieser Installation werden vorher entfernt.",
       "model": "Modell: {model}",
       "unconfigured": "Wer diese Installation betreibt, hat kein Modell eingerichtet.",
       "personal": "KI für meinen persönlichen Bereich nutzen",
