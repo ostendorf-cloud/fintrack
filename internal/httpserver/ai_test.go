@@ -412,7 +412,7 @@ func TestAFailedRequestIsAskedAgainLater(t *testing.T) {
 	f.sweep(t)
 	anna.open(newer.Id, &food)
 
-	log := f.log.String()
+	log := searchable(t, f.log.String())
 	for _, hidden := range []string{"secret-purpose", "older-purpose", "Secret-Shop", "31.41", "27.18", "groceries", modelToken} {
 		if strings.Contains(log, hidden) {
 			t.Errorf("the log holds %q: %s", hidden, log)
