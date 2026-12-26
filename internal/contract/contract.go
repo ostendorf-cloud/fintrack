@@ -332,6 +332,23 @@ func (s *Service) Summary(ctx context.Context, userID uuid.UUID, scope Scope) (o
 	return Summarize(v.states, scope, s.today()), nil
 }
 
+// Overview reads once and returns the contracts that have not ended, and the sums of the same
+// states. Without the household its contracts are left out.
+func (s *Service) Overview(ctx context.Context, userID uuid.UUID, scope Scope, withHousehold bool) ([]State, Summary, error) {
+	if scope != Person && scope != Household {
+		return nil, Summary{}, fault.Invalid
+	}
+	v, err := s.read(ctx, userID, nil)
+	if err != nil {
+		return nil, Summary{}, fmt.Errorf("list the contracts: %w", err)
+	}
+	states := slices.DeleteFunc(v.states, func(x State) bool {
+		return x.Ended || (x.Household && !withHousehold) || (scope == Household && !x.Household) ||
+			(scope == Person && x.Share.Sign() == 0)
+	})
+	return states, Summarize(states, scope, s.today()), nil
+}
+
 func validText(value string, limit int) bool {
 	return utf8.ValidString(value) && utf8.RuneCountInString(value) <= limit && !strings.ContainsRune(value, 0)
 }

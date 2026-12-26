@@ -83,7 +83,7 @@ func (a *api) ListStatisticsTransactions(ctx context.Context, r gen.ListStatisti
 	p := r.Params
 	f := statistics.Filter{
 		View: string(p.View), Currency: p.Currency, Figure: string(p.Figure), From: p.From, To: p.To,
-		Unsorted: p.Unsorted != nil && *p.Unsorted, Counterparty: p.Counterparty, Limit: p.Limit, Cursor: p.Cursor,
+		Unsorted: p.Unsorted != nil && *p.Unsorted, Counterparty: p.Counterparty, SpaceID: p.SpaceId, Limit: p.Limit, Cursor: p.Cursor,
 	}
 	if p.CategoryId != nil {
 		f.CategoryIDs = *p.CategoryId

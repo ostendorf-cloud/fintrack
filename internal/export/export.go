@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 // Package export reads what a person takes with them: the accounts they manage, with all their
-// transactions, their own shares and settings, and the budgets they see. It reads no key and no session.
+// transactions, their own shares and settings, the budgets they see and their questions. It reads no key and no session.
 package export
 
 import (
@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -18,6 +19,7 @@ import (
 	"github.com/ostendorf-cloud/cashflut/internal/db"
 	"github.com/ostendorf-cloud/cashflut/internal/db/sqlcgen"
 	"github.com/ostendorf-cloud/cashflut/internal/importer"
+	"github.com/ostendorf-cloud/cashflut/internal/question"
 )
 
 // pageRows is how many transactions one query reads.
@@ -40,6 +42,8 @@ type Data struct {
 	Shares []sqlcgen.ListSharesOfSpacesRow
 	// Budgets are the own ones and those of the household, which the person sees and changes.
 	Budgets []Budget
+	// Conversations are the questions to the own data with their answers.
+	Conversations []question.Conversation
 }
 
 // Budget is a budget with every limit, oldest first.
@@ -197,6 +201,9 @@ func (s *Service) Data(ctx context.Context, userID uuid.UUID) (out Data, err err
 			}
 		}
 		if out.Budgets, err = budgets(ctx, q, userID); err != nil {
+			return err
+		}
+		if out.Conversations, err = question.All(ctx, q, userID, time.Now()); err != nil {
 			return err
 		}
 		out.Accounts, err = accounts(ctx, q, userID)

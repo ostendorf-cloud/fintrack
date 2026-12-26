@@ -49,6 +49,39 @@ func (e AccountKind) Valid() bool {
 	}
 }
 
+// Defines values for AnswerPartKind.
+const (
+	AnswerPartKindAmount   AnswerPartKind = "amount"
+	AnswerPartKindCategory AnswerPartKind = "category"
+	AnswerPartKindCount    AnswerPartKind = "count"
+	AnswerPartKindDate     AnswerPartKind = "date"
+	AnswerPartKindMonth    AnswerPartKind = "month"
+	AnswerPartKindPercent  AnswerPartKind = "percent"
+	AnswerPartKindText     AnswerPartKind = "text"
+)
+
+// Valid indicates whether the value is a known member of the AnswerPartKind enum.
+func (e AnswerPartKind) Valid() bool {
+	switch e {
+	case AnswerPartKindAmount:
+		return true
+	case AnswerPartKindCategory:
+		return true
+	case AnswerPartKindCount:
+		return true
+	case AnswerPartKindDate:
+		return true
+	case AnswerPartKindMonth:
+		return true
+	case AnswerPartKindPercent:
+		return true
+	case AnswerPartKindText:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BudgetPeriod.
 const (
 	BudgetPeriodMonthly BudgetPeriod = "monthly"
@@ -223,6 +256,30 @@ func (e ContractScope) Valid() bool {
 	}
 }
 
+// Defines values for ConversationQueryTool.
+const (
+	CategorySums       ConversationQueryTool = "category_sums"
+	ComparePeriods     ConversationQueryTool = "compare_periods"
+	Contracts          ConversationQueryTool = "contracts"
+	SearchTransactions ConversationQueryTool = "search_transactions"
+)
+
+// Valid indicates whether the value is a known member of the ConversationQueryTool enum.
+func (e ConversationQueryTool) Valid() bool {
+	switch e {
+	case CategorySums:
+		return true
+	case ComparePeriods:
+		return true
+	case Contracts:
+		return true
+	case SearchTransactions:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ImportFormat.
 const (
 	Camt053 ImportFormat = "camt053"
@@ -288,19 +345,19 @@ func (e Language) Valid() bool {
 
 // Defines values for NoticeUnit.
 const (
-	Day   NoticeUnit = "day"
-	Month NoticeUnit = "month"
-	Week  NoticeUnit = "week"
+	NoticeUnitDay   NoticeUnit = "day"
+	NoticeUnitMonth NoticeUnit = "month"
+	NoticeUnitWeek  NoticeUnit = "week"
 )
 
 // Valid indicates whether the value is a known member of the NoticeUnit enum.
 func (e NoticeUnit) Valid() bool {
 	switch e {
-	case Day:
+	case NoticeUnitDay:
 		return true
-	case Month:
+	case NoticeUnitMonth:
 		return true
-	case Week:
+	case NoticeUnitWeek:
 		return true
 	default:
 		return false
@@ -312,6 +369,7 @@ const (
 	AccountAlreadyInHousehold ProblemCode = "account_already_in_household"
 	AccountConnected          ProblemCode = "account_connected"
 	AccountExists             ProblemCode = "account_exists"
+	AiSwitchedOff             ProblemCode = "ai_switched_off"
 	AiUnavailable             ProblemCode = "ai_unavailable"
 	ApplicationExists         ProblemCode = "application_exists"
 	ApplicationInUse          ProblemCode = "application_in_use"
@@ -335,6 +393,7 @@ const (
 	NotFound                  ProblemCode = "not_found"
 	NotManager                ProblemCode = "not_manager"
 	PreviewChanged            ProblemCode = "preview_changed"
+	QuestionRunning           ProblemCode = "question_running"
 	RateLimited               ProblemCode = "rate_limited"
 	SharesExceed              ProblemCode = "shares_exceed"
 	SyncLimitReached          ProblemCode = "sync_limit_reached"
@@ -352,6 +411,8 @@ func (e ProblemCode) Valid() bool {
 	case AccountConnected:
 		return true
 	case AccountExists:
+		return true
+	case AiSwitchedOff:
 		return true
 	case AiUnavailable:
 		return true
@@ -399,6 +460,8 @@ func (e ProblemCode) Valid() bool {
 		return true
 	case PreviewChanged:
 		return true
+	case QuestionRunning:
+		return true
 	case RateLimited:
 		return true
 	case SharesExceed:
@@ -412,6 +475,75 @@ func (e ProblemCode) Valid() bool {
 	case Unauthenticated:
 		return true
 	case Unavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QueryCategorySide.
+const (
+	QueryCategorySideIncome   QueryCategorySide = "income"
+	QueryCategorySideSaved    QueryCategorySide = "saved"
+	QueryCategorySideSpending QueryCategorySide = "spending"
+)
+
+// Valid indicates whether the value is a known member of the QueryCategorySide enum.
+func (e QueryCategorySide) Valid() bool {
+	switch e {
+	case QueryCategorySideIncome:
+		return true
+	case QueryCategorySideSaved:
+		return true
+	case QueryCategorySideSpending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuestionError.
+const (
+	BudgetSpent QuestionError = "budget_spent"
+	Interrupted QuestionError = "interrupted"
+	ModelFailed QuestionError = "model_failed"
+	NoAnswer    QuestionError = "no_answer"
+	SwitchedOff QuestionError = "switched_off"
+)
+
+// Valid indicates whether the value is a known member of the QuestionError enum.
+func (e QuestionError) Valid() bool {
+	switch e {
+	case BudgetSpent:
+		return true
+	case Interrupted:
+		return true
+	case ModelFailed:
+		return true
+	case NoAnswer:
+		return true
+	case SwitchedOff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuestionState.
+const (
+	QuestionStateAnswered QuestionState = "answered"
+	QuestionStateFailed   QuestionState = "failed"
+	QuestionStateRunning  QuestionState = "running"
+)
+
+// Valid indicates whether the value is a known member of the QuestionState enum.
+func (e QuestionState) Valid() bool {
+	switch e {
+	case QuestionStateAnswered:
+		return true
+	case QuestionStateFailed:
+		return true
+	case QuestionStateRunning:
 		return true
 	default:
 		return false
@@ -495,22 +627,22 @@ func (e SuggestionSource) Valid() bool {
 
 // Defines values for SyncState.
 const (
-	Failed    SyncState = "failed"
-	Queued    SyncState = "queued"
-	Running   SyncState = "running"
-	Succeeded SyncState = "succeeded"
+	SyncStateFailed    SyncState = "failed"
+	SyncStateQueued    SyncState = "queued"
+	SyncStateRunning   SyncState = "running"
+	SyncStateSucceeded SyncState = "succeeded"
 )
 
 // Valid indicates whether the value is a known member of the SyncState enum.
 func (e SyncState) Valid() bool {
 	switch e {
-	case Failed:
+	case SyncStateFailed:
 		return true
-	case Queued:
+	case SyncStateQueued:
 		return true
-	case Running:
+	case SyncStateRunning:
 		return true
-	case Succeeded:
+	case SyncStateSucceeded:
 		return true
 	default:
 		return false
@@ -703,6 +835,34 @@ type AiStatus struct {
 	// Examples: 1200
 	TokensUsed int `json:"tokens_used"`
 }
+
+// AnswerPart A piece of an answer. The server fills the values from the results of the queries, the client formats them.
+type AnswerPart struct {
+	// CategoryIds The categories, for a category.
+	//
+	// Examples: ["01970000-0000-7000-8000-000000000001"]
+	CategoryIds *[]openapi_types.UUID `json:"category_ids,omitempty"`
+
+	// Currency ISO 4217, for an amount.
+	//
+	// Examples: EUR
+	Currency *string `json:"currency,omitempty"`
+
+	// Kind What the value is.
+	//
+	// Examples: amount
+	Kind AnswerPartKind `json:"kind"`
+
+	// Value Plain text for a text, a decimal for an amount or a percent, YYYY-MM-DD for a date, YYYY-MM for a month, an integer for a count, the name the model got for a category.
+	//
+	// Examples: 123.45
+	Value string `json:"value"`
+}
+
+// AnswerPartKind What the value is.
+//
+// Examples: amount
+type AnswerPartKind string
 
 // AssignmentInput Where an account belongs.
 type AssignmentInput struct {
@@ -1716,6 +1876,184 @@ type ContractTotal struct {
 	SavingPerYear string `json:"saving_per_year"`
 }
 
+// Conversation A conversation in the list.
+type Conversation struct {
+	// CreatedAt When it started.
+	//
+	// Examples: 2026-01-15T08:00:00Z
+	CreatedAt time.Time `json:"created_at"`
+
+	// HasHouseholdData A query of the conversation returned data of the household. Such a conversation is deleted when the person leaves the household.
+	//
+	// Examples: false
+	HasHouseholdData bool `json:"has_household_data"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Title The first question.
+	//
+	// Examples: What did groceries cost in the summer?
+	Title string `json:"title"`
+
+	// UpdatedAt When the last question was asked or answered.
+	//
+	// Examples: 2026-01-15T08:00:00Z
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// ConversationDetail A conversation with its questions.
+type ConversationDetail struct {
+	// CreatedAt When it started.
+	//
+	// Examples: 2026-01-15T08:00:00Z
+	CreatedAt time.Time `json:"created_at"`
+
+	// HasHouseholdData A query of the conversation returned data of the household. Such a conversation is deleted when the person leaves the household.
+	//
+	// Examples: false
+	HasHouseholdData bool `json:"has_household_data"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Questions Oldest first.
+	Questions []ConversationQuestion `json:"questions"`
+
+	// Title The first question.
+	//
+	// Examples: What did groceries cost in the summer?
+	Title string `json:"title"`
+
+	// UpdatedAt When the last question was asked or answered.
+	//
+	// Examples: 2026-01-15T08:00:00Z
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+// ConversationList A page of conversations.
+type ConversationList struct {
+	// Items Newest first.
+	Items []Conversation `json:"items"`
+
+	// NextCursor The cursor of the next page, or null.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	NextCursor *string `json:"next_cursor"`
+}
+
+// ConversationQuery A query that ran for a question, with its result. A list is empty when the query has no such result.
+type ConversationQuery struct {
+	// Categories The sums per category.
+	Categories []QueryCategory `json:"categories"`
+
+	// CategoryIds The categories the query was limited to.
+	//
+	// Examples: ["01970000-0000-7000-8000-000000000001"]
+	CategoryIds []openapi_types.UUID `json:"category_ids"`
+
+	// CompareFrom The first month of the compared period. Empty without one.
+	//
+	// Examples: 2025-06
+	CompareFrom string `json:"compare_from"`
+
+	// CompareTo The last month of the compared period.
+	//
+	// Examples: 2025-08
+	CompareTo string `json:"compare_to"`
+
+	// ContractTotals The sums of the contracts per currency.
+	ContractTotals []ContractTotal `json:"contract_totals"`
+
+	// Contracts The contracts that have not ended.
+	Contracts []QueryContract `json:"contracts"`
+
+	// From The first month (YYYY-MM) of sums, or the first day (YYYY-MM-DD) of a search. Empty without one.
+	//
+	// Examples: 2026-06
+	From string `json:"from"`
+
+	// SearchTotals Over all payments that match a search, not only the listed ones: per currency, with the own shares and without transfers.
+	SearchTotals []QuerySearchTotal `json:"search_totals"`
+
+	// SpaceId Set when the query was limited to the personal space, because AI is off for the household.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	SpaceId *openapi_types.UUID `json:"space_id"`
+
+	// Text The text a search looked for.
+	//
+	// Examples: Bakery
+	Text string `json:"text"`
+
+	// To The last month or day, which is included.
+	//
+	// Examples: 2026-08
+	To string `json:"to"`
+
+	// Tool The query.
+	//
+	// Examples: category_sums
+	Tool ConversationQueryTool `json:"tool"`
+
+	// Totals The sums per currency of a sum or comparison.
+	Totals []QueryTotal `json:"totals"`
+
+	// Transactions The found transactions, newest first.
+	Transactions []QueryTransaction `json:"transactions"`
+
+	// Truncated There are more rows than the result holds.
+	//
+	// Examples: false
+	Truncated bool `json:"truncated"`
+
+	// View person or household, for sums and contracts. Empty for a search.
+	//
+	// Examples: person
+	View string `json:"view"`
+}
+
+// ConversationQueryTool The query.
+//
+// Examples: category_sums
+type ConversationQueryTool string
+
+// ConversationQuestion A question with its answer.
+type ConversationQuestion struct {
+	// Answer The parts of the sentence in order, or null when there is no text to show.
+	Answer *[]AnswerPart `json:"answer"`
+
+	// CreatedAt When it was asked.
+	//
+	// Examples: 2026-01-15T08:00:00Z
+	CreatedAt time.Time `json:"created_at"`
+
+	// ErrorCode Why it failed, or null.
+	ErrorCode *QuestionError `json:"error_code"`
+
+	// Id The id.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Queries The queries that ran, in order.
+	Queries []ConversationQuery `json:"queries"`
+
+	// Question As the person typed it.
+	//
+	// Examples: What did groceries cost in the summer?
+	Question string `json:"question"`
+
+	// State How far a question is.
+	//
+	// Examples: answered
+	State QuestionState `json:"state"`
+}
+
 // CsvMapping How a CSV file is read. booking_date and either amount or both debit and credit are needed. Left out means not chosen.
 type CsvMapping struct {
 	// Amount The column of the signed amount.
@@ -1802,6 +2140,9 @@ type DataExport struct {
 
 	// Budgets The own budgets and those of the household.
 	Budgets []ExportBudget `json:"budgets"`
+
+	// Conversations The questions to the own data with their answers, oldest first.
+	Conversations []ConversationDetail `json:"conversations"`
 
 	// Household The household, or null.
 	Household *ExportHousehold `json:"household"`
@@ -2722,6 +3063,202 @@ type PushSubscriptionKeys struct {
 	P256dh string `json:"p256dh"`
 }
 
+// QueryCategory The sum of one category.
+type QueryCategory struct {
+	// Amount In the chosen period.
+	//
+	// Examples: 123.45
+	Amount string `json:"amount"`
+
+	// CategoryIds Empty for the transactions without a category.
+	//
+	// Examples: ["01970000-0000-7000-8000-000000000001"]
+	CategoryIds []openapi_types.UUID `json:"category_ids"`
+
+	// ChangePercent The difference in percent of the compared amount, or null when that is zero or there is none.
+	//
+	// Examples: 23.5
+	ChangePercent *string `json:"change_percent"`
+
+	// Compared In the compared period, or null without one.
+	//
+	// Examples: 100.00
+	Compared *string `json:"compared"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Difference Amount minus compared, or null.
+	//
+	// Examples: 23.45
+	Difference *string `json:"difference"`
+
+	// IsMain A row of a main category, not of a subcategory.
+	//
+	// Examples: false
+	IsMain bool `json:"is_main"`
+
+	// Side What the figure adds up.
+	//
+	// Examples: spending
+	Side QueryCategorySide `json:"side"`
+}
+
+// QueryCategorySide What the figure adds up.
+//
+// Examples: spending
+type QueryCategorySide string
+
+// QueryContract A contract in a result.
+type QueryContract struct {
+	// Amount The part of one payment that counts in the view.
+	//
+	// Examples: 123.45
+	Amount string `json:"amount"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Interval How often a contract is paid.
+	Interval ContractInterval `json:"interval"`
+
+	// Name The name of the contract.
+	//
+	// Examples: Electricity
+	Name string `json:"name"`
+
+	// NextDue The next due date.
+	//
+	// Examples: 2026-02-01
+	NextDue string `json:"next_due"`
+}
+
+// QueryFigure A figure, with the compared period when there is one.
+type QueryFigure struct {
+	// Amount In the chosen period.
+	//
+	// Examples: 123.45
+	Amount string `json:"amount"`
+
+	// ChangePercent The difference in percent of the compared amount, or null when that is zero or there is none.
+	//
+	// Examples: 23.5
+	ChangePercent *string `json:"change_percent"`
+
+	// Compared In the compared period, or null without one.
+	//
+	// Examples: 100.00
+	Compared *string `json:"compared"`
+
+	// Difference Amount minus compared, or null.
+	//
+	// Examples: 23.45
+	Difference *string `json:"difference"`
+}
+
+// QuerySearchTotal All payments that match a search, of one currency.
+type QuerySearchTotal struct {
+	// Count How many payments match.
+	//
+	// Examples: 3
+	Count int `json:"count"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Received What came in as income.
+	//
+	// Examples: 123.45
+	Received string `json:"received"`
+
+	// Saved What was put aside.
+	//
+	// Examples: 123.45
+	Saved string `json:"saved"`
+
+	// Spent What was spent, less refunds, as in the statistics.
+	//
+	// Examples: 123.45
+	Spent string `json:"spent"`
+}
+
+// QueryTotal The sums of one currency.
+type QueryTotal struct {
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Income A figure, with the compared period when there is one.
+	Income QueryFigure `json:"income"`
+
+	// Remaining A figure, with the compared period when there is one.
+	Remaining QueryFigure `json:"remaining"`
+
+	// Saved A figure, with the compared period when there is one.
+	Saved QueryFigure `json:"saved"`
+
+	// Spending A figure, with the compared period when there is one.
+	Spending QueryFigure `json:"spending"`
+}
+
+// QueryTransaction A found transaction.
+type QueryTransaction struct {
+	// Amount The full amount of the transaction.
+	//
+	// Examples: -12.34
+	Amount string `json:"amount"`
+
+	// BookingDate YYYY-MM-DD.
+	//
+	// Examples: 2026-01-15
+	BookingDate string `json:"booking_date"`
+
+	// CounterpartyName The counterparty.
+	//
+	// Examples: Bakery
+	CounterpartyName string `json:"counterparty_name"`
+
+	// Currency ISO 4217.
+	//
+	// Examples: EUR
+	Currency string `json:"currency"`
+
+	// Id The id of the transaction.
+	//
+	// Examples: 01970000-0000-7000-8000-000000000001
+	Id openapi_types.UUID `json:"id"`
+
+	// Purpose The purpose.
+	//
+	// Examples: Bread
+	Purpose string `json:"purpose"`
+}
+
+// QuestionError Why a question failed.
+//
+// Examples: budget_spent
+type QuestionError string
+
+// QuestionInput A question in own words.
+type QuestionInput struct {
+	// Question 1 to 1000 characters.
+	//
+	// Examples: What did groceries cost in the summer?
+	Question string `json:"question"`
+}
+
+// QuestionState How far a question is.
+//
+// Examples: answered
+type QuestionState string
+
 // ReceivedInvitation An invitation to the signed-in person.
 type ReceivedInvitation struct {
 	// ExpiresAt When it ends.
@@ -3332,6 +3869,15 @@ type ListContractsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListConversationsParams defines parameters for ListConversations.
+type ListConversationsParams struct {
+	// Limit The most entries of a page.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The next_cursor of the page before.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListInvitationsParams defines parameters for ListInvitations.
 type ListInvitationsParams struct {
 	// Limit The most entries of a page.
@@ -3408,6 +3954,9 @@ type ListStatisticsTransactionsParams struct {
 
 	// Counterparty Only this counterparty, without regard to case.
 	Counterparty *string `form:"counterparty,omitempty" json:"counterparty,omitempty"`
+
+	// SpaceId Only the accounts of this space.
+	SpaceId *openapi_types.UUID `form:"space_id,omitempty" json:"space_id,omitempty"`
 
 	// Limit The most entries of a page.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -3499,6 +4048,12 @@ type CreateContractJSONRequestBody = ContractInput
 
 // UpdateContractJSONRequestBody defines body for UpdateContract for application/json ContentType.
 type UpdateContractJSONRequestBody = ContractInput
+
+// CreateConversationJSONRequestBody defines body for CreateConversation for application/json ContentType.
+type CreateConversationJSONRequestBody = QuestionInput
+
+// AskQuestionJSONRequestBody defines body for AskQuestion for application/json ContentType.
+type AskQuestionJSONRequestBody = QuestionInput
 
 // CreateHouseholdJSONRequestBody defines body for CreateHousehold for application/json ContentType.
 type CreateHouseholdJSONRequestBody = HouseholdInput
@@ -3655,6 +4210,21 @@ type ServerInterface interface {
 	// UpdateContract Change a contract
 	// (PUT /v1/contracts/{id})
 	UpdateContract(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListConversations The own conversations
+	// (GET /v1/conversations)
+	ListConversations(w http.ResponseWriter, r *http.Request, params ListConversationsParams)
+	// CreateConversation Ask a question in a new conversation
+	// (POST /v1/conversations)
+	CreateConversation(w http.ResponseWriter, r *http.Request)
+	// DeleteConversation Delete a conversation
+	// (DELETE /v1/conversations/{id})
+	DeleteConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetConversation A conversation
+	// (GET /v1/conversations/{id})
+	GetConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// AskQuestion Ask a further question
+	// (POST /v1/conversations/{id}/questions)
+	AskQuestion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ExportAccounts The accounts as CSV
 	// (GET /v1/exports/accounts)
 	ExportAccounts(w http.ResponseWriter, r *http.Request)
@@ -3712,7 +4282,7 @@ type ServerInterface interface {
 	// DeletePushSubscription Switch notifications off for a device
 	// (DELETE /v1/push/subscriptions/{id})
 	DeletePushSubscription(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
-	// SetAiEnabled Switch the suggestions of a space on or off
+	// SetAiEnabled Switch AI for a space on or off
 	// (PUT /v1/spaces/{id}/ai)
 	SetAiEnabled(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetStatistics The statistics of a month
@@ -5118,6 +5688,144 @@ func (siw *ServerInterfaceWrapper) UpdateContract(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListConversations operation middleware
+func (siw *ServerInterfaceWrapper) ListConversations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListConversationsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConversations(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateConversation operation middleware
+func (siw *ServerInterfaceWrapper) CreateConversation(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateConversation(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteConversation operation middleware
+func (siw *ServerInterfaceWrapper) DeleteConversation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteConversation(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetConversation operation middleware
+func (siw *ServerInterfaceWrapper) GetConversation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConversation(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AskQuestion operation middleware
+func (siw *ServerInterfaceWrapper) AskQuestion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AskQuestion(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportAccounts operation middleware
 func (siw *ServerInterfaceWrapper) ExportAccounts(w http.ResponseWriter, r *http.Request) {
 
@@ -5844,6 +6552,19 @@ func (siw *ServerInterfaceWrapper) ListStatisticsTransactions(w http.ResponseWri
 		return
 	}
 
+	// ------------- Optional query parameter "space_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "space_id", r.URL.Query(), &params.SpaceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "space_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "space_id", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "limit" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
@@ -6381,6 +7102,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/budgets", wrapper.CreateBudget)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/budgets/{id}", wrapper.DeleteBudget)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/budgets/{id}", wrapper.UpdateBudget)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/conversations", wrapper.ListConversations)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/conversations", wrapper.CreateConversation)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/conversations/{id}", wrapper.DeleteConversation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/conversations/{id}", wrapper.GetConversation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/conversations/{id}/questions", wrapper.AskQuestion)
 
 	return m
 }
@@ -9815,6 +10541,429 @@ func (response UpdateContract429ApplicationProblemPlusJSONResponse) VisitUpdateC
 	return err
 }
 
+type ListConversationsRequestObject struct {
+	Params ListConversationsParams
+}
+
+type ListConversationsResponseObject interface {
+	VisitListConversationsResponse(w http.ResponseWriter) error
+}
+
+type ListConversations200JSONResponse ConversationList
+
+func (response ListConversations200JSONResponse) VisitListConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversations400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversations400ApplicationProblemPlusJSONResponse) VisitListConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversations401ApplicationProblemPlusJSONResponse Problem
+
+func (response ListConversations401ApplicationProblemPlusJSONResponse) VisitListConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateConversationRequestObject struct {
+	Body *CreateConversationJSONRequestBody
+}
+
+type CreateConversationResponseObject interface {
+	VisitCreateConversationResponse(w http.ResponseWriter) error
+}
+
+type CreateConversation201JSONResponse ConversationDetail
+
+func (response CreateConversation201JSONResponse) VisitCreateConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateConversation400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response CreateConversation400ApplicationProblemPlusJSONResponse) VisitCreateConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateConversation401ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateConversation401ApplicationProblemPlusJSONResponse) VisitCreateConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateConversation403ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateConversation403ApplicationProblemPlusJSONResponse) VisitCreateConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateConversation409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateConversation409ApplicationProblemPlusJSONResponse) VisitCreateConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateConversation429ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateConversation429ApplicationProblemPlusJSONResponse) VisitCreateConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateConversation503ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateConversation503ApplicationProblemPlusJSONResponse) VisitCreateConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteConversationRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteConversationResponseObject interface {
+	VisitDeleteConversationResponse(w http.ResponseWriter) error
+}
+
+type DeleteConversation204Response struct {
+}
+
+func (response DeleteConversation204Response) VisitDeleteConversationResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteConversation400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteConversation400ApplicationProblemPlusJSONResponse) VisitDeleteConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteConversation401ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteConversation401ApplicationProblemPlusJSONResponse) VisitDeleteConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteConversation403ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteConversation403ApplicationProblemPlusJSONResponse) VisitDeleteConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteConversation404ApplicationProblemPlusJSONResponse Problem
+
+func (response DeleteConversation404ApplicationProblemPlusJSONResponse) VisitDeleteConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConversationRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetConversationResponseObject interface {
+	VisitGetConversationResponse(w http.ResponseWriter) error
+}
+
+type GetConversation200JSONResponse ConversationDetail
+
+func (response GetConversation200JSONResponse) VisitGetConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConversation400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response GetConversation400ApplicationProblemPlusJSONResponse) VisitGetConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConversation401ApplicationProblemPlusJSONResponse Problem
+
+func (response GetConversation401ApplicationProblemPlusJSONResponse) VisitGetConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConversation404ApplicationProblemPlusJSONResponse Problem
+
+func (response GetConversation404ApplicationProblemPlusJSONResponse) VisitGetConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskQuestionRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *AskQuestionJSONRequestBody
+}
+
+type AskQuestionResponseObject interface {
+	VisitAskQuestionResponse(w http.ResponseWriter) error
+}
+
+type AskQuestion201JSONResponse ConversationQuestion
+
+func (response AskQuestion201JSONResponse) VisitAskQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskQuestion400ApplicationProblemPlusJSONResponse struct {
+	ProblemApplicationProblemPlusJSONResponse
+}
+
+func (response AskQuestion400ApplicationProblemPlusJSONResponse) VisitAskQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ProblemApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskQuestion401ApplicationProblemPlusJSONResponse Problem
+
+func (response AskQuestion401ApplicationProblemPlusJSONResponse) VisitAskQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskQuestion403ApplicationProblemPlusJSONResponse Problem
+
+func (response AskQuestion403ApplicationProblemPlusJSONResponse) VisitAskQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskQuestion404ApplicationProblemPlusJSONResponse Problem
+
+func (response AskQuestion404ApplicationProblemPlusJSONResponse) VisitAskQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskQuestion409ApplicationProblemPlusJSONResponse Problem
+
+func (response AskQuestion409ApplicationProblemPlusJSONResponse) VisitAskQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskQuestion429ApplicationProblemPlusJSONResponse Problem
+
+func (response AskQuestion429ApplicationProblemPlusJSONResponse) VisitAskQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskQuestion503ApplicationProblemPlusJSONResponse Problem
+
+func (response AskQuestion503ApplicationProblemPlusJSONResponse) VisitAskQuestionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ExportAccountsRequestObject struct {
 }
 
@@ -11955,6 +13104,21 @@ type StrictServerInterface interface {
 	// UpdateContract Change a contract
 	// (PUT /v1/contracts/{id})
 	UpdateContract(ctx context.Context, request UpdateContractRequestObject) (UpdateContractResponseObject, error)
+	// ListConversations The own conversations
+	// (GET /v1/conversations)
+	ListConversations(ctx context.Context, request ListConversationsRequestObject) (ListConversationsResponseObject, error)
+	// CreateConversation Ask a question in a new conversation
+	// (POST /v1/conversations)
+	CreateConversation(ctx context.Context, request CreateConversationRequestObject) (CreateConversationResponseObject, error)
+	// DeleteConversation Delete a conversation
+	// (DELETE /v1/conversations/{id})
+	DeleteConversation(ctx context.Context, request DeleteConversationRequestObject) (DeleteConversationResponseObject, error)
+	// GetConversation A conversation
+	// (GET /v1/conversations/{id})
+	GetConversation(ctx context.Context, request GetConversationRequestObject) (GetConversationResponseObject, error)
+	// AskQuestion Ask a further question
+	// (POST /v1/conversations/{id}/questions)
+	AskQuestion(ctx context.Context, request AskQuestionRequestObject) (AskQuestionResponseObject, error)
 	// ExportAccounts The accounts as CSV
 	// (GET /v1/exports/accounts)
 	ExportAccounts(ctx context.Context, request ExportAccountsRequestObject) (ExportAccountsResponseObject, error)
@@ -12012,7 +13176,7 @@ type StrictServerInterface interface {
 	// DeletePushSubscription Switch notifications off for a device
 	// (DELETE /v1/push/subscriptions/{id})
 	DeletePushSubscription(ctx context.Context, request DeletePushSubscriptionRequestObject) (DeletePushSubscriptionResponseObject, error)
-	// SetAiEnabled Switch the suggestions of a space on or off
+	// SetAiEnabled Switch AI for a space on or off
 	// (PUT /v1/spaces/{id}/ai)
 	SetAiEnabled(ctx context.Context, request SetAiEnabledRequestObject) (SetAiEnabledResponseObject, error)
 	// GetStatistics The statistics of a month
@@ -13311,6 +14475,148 @@ func (sh *strictHandler) UpdateContract(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateContractResponseObject); ok {
 		if err := validResponse.VisitUpdateContractResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListConversations operation middleware
+func (sh *strictHandler) ListConversations(w http.ResponseWriter, r *http.Request, params ListConversationsParams) {
+	var request ListConversationsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListConversations(ctx, request.(ListConversationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListConversations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListConversationsResponseObject); ok {
+		if err := validResponse.VisitListConversationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateConversation operation middleware
+func (sh *strictHandler) CreateConversation(w http.ResponseWriter, r *http.Request) {
+	var request CreateConversationRequestObject
+
+	var body CreateConversationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateConversation(ctx, request.(CreateConversationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateConversation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateConversationResponseObject); ok {
+		if err := validResponse.VisitCreateConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteConversation operation middleware
+func (sh *strictHandler) DeleteConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteConversationRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteConversation(ctx, request.(DeleteConversationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteConversation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteConversationResponseObject); ok {
+		if err := validResponse.VisitDeleteConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetConversation operation middleware
+func (sh *strictHandler) GetConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetConversationRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetConversation(ctx, request.(GetConversationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetConversation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetConversationResponseObject); ok {
+		if err := validResponse.VisitGetConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AskQuestion operation middleware
+func (sh *strictHandler) AskQuestion(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request AskQuestionRequestObject
+
+	request.Id = id
+
+	var body AskQuestionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AskQuestion(ctx, request.(AskQuestionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AskQuestion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AskQuestionResponseObject); ok {
+		if err := validResponse.VisitAskQuestionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

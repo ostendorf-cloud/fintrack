@@ -18,7 +18,8 @@
     "categories": "Kategorien",
     "rules": "Regeln",
     "contracts": "Verträge",
-    "budgets": "Budgets"
+    "budgets": "Budgets",
+    "questions": "Fragen"
   },
   "userMenu": {
     "label": "Dein Menü öffnen",
@@ -331,8 +332,8 @@
       "text": "Die Konten, die du verwaltest, werden wieder persönlich, und deine Anteile werden entfernt.",
       "action": "Haushalt verlassen",
       "confirmTitle": "{name} verlassen?",
-      "confirmText": "Die Konten, die du verwaltest, gehen zurück zu deinen persönlichen Konten, und die anderen sehen sie nicht mehr. Du siehst die Konten der anderen nicht mehr.",
-      "confirmLast": "Du bist das einzige Mitglied, der Haushalt endet also. Deine Konten gehen zurück zu deinen persönlichen Konten.",
+      "confirmText": "Die Konten, die du verwaltest, gehen zurück zu deinen persönlichen Konten, und die anderen sehen sie nicht mehr. Du siehst die Konten der anderen nicht mehr. Deine Gespräche mit Zahlen des Haushalts werden gelöscht.",
+      "confirmLast": "Du bist das einzige Mitglied, der Haushalt endet also. Deine Konten gehen zurück zu deinen persönlichen Konten. Deine Gespräche mit Zahlen des Haushalts werden gelöscht.",
       "done": "Du hast den Haushalt verlassen."
     }
   },
@@ -447,7 +448,7 @@
       "text": "Löscht alles, was Cashflut über dich speichert.",
       "action": "Konto löschen",
       "confirmTitle": "Dein Konto löschen?",
-      "confirmText": "Das Konto {email} wird mit seinen Bankverbindungen, Konten und Umsätzen gelöscht. Die Zustimmungen bei den Banken enden, und du verlässt deinen Haushalt. Das lässt sich nicht rückgängig machen."
+      "confirmText": "Das Konto {email} wird mit seinen Bankverbindungen, Konten und Umsätzen gelöscht. Die Zustimmungen bei den Banken enden, und du verlässt deinen Haushalt. Das lässt sich nicht rückgängig machen. Auch deine Gespräche werden gelöscht."
     },
     "export": {
       "title": "Daten exportieren",
@@ -467,13 +468,13 @@
       "failed": "Die Mitteilungen dieses Geräts ließen sich nicht lesen oder ändern. Prüfe deine Verbindung und lade die Seite neu."
     },
     "ai": {
-      "title": "Kategorievorschläge durch KI",
-      "text": "Wähle, wo ein Modell des Betreibers Kategorien für Umsätze vorschlägt, die keine Regel sortiert hat. Ein Vorschlag zählt erst, wenn du ihn übernimmst. Das Modell bekommt den Namen der Gegenseite, den Verwendungszweck, den Betrag, den Händlercode und die Namen deiner Kategorien. IBANs, Kartennummern und Namen von Personen dieser Installation werden vorher entfernt.",
+      "title": "Vorschläge und Fragen mit KI",
+      "text": "Wähle, womit das Modell arbeitet, das für diese Installation eingerichtet ist. Es schlägt Kategorien für Buchungen vor, die keine Regel sortiert hat, und es beantwortet deine Fragen. Ein Vorschlag zählt erst, wenn du ihn annimmst. Für einen Vorschlag bekommt das Modell den Namen der Gegenseite, den Verwendungszweck, den Betrag, den Branchencode des Händlers und die Namen deiner Kategorien. Für eine Frage bekommt es die Frage, die Namen deiner Kategorien und die Ergebnisse der Abfragen, die es anfordert: Summen, Verträge und gefundene Buchungen mit Name und Verwendungszweck. IBANs, Kartennummern, andere lange Zahlen und Namen von Personen dieser Installation werden vorher entfernt.",
       "model": "Modell: {model}",
       "unconfigured": "Wer diese Installation betreibt, hat kein Modell eingerichtet.",
-      "personal": "Kategorien für meinen persönlichen Bereich vorschlagen",
-      "household": "Kategorien für den Haushalt {name} vorschlagen",
-      "householdNote": "Das gilt für alle Mitglieder.",
+      "personal": "KI für meinen persönlichen Bereich nutzen",
+      "household": "KI für den Haushalt {name} nutzen",
+      "householdNote": "Das gilt für alle Mitglieder. Fragen lesen die Konten des Haushalts nur, solange dies eingeschaltet ist.",
       "used": "{used} von {limit} Token hat die ganze Installation heute verbraucht. Die Zählung beginnt um Mitternacht UTC neu.",
       "failed": "Die Einstellungen der Vorschläge wurden nicht geladen."
     }
@@ -523,9 +524,11 @@
       "importTooManyRows": "Die Datei hat mehr als 10.000 Zeilen. Exportiere bei deiner Bank einen kürzeren Zeitraum.",
       "categoryInUse": "Umsätze oder Regeln benutzen diese Kategorie. Wähle eine Kategorie, die übernimmt.",
       "categoryFixed": "Umbuchungen und Beiträge haben keine Unterkategorien und lassen sich nicht löschen.",
-      "limitReached": "Ein Bereich fasst höchstens 200 Kategorien, 200 Regeln, 200 Verträge und 100 Budgets. Lösche zuerst etwas davon.",
+      "limitReached": "Die Grenze ist erreicht. Ein Bereich fasst je 200 Kategorien, Regeln und Verträge und 100 Budgets, und du kannst 200 Gespräche mit je 50 Fragen behalten. Lösche, was du nicht mehr brauchst.",
       "budgetExists": "Diese Kategorie hat für Zeitraum und Währung schon ein Budget. Ändere das vorhandene.",
-      "aiUnavailable": "Wer diese Installation betreibt, hat kein Modell eingerichtet. Vorschläge lassen sich daher nicht einschalten."
+      "aiUnavailable": "Wer diese Installation betreibt, hat kein Modell eingerichtet. Deshalb gibt es keine Vorschläge und keine Fragen.",
+      "aiSwitchedOff": "KI ist für deinen persönlichen Bereich aus. Schalte sie in den Einstellungen ein.",
+      "questionRunning": "Eine Frage wird noch beantwortet. Warte darauf und frage dann erneut."
     }
   },
   "categoryName": {
@@ -864,7 +867,8 @@
       "empty": {
         "title": "Hier zählt kein Umsatz",
         "text": "In diesen Monaten trägt kein Umsatz zu dieser Zahl bei. Geh zurück und wähle eine andere."
-      }
+      },
+      "personalOnly": "Nur persönliche Konten"
     },
     "booked": "Gebucht: {amount}"
   },
@@ -1038,6 +1042,77 @@
       "text": "Limit und Übertrag gehen verloren. Deine Umsätze bleiben.",
       "confirm": "Budget löschen",
       "done": "Das Budget ist gelöscht."
+    }
+  },
+  "questions": {
+    "title": "Fragen",
+    "description": "Frage in eigenen Worten nach deinem Geld. Die Zahlen stammen aus deinen Daten, und jedes Ergebnis führt zu seinen Buchungen.",
+    "field": "Deine Frage",
+    "next": "Eine weitere Frage",
+    "example": "Zum Beispiel: Was haben Lebensmittel im Sommer gekostet?",
+    "ask": "Fragen",
+    "earlier": "Frühere Gespräche",
+    "conversation": "Gespräch",
+    "back": "Zurück zu den Fragen",
+    "empty": {
+      "title": "Noch keine Frage",
+      "text": "Hier stehen deine Gespräche. Schreibe deine erste Frage in das Feld oben."
+    },
+    "gone": {
+      "title": "Dieses Gespräch gibt es nicht mehr",
+      "text": "Es wurde gelöscht, oder es enthielt Zahlen eines Haushalts, den du verlassen hast.",
+      "action": "Neue Frage stellen"
+    },
+    "unconfigured": "Wer diese Installation betreibt, hat kein Modell eingerichtet. Deshalb kann keine Frage beantwortet werden.",
+    "off": "KI ist für deinen persönlichen Bereich aus, deshalb kannst du nicht fragen. Schalte sie in den Einstellungen ein.",
+    "toSettings": "Einstellungen öffnen",
+    "householdOff": "KI ist für deinen Haushalt aus. Antworten lassen die Konten des Haushalts weg, deshalb können die Zahlen von der Statistik abweichen.",
+    "running": "Die Antwort wird erstellt …",
+    "tablesOnly": "Zu dieser Frage gibt es keinen Satz. Die Ergebnisse darunter zeigen die Zahlen.",
+    "failed": {
+      "budgetSpent": "Das Modell hat sein Budget für heute aufgebraucht. Frage morgen erneut.",
+      "modelFailed": "Das Modell hat nicht geantwortet. Versuche es später erneut.",
+      "noAnswer": "Aus deinen Daten ließ sich keine Antwort bilden. Versuche, anders zu fragen.",
+      "switchedOff": "KI wurde ausgeschaltet, während die Frage offen war.",
+      "interrupted": "Die Antwort wurde unterbrochen. Frage erneut."
+    },
+    "delete": {
+      "action": "Gespräch löschen",
+      "title": "Das Gespräch „{name}“ löschen?",
+      "text": "Seine Fragen und Antworten gehen verloren. Deine Buchungen bleiben.",
+      "confirm": "Gespräch löschen",
+      "done": "Das Gespräch ist gelöscht."
+    },
+    "query": {
+      "tool": {
+        "category_sums": "Summen nach Kategorie",
+        "compare_periods": "Zwei Zeiträume im Vergleich",
+        "contracts": "Verträge",
+        "search_transactions": "Suche in den Buchungen"
+      },
+      "view": {
+        "person": "Meine Zahlen",
+        "household": "Haushalt"
+      },
+      "searched": "Gesucht: „{text}“",
+      "since": "ab {date}",
+      "until": "bis {date}",
+      "comparedWith": "verglichen mit {when}",
+      "totals": "Insgesamt",
+      "categories": "Nach Kategorie",
+      "name": "Kennzahl",
+      "amount": "Betrag",
+      "before": "Vorher:",
+      "open": "{name}: {amount}. Buchungen anzeigen.",
+      "nothing": "Nichts gefunden.",
+      "truncated": "Es gibt mehr, als diese Liste zeigt.",
+      "matching": "{count} Zahlung passt. | {count} Zahlungen passen.",
+      "spent": "Ausgegeben: {amount}.",
+      "received": "Einnahmen: {amount}.",
+      "saved": "Gespart: {amount}.",
+      "matchingNote": "Diese Summen zählen alle passenden Zahlungen mit deinen Anteilen und ohne Umbuchungen. Die Buchungen zeigen volle Beträge.",
+      "toTransactions": "Buchungen anzeigen",
+      "toContracts": "Verträge anzeigen"
     }
   }
 }

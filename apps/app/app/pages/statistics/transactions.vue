@@ -47,10 +47,15 @@ const title = computed(() => {
   })
 })
 const subject = computed(() => {
-  const { counterparty, category_id, unsorted } = filter.value
-  if (counterparty) return counterparty
-  if (unsorted) return t('category.unsorted')
-  return category_id.length > 0 ? name(category_id) : undefined
+  const { counterparty, category_id, unsorted, space_id } = filter.value
+  let what: string | undefined
+  if (counterparty) what = counterparty
+  else if (unsorted) what = t('category.unsorted')
+  else if (category_id.length > 0) what = name(category_id)
+  // A link from an answer can leave the household accounts out. The list says so.
+  if (space_id !== session.me?.personal_space_id) return what
+  const personal = t('statistics.list.personalOnly')
+  return what ? `${what} · ${personal}` : personal
 })
 useHead({ title })
 

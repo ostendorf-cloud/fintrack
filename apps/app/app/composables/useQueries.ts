@@ -241,6 +241,7 @@ export function useStatisticsTransactionsQuery(
       category_id: filter.category_id.length > 0 ? filter.category_id : undefined,
       unsorted: filter.unsorted || undefined,
       counterparty: filter.counterparty || undefined,
+      space_id: filter.space_id || undefined,
     }
   }
   return useInfiniteQuery({
@@ -314,5 +315,26 @@ export function useAiQuery() {
   return useQuery({
     key: () => ['ai'],
     query: async ({ signal }) => body(await $api.GET('/v1/ai', { signal })),
+  })
+}
+
+/** The conversations of the person, newest first. */
+export function useConversationsQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['conversations', 'list'],
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(await $api.GET('/v1/conversations', { params: { query: { limit, cursor } }, signal })),
+      ),
+  })
+}
+
+export function useConversationQuery(id: MaybeRefOrGetter<string>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['conversations', 'one', toValue(id)],
+    query: async ({ signal }) =>
+      body(await $api.GET('/v1/conversations/{id}', { params: { path: { id: toValue(id) } }, signal })),
   })
 }

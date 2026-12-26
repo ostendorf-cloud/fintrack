@@ -164,6 +164,12 @@ func leave(ctx context.Context, q *sqlcgen.Queries, userID, id uuid.UUID) error 
 			return fmt.Errorf("move an account back: %w", err)
 		}
 	}
+	// The own conversations that read data of this household go with it, for good: the person decided
+	// to leave, and after that nothing of the household stays with them. No question can be stored in
+	// between, because that takes the lock of the personal space.
+	if err := q.DeleteConversationsOfHousehold(ctx, sqlcgen.DeleteConversationsOfHouseholdParams{UserID: userID, HouseholdID: id}); err != nil {
+		return fmt.Errorf("delete the conversations of the household: %w", err)
+	}
 	if err := q.DeleteSharesOfUser(ctx, sqlcgen.DeleteSharesOfUserParams{SpaceID: id, UserID: userID}); err != nil {
 		return fmt.Errorf("delete the own shares: %w", err)
 	}
@@ -291,8 +297,9 @@ func (s *Service) DeletePerson(ctx context.Context, userID uuid.UUID) error {
 		if _, err := q.LockUser(ctx, userID); err != nil {
 			return fmt.Errorf("lock the account: %w", err)
 		}
+		// The conversations go first and for good: the person asked for the deletion of everything.
 		for _, step := range []func(context.Context, uuid.UUID) error{
-			q.DeleteSyncRunsOfUser, q.DeleteConnectionsOfUser, q.DeleteBankApplicationsOfUser, q.DeletePushSubscriptionsOfUser,
+			q.DeleteSyncRunsOfUser, q.DeleteConnectionsOfUser, q.DeleteBankApplicationsOfUser, q.DeletePushSubscriptionsOfUser, q.DeleteConversationsOfUser,
 		} {
 			if err := step(ctx, userID); err != nil {
 				return fmt.Errorf("delete the bank access and the devices: %w", err)

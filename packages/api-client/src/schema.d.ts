@@ -718,7 +718,7 @@ export interface paths {
         };
         /**
          * What the model does for the signed-in person
-         * @description Whether the installation has a model, how many tokens it used today and whether AI is on for the own spaces. It answers also while no model is set up.
+         * @description Whether the installation has a model, how many tokens it used today and whether AI is on for the own spaces. The switches cover suggestions and questions, and the tokens of both count. It answers also while no model is set up.
          */
         get: operations["getAiStatus"];
         put?: never;
@@ -738,8 +738,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Switch the suggestions of a space on or off
-         * @description Any member may change the switch of a household. Switching on answers ai_unavailable while no model is set up. Switching off removes the suggestions of the space.
+         * Switch AI for a space on or off
+         * @description The switch allows suggestions and questions. Any member may change the switch of a household. Switching on answers ai_unavailable while no model is set up. Switching off removes the suggestions of the space. Questions need the switch of the personal area, and read the accounts of the household only while the switch of the household is on.
          */
         put: operations["setAiEnabled"];
         post?: never;
@@ -1225,6 +1225,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The own conversations
+         * @description Newest first.
+         */
+        get: operations["listConversations"];
+        put?: never;
+        /**
+         * Ask a question in a new conversation
+         * @description Stores the question and answers it in the background with the model of the operator. The live events tell when it is done. Needs the AI switch of the personal area. Accounts of the household are read only while the switch of the household is on.
+         */
+        post: operations["createConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A conversation
+         * @description With all its questions, oldest first.
+         */
+        get: operations["getConversation"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a conversation
+         * @description With all its questions and answers, for good.
+         */
+        delete: operations["deleteConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/conversations/{id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a further question
+         * @description In an existing conversation. The model also gets the last five questions of the conversation and the queries they ran, not their answers.
+         */
+        post: operations["askQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1233,7 +1301,7 @@ export interface components {
          * @description The stable name of an error.
          * @enum {string}
          */
-        ProblemCode: "invalid_request" | "unauthenticated" | "forbidden" | "not_found" | "method_not_allowed" | "too_large" | "rate_limited" | "internal" | "unavailable" | "household_exists" | "account_already_in_household" | "account_connected" | "not_manager" | "shares_exceed" | "application_exists" | "application_in_use" | "application_missing" | "application_rejected" | "connection_not_active" | "sync_limit_reached" | "bank_unavailable" | "bank_rate_limited" | "account_exists" | "transaction_not_manual" | "preview_changed" | "import_unreadable" | "import_wrong_account" | "import_too_many_rows" | "category_in_use" | "category_fixed" | "limit_reached" | "budget_exists" | "ai_unavailable";
+        ProblemCode: "invalid_request" | "unauthenticated" | "forbidden" | "not_found" | "method_not_allowed" | "too_large" | "rate_limited" | "internal" | "unavailable" | "household_exists" | "account_already_in_household" | "account_connected" | "not_manager" | "shares_exceed" | "application_exists" | "application_in_use" | "application_missing" | "application_rejected" | "connection_not_active" | "sync_limit_reached" | "bank_unavailable" | "bank_rate_limited" | "account_exists" | "transaction_not_manual" | "preview_changed" | "import_unreadable" | "import_wrong_account" | "import_too_many_rows" | "category_in_use" | "category_fixed" | "limit_reached" | "budget_exists" | "ai_unavailable" | "ai_switched_off" | "question_running";
         /** @description An error, as application/problem+json. */
         Problem: {
             /**
@@ -3292,6 +3360,8 @@ export interface components {
             shares: components["schemas"]["ExportShare"][];
             /** @description The own budgets and those of the household. */
             budgets: components["schemas"]["ExportBudget"][];
+            /** @description The questions to the own data with their answers, oldest first. */
+            conversations: components["schemas"]["ConversationDetail"][];
         };
         /** @description A transaction the bank has announced and not booked. */
         PendingTransaction: {
@@ -3819,6 +3889,389 @@ export interface components {
              * @example 01970000-0000-7000-8000-000000000001
              */
             next_cursor: string | null;
+        };
+        /** @description A question in own words. */
+        QuestionInput: {
+            /**
+             * @description 1 to 1000 characters.
+             * @example What did groceries cost in the summer?
+             */
+            question: string;
+        };
+        /** @description A conversation in the list. */
+        Conversation: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * @description The first question.
+             * @example What did groceries cost in the summer?
+             */
+            title: string;
+            /**
+             * @description A query of the conversation returned data of the household. Such a conversation is deleted when the person leaves the household.
+             * @example false
+             */
+            has_household_data: boolean;
+            /**
+             * Format: date-time
+             * @description When it started.
+             * @example 2026-01-15T08:00:00Z
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When the last question was asked or answered.
+             * @example 2026-01-15T08:00:00Z
+             */
+            updated_at: string;
+        };
+        /** @description A page of conversations. */
+        ConversationList: {
+            /** @description Newest first. */
+            items: components["schemas"]["Conversation"][];
+            /**
+             * @description The cursor of the next page, or null.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            next_cursor: string | null;
+        };
+        /** @description A conversation with its questions. */
+        ConversationDetail: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * @description The first question.
+             * @example What did groceries cost in the summer?
+             */
+            title: string;
+            /**
+             * @description A query of the conversation returned data of the household. Such a conversation is deleted when the person leaves the household.
+             * @example false
+             */
+            has_household_data: boolean;
+            /**
+             * Format: date-time
+             * @description When it started.
+             * @example 2026-01-15T08:00:00Z
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When the last question was asked or answered.
+             * @example 2026-01-15T08:00:00Z
+             */
+            updated_at: string;
+            /** @description Oldest first. */
+            questions: components["schemas"]["ConversationQuestion"][];
+        };
+        /**
+         * @description How far a question is.
+         * @example answered
+         * @enum {string}
+         */
+        QuestionState: "running" | "answered" | "failed";
+        /**
+         * @description Why a question failed.
+         * @example budget_spent
+         * @enum {string}
+         */
+        QuestionError: "budget_spent" | "model_failed" | "no_answer" | "switched_off" | "interrupted";
+        /** @description A question with its answer. */
+        ConversationQuestion: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * @description As the person typed it.
+             * @example What did groceries cost in the summer?
+             */
+            question: string;
+            state: components["schemas"]["QuestionState"];
+            /** @description Why it failed, or null. */
+            error_code: components["schemas"]["QuestionError"] | null;
+            /** @description The parts of the sentence in order, or null when there is no text to show. */
+            answer: components["schemas"]["AnswerPart"][] | null;
+            /** @description The queries that ran, in order. */
+            queries: components["schemas"]["ConversationQuery"][];
+            /**
+             * Format: date-time
+             * @description When it was asked.
+             * @example 2026-01-15T08:00:00Z
+             */
+            created_at: string;
+        };
+        /** @description A piece of an answer. The server fills the values from the results of the queries, the client formats them. */
+        AnswerPart: {
+            /**
+             * @description What the value is.
+             * @example amount
+             * @enum {string}
+             */
+            kind: "text" | "amount" | "percent" | "date" | "month" | "count" | "category";
+            /**
+             * @description Plain text for a text, a decimal for an amount or a percent, YYYY-MM-DD for a date, YYYY-MM for a month, an integer for a count, the name the model got for a category.
+             * @example 123.45
+             */
+            value: string;
+            /**
+             * @description ISO 4217, for an amount.
+             * @example EUR
+             */
+            currency?: string;
+            /**
+             * @description The categories, for a category.
+             * @example [
+             *       "01970000-0000-7000-8000-000000000001"
+             *     ]
+             */
+            category_ids?: string[];
+        };
+        /** @description A query that ran for a question, with its result. A list is empty when the query has no such result. */
+        ConversationQuery: {
+            /**
+             * @description The query.
+             * @example category_sums
+             * @enum {string}
+             */
+            tool: "category_sums" | "compare_periods" | "contracts" | "search_transactions";
+            /**
+             * @description person or household, for sums and contracts. Empty for a search.
+             * @example person
+             */
+            view: string;
+            /**
+             * @description The first month (YYYY-MM) of sums, or the first day (YYYY-MM-DD) of a search. Empty without one.
+             * @example 2026-06
+             */
+            from: string;
+            /**
+             * @description The last month or day, which is included.
+             * @example 2026-08
+             */
+            to: string;
+            /**
+             * @description The first month of the compared period. Empty without one.
+             * @example 2025-06
+             */
+            compare_from: string;
+            /**
+             * @description The last month of the compared period.
+             * @example 2025-08
+             */
+            compare_to: string;
+            /**
+             * @description The categories the query was limited to.
+             * @example [
+             *       "01970000-0000-7000-8000-000000000001"
+             *     ]
+             */
+            category_ids: string[];
+            /**
+             * @description The text a search looked for.
+             * @example Bakery
+             */
+            text: string;
+            /**
+             * Format: uuid
+             * @description Set when the query was limited to the personal space, because AI is off for the household.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            space_id: string | null;
+            /**
+             * @description There are more rows than the result holds.
+             * @example false
+             */
+            truncated: boolean;
+            /** @description The sums per currency of a sum or comparison. */
+            totals: components["schemas"]["QueryTotal"][];
+            /** @description The sums per category. */
+            categories: components["schemas"]["QueryCategory"][];
+            /** @description The contracts that have not ended. */
+            contracts: components["schemas"]["QueryContract"][];
+            /** @description The sums of the contracts per currency. */
+            contract_totals: components["schemas"]["ContractTotal"][];
+            /** @description The found transactions, newest first. */
+            transactions: components["schemas"]["QueryTransaction"][];
+            /** @description Over all payments that match a search, not only the listed ones: per currency, with the own shares and without transfers. */
+            search_totals: components["schemas"]["QuerySearchTotal"][];
+        };
+        /** @description A figure, with the compared period when there is one. */
+        QueryFigure: {
+            /**
+             * @description In the chosen period.
+             * @example 123.45
+             */
+            amount: string;
+            /**
+             * @description In the compared period, or null without one.
+             * @example 100.00
+             */
+            compared: string | null;
+            /**
+             * @description Amount minus compared, or null.
+             * @example 23.45
+             */
+            difference: string | null;
+            /**
+             * @description The difference in percent of the compared amount, or null when that is zero or there is none.
+             * @example 23.5
+             */
+            change_percent: string | null;
+        };
+        /** @description The sums of one currency. */
+        QueryTotal: {
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            income: components["schemas"]["QueryFigure"];
+            spending: components["schemas"]["QueryFigure"];
+            remaining: components["schemas"]["QueryFigure"];
+            saved: components["schemas"]["QueryFigure"];
+        };
+        /** @description The sum of one category. */
+        QueryCategory: {
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description What the figure adds up.
+             * @example spending
+             * @enum {string}
+             */
+            side: "income" | "spending" | "saved";
+            /**
+             * @description A row of a main category, not of a subcategory.
+             * @example false
+             */
+            is_main: boolean;
+            /**
+             * @description Empty for the transactions without a category.
+             * @example [
+             *       "01970000-0000-7000-8000-000000000001"
+             *     ]
+             */
+            category_ids: string[];
+            /**
+             * @description In the chosen period.
+             * @example 123.45
+             */
+            amount: string;
+            /**
+             * @description In the compared period, or null without one.
+             * @example 100.00
+             */
+            compared: string | null;
+            /**
+             * @description Amount minus compared, or null.
+             * @example 23.45
+             */
+            difference: string | null;
+            /**
+             * @description The difference in percent of the compared amount, or null when that is zero or there is none.
+             * @example 23.5
+             */
+            change_percent: string | null;
+        };
+        /** @description A contract in a result. */
+        QueryContract: {
+            /**
+             * @description The name of the contract.
+             * @example Electricity
+             */
+            name: string;
+            /**
+             * @description The part of one payment that counts in the view.
+             * @example 123.45
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            interval: components["schemas"]["ContractInterval"];
+            /**
+             * @description The next due date.
+             * @example 2026-02-01
+             */
+            next_due: string;
+        };
+        /** @description A found transaction. */
+        QueryTransaction: {
+            /**
+             * Format: uuid
+             * @description The id of the transaction.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * @description YYYY-MM-DD.
+             * @example 2026-01-15
+             */
+            booking_date: string;
+            /**
+             * @description The counterparty.
+             * @example Bakery
+             */
+            counterparty_name: string;
+            /**
+             * @description The purpose.
+             * @example Bread
+             */
+            purpose: string;
+            /**
+             * @description The full amount of the transaction.
+             * @example -12.34
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+        };
+        /** @description All payments that match a search, of one currency. */
+        QuerySearchTotal: {
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description How many payments match.
+             * @example 3
+             */
+            count: number;
+            /**
+             * @description What was spent, less refunds, as in the statistics.
+             * @example 123.45
+             */
+            spent: string;
+            /**
+             * @description What came in as income.
+             * @example 123.45
+             */
+            received: string;
+            /**
+             * @description What was put aside.
+             * @example 123.45
+             */
+            saved: string;
         };
     };
     responses: {
@@ -6210,6 +6663,11 @@ export interface operations {
                  */
                 counterparty?: string;
                 /**
+                 * @description Only the accounts of this space.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                space_id?: string;
+                /**
                  * @description The most entries of a page.
                  * @example 50
                  */
@@ -6371,6 +6829,163 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             429: components["responses"]["Problem"];
+        };
+    };
+    listConversations: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The most entries of a page.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description The next_cursor of the page before.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+        };
+    };
+    createConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionInput"];
+            };
+        };
+        responses: {
+            /** @description The conversation with its first question, which is running. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDetail"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
+        };
+    };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDetail"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    deleteConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    askQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionInput"];
+            };
+        };
+        responses: {
+            /** @description The new question, which is running. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationQuestion"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
 }

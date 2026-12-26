@@ -28,6 +28,7 @@ import (
 	"github.com/ostendorf-cloud/cashflut/internal/household"
 	"github.com/ostendorf-cloud/cashflut/internal/importer"
 	"github.com/ostendorf-cloud/cashflut/internal/push"
+	"github.com/ostendorf-cloud/cashflut/internal/question"
 	"github.com/ostendorf-cloud/cashflut/internal/statement"
 	"github.com/ostendorf-cloud/cashflut/internal/statistics"
 	"github.com/ostendorf-cloud/cashflut/internal/suggestion"
@@ -74,6 +75,7 @@ type Options struct {
 	Contracts   *contract.Service
 	Budgets     *budget.Service
 	Suggestions *suggestion.Service
+	Questions   *question.Service
 	// Events feeds the event stream.
 	Events *events.Bus
 	// Now is the clock, time.Now when nil.

@@ -5,6 +5,7 @@ import {
   ChartColumn,
   Landmark,
   ListFilter,
+  MessageCircleQuestion,
   PiggyBank,
   Repeat,
   Tags,
@@ -29,6 +30,7 @@ const items = [
   { to: '/transactions', icon: ArrowLeftRight, labelKey: 'nav.transactions' },
   { to: '/contracts', icon: Repeat, labelKey: 'nav.contracts' },
   { to: '/statistics', icon: ChartColumn, labelKey: 'nav.statistics' },
+  { to: '/questions', icon: MessageCircleQuestion, labelKey: 'nav.questions' },
   { to: '/budgets', icon: PiggyBank, labelKey: 'nav.budgets' },
   { to: '/categories', icon: Tags, labelKey: 'nav.categories' },
   { to: '/rules', icon: ListFilter, labelKey: 'nav.rules' },
@@ -36,11 +38,15 @@ const items = [
   { to: '/bank-access', icon: Landmark, labelKey: 'nav.bankAccess' },
 ]
 
-// The page of one account belongs to the accounts, the list behind a figure to the statistics.
+// The page of one account belongs to the accounts, the list behind a figure to the statistics and a
+// conversation to the questions.
 function active(path: string): boolean {
   const here = route.path.replace(/\/$/, '')
   const target = localePath(path).replace(/\/$/, '')
-  if (path !== '/') return here === target || (path === '/statistics' && here.startsWith(`${target}/`))
+  if (path !== '/') {
+    const nested = path === '/statistics' || path === '/questions'
+    return here === target || (nested && here.startsWith(`${target}/`))
+  }
   const start = localePath('/').replace(/\/$/, '')
   return here === start || here.startsWith(`${start}/accounts/`)
 }

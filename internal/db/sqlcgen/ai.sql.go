@@ -332,3 +332,23 @@ func (q *Queries) SettleAITokens(ctx context.Context, arg SettleAITokensParams) 
 	_, err := q.db.Exec(ctx, settleAITokens, arg.Day, arg.Difference, arg.SpaceID)
 	return err
 }
+
+const settleQuestionTokens = `-- name: SettleQuestionTokens :exec
+UPDATE ai_spaces
+SET used_tokens = CASE WHEN used_on = CAST(CAST($1 AS text) AS date)
+        THEN GREATEST(used_tokens + $2::bigint, 0) ELSE used_tokens END,
+    updated_at = now()
+WHERE space_id = $3
+`
+
+type SettleQuestionTokensParams struct {
+	Day        string
+	Difference int64
+	SpaceID    uuid.UUID
+}
+
+// What SettleAITokens does, without the lease: that one belongs to the sorting of the space.
+func (q *Queries) SettleQuestionTokens(ctx context.Context, arg SettleQuestionTokensParams) error {
+	_, err := q.db.Exec(ctx, settleQuestionTokens, arg.Day, arg.Difference, arg.SpaceID)
+	return err
+}

@@ -29,6 +29,8 @@ export interface FigureFilter {
   category_id: string[]
   unsorted: boolean
   counterparty: string
+  /** Only the accounts of this space, empty for all. */
+  space_id: string
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -93,6 +95,7 @@ export function parseFigure(query: Record<string, unknown>, month: string): Figu
     category_id,
     unsorted: category_id.length === 0 && first(query.unsorted) === 'true',
     counterparty: first(query.counterparty).slice(0, 1000),
+    space_id: uuid.test(first(query.space_id)) ? first(query.space_id) : '',
   }
 }
 
@@ -105,6 +108,7 @@ export function figureQuery(filter: FigureFilter): Record<string, string | strin
     ...(filter.category_id.length > 0 ? { category_id: filter.category_id } : {}),
     ...(filter.unsorted ? { unsorted: 'true' } : {}),
     ...(filter.counterparty ? { counterparty: filter.counterparty } : {}),
+    ...(filter.space_id ? { space_id: filter.space_id } : {}),
   }
 }
 
@@ -114,7 +118,7 @@ export function figureFilter(
   from: string,
   part: Partial<Omit<FigureFilter, 'figure' | 'from'>> = {},
 ): FigureFilter {
-  return { figure, from, to: from, category_id: [], unsorted: false, counterparty: '', ...part }
+  return { figure, from, to: from, category_id: [], unsorted: false, counterparty: '', space_id: '', ...part }
 }
 
 /** The months a comparison takes, or null for an average without a full month. */

@@ -54,7 +54,7 @@ func (m *Metrics) Inserted(ctx context.Context, n int) {
 	}
 }
 
-// AIRequest counts a request to the model. result is suggested, none or failed.
+// AIRequest counts a request to the model. result is suggested, none or failed for sorting, and queried, answered, rejected or failed for a question.
 func (m *Metrics) AIRequest(ctx context.Context, result string) {
 	if m != nil {
 		m.aiRequests.Add(ctx, 1, metric.WithAttributes(attribute.String("result", result)))

@@ -50,6 +50,12 @@ export type Contract = Schemas['Contract']
 export type ContractSuggestion = Schemas['ContractSuggestion']
 export type ContractRejection = Schemas['ContractRejection']
 export type ContractSummary = Schemas['ContractSummary']
+export type Conversation = Schemas['Conversation']
+export type ConversationDetail = Schemas['ConversationDetail']
+export type ConversationQuestion = Schemas['ConversationQuestion']
+export type ConversationQuery = Schemas['ConversationQuery']
+export type AnswerPart = Schemas['AnswerPart']
+export type QuestionError = Schemas['QuestionError']
 
 // The values of the enums of the contract. `satisfies` fails the type check when one is wrong.
 export const accountKinds = [

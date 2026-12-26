@@ -58,6 +58,13 @@ func (a *api) ExportData(ctx context.Context, _ gen.ExportDataRequestObject) (ge
 		return nil, err
 	}
 	out := toDataExport(data)
+	for _, c := range data.Conversations {
+		conversation, err := convert[gen.ConversationDetail](c)
+		if err != nil {
+			return nil, err
+		}
+		out.Conversations = append(out.Conversations, conversation)
+	}
 	out.Person = gen.ExportPerson{Email: u.Email, Name: u.Name}
 	return gen.ExportData200JSONResponse{
 		Body: out, Headers: gen.ExportData200ResponseHeaders{ContentDisposition: attachment("data.json")},
@@ -76,6 +83,7 @@ func toDataExport(data export.Data) gen.DataExport {
 	out := gen.DataExport{
 		BankApplications: []gen.BankApplication{}, BankConnections: []gen.ExportConnection{},
 		Accounts: []gen.ExportAccount{}, Shares: []gen.ExportShare{}, Budgets: []gen.ExportBudget{},
+		Conversations: []gen.ConversationDetail{},
 	}
 	if data.Household != "" {
 		out.Household = &gen.ExportHousehold{Name: data.Household}

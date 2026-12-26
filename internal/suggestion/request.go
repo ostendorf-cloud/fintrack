@@ -8,11 +8,11 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/google/uuid"
 
 	"github.com/ostendorf-cloud/cashflut/internal/ai"
+	"github.com/ostendorf-cloud/cashflut/internal/category"
 	"github.com/ostendorf-cloud/cashflut/internal/db/sqlcgen"
 	"github.com/ostendorf-cloud/cashflut/internal/importer"
 )
@@ -109,18 +109,6 @@ func (s *Service) question(ctx context.Context, q *sqlcgen.Queries, spaceID uuid
 	return out, nil
 }
 
-// label is what a category is called towards the model: its own name, else the last part of its
-// key. Only the web app has the translations.
-func label(c sqlcgen.ListCategoriesOfSpaceRow) string {
-	switch {
-	case c.Name != nil:
-		return *c.Name
-	case c.Key != nil:
-		return strings.ReplaceAll((*c.Key)[strings.LastIndex(*c.Key, ".")+1:], "_", " ")
-	}
-	return ""
-}
-
 // offered returns the labels the model may answer, in the order of the categories, and what each
 // stands for. Transfers and contributions are recognized without a model.
 func offered(categories []sqlcgen.ListCategoriesOfSpaceRow, redactor *ai.Redactor) ([]string, map[string]uuid.UUID) {
@@ -136,9 +124,9 @@ func offered(categories []sqlcgen.ListCategoriesOfSpaceRow, redactor *ai.Redacto
 		if c.Kind == "transfer" || c.Kind == "contribution" {
 			continue
 		}
-		name := label(c)
+		name := category.Label(c.Name, c.Key)
 		if c.ParentID != nil {
-			name = label(byID[*c.ParentID]) + " / " + name
+			name = category.Label(byID[*c.ParentID].Name, byID[*c.ParentID].Key) + " / " + name
 		}
 		name = redactor.Clean(name)
 		if _, taken := ids[name]; taken || name == none {

@@ -43,9 +43,12 @@ var (
 	BankRateLimited           = &Error{Status: 429, Code: "bank_rate_limited", Detail: "The bank allows no further request for now."}
 	CategoryInUse             = &Error{Status: 409, Code: "category_in_use", Detail: "Name a category that takes over its transactions and rules."}
 	CategoryFixed             = &Error{Status: 409, Code: "category_fixed", Detail: "Transfers and contributions have no subcategories and cannot be deleted."}
-	LimitReached              = &Error{Status: 409, Code: "limit_reached", Detail: "A space holds at most 200 categories, 200 rules, 200 contracts and 100 budgets."}
+	LimitReached              = &Error{Status: 409, Code: "limit_reached", Detail: "A space holds at most 200 categories, 200 rules, 200 contracts and 100 budgets, a person 200 conversations with 50 questions each."}
 	BudgetExists              = &Error{Status: 409, Code: "budget_exists", Detail: "This category has a budget for this period and currency."}
 	AIUnavailable             = &Error{Status: 409, Code: "ai_unavailable", Detail: "The operator has set up no model."}
+	AISwitchedOff             = &Error{Status: 409, Code: "ai_switched_off", Detail: "AI is switched off for your personal area."}
+	QuestionRunning           = &Error{Status: 409, Code: "question_running", Detail: "Wait for the answer to the question before."}
+	Unavailable               = &Error{Status: 503, Code: "unavailable", Detail: "The server is stopping."}
 	UnknownBank               = &Error{Status: 404, Code: "not_found", Detail: "The provider has no bank of this name."}
 	TooLarge                  = &Error{Status: 413, Code: "too_large", Detail: "The file is larger than 10 MiB."}
 	AccountExists             = &Error{Status: 409, Code: "account_exists", Detail: "You have an account with this IBAN and currency."}

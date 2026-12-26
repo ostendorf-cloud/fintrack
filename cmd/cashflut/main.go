@@ -33,6 +33,7 @@ import (
 	"github.com/ostendorf-cloud/cashflut/internal/httpserver"
 	"github.com/ostendorf-cloud/cashflut/internal/metrics"
 	"github.com/ostendorf-cloud/cashflut/internal/push"
+	"github.com/ostendorf-cloud/cashflut/internal/question"
 	"github.com/ostendorf-cloud/cashflut/internal/seal"
 	"github.com/ostendorf-cloud/cashflut/internal/statement"
 	"github.com/ostendorf-cloud/cashflut/internal/statistics"
@@ -204,11 +205,17 @@ func serve(ctx context.Context, logger *slog.Logger, getenv config.Getenv, cfg c
 		Allowed: signIn.Allowed, Metrics: counters, Logger: logger,
 	})
 
+	contracts, figures := contract.New(pool, nil), statistics.New(pool, nil)
+	questions := question.New(question.Options{
+		Pool: pool, Provider: model, Model: service.AI.Model, DailyTokens: service.AI.DailyTokens,
+		Statistics: figures, Contracts: contracts, Metrics: counters, Logger: logger,
+	})
+
 	lifecycle := httpserver.NewLifecycle()
 	handler := httpserver.New(httpserver.Options{
 		Logger: logger, MeterProvider: tel.MeterProvider, Lifecycle: lifecycle, Pool: pool, Auth: signIn,
-		Households: household.New(pool, nil), Accounts: account.New(pool, cipher, nil), Connections: connections, Categories: category.New(pool), Contracts: contract.New(pool, nil), Budgets: budget.New(pool, nil), Statistics: statistics.New(pool, nil), Events: bus,
-		Statements: statement.New(pool, cipher), Exports: export.New(pool), Push: notifications, Suggestions: suggestions,
+		Households: household.New(pool, nil), Accounts: account.New(pool, cipher, nil), Connections: connections, Categories: category.New(pool), Contracts: contracts, Budgets: budget.New(pool, nil), Statistics: figures, Events: bus,
+		Statements: statement.New(pool, cipher), Exports: export.New(pool), Push: notifications, Suggestions: suggestions, Questions: questions,
 		AppURL: service.AppURL, AllowedHosts: service.AllowedHosts, TrustedProxyHeader: service.TrustedProxyHeader,
 	})
 
@@ -228,6 +235,7 @@ func serve(ctx context.Context, logger *slog.Logger, getenv config.Getenv, cfg c
 	jobs.Go(func() { syncs.Run(background) })
 	jobs.Go(func() { notifications.Run(background) })
 	jobs.Go(func() { suggestions.Run(background) })
+	jobs.Go(func() { questions.Run(background) })
 	// The jobs end before the pool closes.
 	defer jobs.Wait()
 	defer stop()

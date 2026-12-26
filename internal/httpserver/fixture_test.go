@@ -27,6 +27,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ostendorf-cloud/cashflut/internal/account"
+	"github.com/ostendorf-cloud/cashflut/internal/ai"
 	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
 	"github.com/ostendorf-cloud/cashflut/internal/auth"
 	"github.com/ostendorf-cloud/cashflut/internal/bank/enablebanking"
@@ -42,6 +43,7 @@ import (
 	"github.com/ostendorf-cloud/cashflut/internal/httpserver"
 	"github.com/ostendorf-cloud/cashflut/internal/oidcstub"
 	"github.com/ostendorf-cloud/cashflut/internal/push"
+	"github.com/ostendorf-cloud/cashflut/internal/question"
 	"github.com/ostendorf-cloud/cashflut/internal/seal"
 	"github.com/ostendorf-cloud/cashflut/internal/statement"
 	"github.com/ostendorf-cloud/cashflut/internal/statistics"
@@ -108,12 +110,15 @@ type fixture struct {
 	push *push.Service
 	// suggestions has no model until a test gives it one.
 	suggestions *suggestion.Service
-	bus         *events.Bus
-	clock       *clock
-	log         *lockedBuffer
-	logger      *slog.Logger
-	cipher      *seal.Cipher
-	key         string
+	questions   *question.Service
+	// allQuestions are every service a test built, to stop them.
+	allQuestions []*question.Service
+	bus          *events.Bus
+	clock        *clock
+	log          *lockedBuffer
+	logger       *slog.Logger
+	cipher       *seal.Cipher
+	key          string
 	// hold sees every request to the bank before the stub answers it.
 	hold atomic.Pointer[func(*http.Request)]
 }
@@ -174,8 +179,28 @@ func newFixture(t *testing.T) *fixture {
 	f.bus = events.NewBus(f.pool, f.logger)
 	f.push = push.New(push.Options{Pool: f.pool, Logger: f.logger, Now: f.clock.Now})
 	f.suggestions = suggestion.New(suggestion.Options{Pool: f.pool, Logger: f.logger, Now: f.clock.Now})
+	// The answers in the background end before the pools close.
+	t.Cleanup(func() {
+		stopped, stop := context.WithCancel(context.Background())
+		stop()
+		for _, s := range f.allQuestions {
+			s.Run(stopped)
+		}
+	})
+	f.questions = f.newQuestions(nil, 0)
 	f.handler = f.build(connections, ada, grace, eve)
 	return f
+}
+
+// newQuestions builds the service of the questions, without a model when provider is nil.
+func (f *fixture) newQuestions(provider ai.Provider, budget int64) *question.Service {
+	s := question.New(question.Options{
+		Pool: f.pool, Provider: provider, Model: "example-model", DailyTokens: budget,
+		Statistics: statistics.New(f.pool, f.clock.Now), Contracts: contract.New(f.pool, f.clock.Now),
+		Logger: f.logger, Now: f.clock.Now,
+	})
+	f.allQuestions = append(f.allQuestions, s)
+	return s
 }
 
 func (f *fixture) build(connections *connection.Service, allowed ...string) http.Handler {
@@ -186,7 +211,7 @@ func (f *fixture) build(connections *connection.Service, allowed ...string) http
 			PublicURL: apiURL, SessionTTL: 24 * time.Hour, Now: f.clock.Now,
 		}),
 		Households: household.New(f.pool, f.clock.Now), Accounts: account.New(f.pool, f.cipher, f.clock.Now), Connections: connections, Categories: category.New(f.pool), Contracts: contract.New(f.pool, f.clock.Now), Budgets: budget.New(f.pool, f.clock.Now), Statistics: statistics.New(f.pool, f.clock.Now),
-		Statements: statement.New(f.pool, f.cipher), Exports: export.New(f.pool), Push: f.push, Suggestions: f.suggestions,
+		Statements: statement.New(f.pool, f.cipher), Exports: export.New(f.pool), Push: f.push, Suggestions: f.suggestions, Questions: f.questions,
 		Events: f.bus, Now: f.clock.Now, AppURL: appURL, AllowedHosts: []string{"api.example.com"},
 	})
 }
