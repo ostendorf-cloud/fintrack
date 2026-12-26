@@ -33,6 +33,8 @@ The people the operator admits by email address: the operator, their partner, a 
 - Statistics show a person, with their share of the household accounts, and the household: income, spending, categories, balances and counterparties per month.
 - A person and a household set monthly or yearly limits per spending category and see what is spent, what is left, what the period is expected to end at and which limit gets tight.
 - A person and a household see their net worth per currency over 13 months.
+- A person and a household save toward goals, from the balance of an account or an amount entered by hand, and see what each needs per month and whether what is usually left is enough.
+- A person and a household see a forecast of their liquid money per currency over 12 months, with a range that says how uncertain it is.
 
 ## What it does not do
 
