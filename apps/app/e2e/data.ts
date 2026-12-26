@@ -25,6 +25,7 @@ export interface State {
   imports: (Schemas['Import'] & { account_id: string })[]
   categories: Schemas['Category'][]
   budgets: Schemas['Budget'][]
+  goals: Schemas['Goal'][]
   rules: Schemas['CategoryRule'][]
   contracts: Schemas['Contract'][]
   suggestions: Schemas['ContractSuggestion'][]
@@ -158,6 +159,23 @@ function budget(
     state: 'ok',
     from: month,
     to: month,
+    ...values,
+  }
+}
+
+// A goal with its figures: by hand unless an account is named.
+function goal(
+  values: Pick<Schemas['Goal'], 'id' | 'space_id' | 'name'> & Partial<Schemas['Goal']>,
+): Schemas['Goal'] {
+  return {
+    amount: '1500.00',
+    currency: 'EUR',
+    due_on: null,
+    account_id: null,
+    saved: '600.00',
+    missing: '900.00',
+    per_month: null,
+    state: 'open',
     ...values,
   }
 }
@@ -305,6 +323,43 @@ export function seed(now: number): State {
         spent: '410.00',
         left: '490.00',
         expected: '860.00',
+      }),
+    ],
+    goals: [
+      goal({
+        id: id(700),
+        space_id: personalSpace.id,
+        name: 'Summer holiday',
+        due_on: day(now, 190),
+        per_month: '150.00',
+      }),
+      goal({
+        id: id(701),
+        space_id: personalSpace.id,
+        name: 'Emergency fund',
+        amount: '5000.00',
+        account_id: id(102),
+        saved: '5200.00',
+        missing: '0.00',
+        state: 'reached',
+      }),
+      goal({
+        id: id(702),
+        space_id: personalSpace.id,
+        name: 'New bike',
+        saved: null,
+        missing: null,
+        state: 'unlinked',
+      }),
+      goal({
+        id: id(703),
+        space_id: householdSpace.id,
+        name: 'New roof',
+        amount: '12000.00',
+        saved: '2000.00',
+        missing: '10000.00',
+        due_on: day(now, 400),
+        per_month: '800.00',
       }),
     ],
     rules: [
@@ -498,6 +553,68 @@ export function statisticsOf(view: 'person' | 'household', month: string): Schem
         })),
       },
     ],
+  }
+}
+
+const liquid = ['current', 'savings', 'cash', 'card']
+
+/**
+ * The forecast of the accounts as they are now. The usual figures are invented: the balance grows by
+ * the same amount each month, and the range widens with it.
+ */
+export function forecastOf(
+  view: 'person' | 'household',
+  today: string,
+  accounts: Schemas['Account'][],
+  goals: Schemas['Goal'][],
+): Schemas['Forecast'] {
+  const seen = accounts.filter(
+    (entry) => liquid.includes(entry.kind) && (view === 'person' || entry.space.kind === 'household'),
+  )
+  const space = view === 'person' ? personalSpace.id : householdSpace.id
+  const currencies = [...new Set(seen.map((entry) => entry.currency))].sort()
+  return {
+    view,
+    today,
+    currencies: currencies.map((currency) => {
+      const own = seen.filter((entry) => entry.currency === currency)
+      const balances = own.map((entry) =>
+        view === 'person' ? entry.my_balance : (entry.balance?.amount ?? null),
+      )
+      const known = balances.filter((value): value is string => value !== null)
+      const balance = known.reduce((total, value) => total + Math.round(Number(value) * 100), 0)
+      const need = goals
+        .filter((entry) => entry.space_id === space && entry.currency === currency)
+        .reduce((total, entry) => total + Math.round(Number(entry.per_month ?? 0) * 100), 0)
+      const left = view === 'person' ? 52_000 : 40_000
+      return {
+        currency,
+        balance: known.length ? cents(balance) : null,
+        accounts_missing: balances.length - known.length,
+        full_months: 12,
+        usual: {
+          income: '2850.00',
+          spending: '1880.00',
+          saved: '200.00',
+          moved: '-100.00',
+          contracts: '450.00',
+        },
+        months: Array.from({ length: 13 }, (_, n) => {
+          const amount = balance + n * 32_000
+          const range = Math.round(Math.sqrt(n + 0.5) * 15_000)
+          return {
+            month: monthBefore(today.slice(0, 7), -n),
+            amount: cents(amount),
+            low: cents(amount - range),
+            high: cents(amount + range),
+            contracts: n % 3 === 0 ? '690.00' : '450.00',
+          }
+        }),
+        left_per_month: cents(left),
+        goals_per_month: need ? cents(need) : null,
+        goals_state: need ? (need <= left ? 'enough' : 'short') : null,
+      }
+    }),
   }
 }
 

@@ -59,6 +59,8 @@ func TestEveryProtectedRouteNeedsASessionAndTheOrigin(t *testing.T) {
 			path += "?view=person&month=2026-01"
 		case "/v1/net-worth":
 			path += "?view=person&month=2026-01"
+		case "/v1/forecast":
+			path += "?view=person"
 		case "/v1/statistics/transactions":
 			path += "?view=person&currency=EUR&figure=spending&from=2026-01&to=2026-01"
 		}
@@ -117,6 +119,8 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 	var limit gen.Budget
 	anna.do(http.MethodPost, "/v1/budgets", budgetBody(category, "monthly", "10", false), http.StatusCreated, &limit)
 
+	saving := anna.addGoal(goalBody(anna.me.PersonalSpaceId, "Private", "1", nil, "0"))
+
 	f.withModel(t)
 	anna.switchAI(anna.me.PersonalSpaceId, true)
 	asked, _ := anna.ask("Private")
@@ -124,6 +128,7 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 	ids := map[string]string{
 		"/v1/conversations/": asked.String(),
 		"/v1/budgets/":       limit.Id.String(),
+		"/v1/goals/":         saving.Id.String(),
 		"/v1/contracts/":     owned.Id.String(), "/v1/contract-suggestions/": suggested[1].Id.String(),
 		"/v1/contract-rejections/": anna.rejections()[0].Id.String(),
 		"/v1/accounts/":            private.Id.String(), "/v1/transactions/": transaction, "/v1/bank-connections/": c.Id.String(),
@@ -146,6 +151,7 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 		"PUT /v1/transactions/{id}/category":    map[string]any{"category_id": nil},
 		"PUT /v1/contracts/{id}":                terms,
 		"PUT /v1/budgets/{id}":                  map[string]any{"amount": "1", "carry_over": false},
+		"PUT /v1/goals/{id}":                    map[string]any{"name": "x", "amount": "1", "due_on": nil, "account_id": nil, "saved": "0"},
 		"PUT /v1/spaces/{id}/ai":                map[string]any{"enabled": false},
 		"POST /v1/conversations/{id}/questions": map[string]any{"question": "x"},
 	}

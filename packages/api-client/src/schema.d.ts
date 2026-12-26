@@ -917,6 +917,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The savings goals
+         * @description The goals of the own spaces, those of the personal space first, then by date. What is saved is read from the linked account or the amount entered by hand.
+         */
+        get: operations["listGoals"];
+        put?: never;
+        /**
+         * Add a savings goal
+         * @description Saved is the balance of one account or an amount entered by hand, so exactly one of account_id and saved is set. An account serves one goal of a space. A space holds at most 100.
+         */
+        post: operations["createGoal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/goals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a savings goal
+         * @description Replaces all values except the space and the currency.
+         */
+        put: operations["updateGoal"];
+        post?: never;
+        /**
+         * Delete a savings goal
+         * @description The linked account does not change.
+         */
+        delete: operations["deleteGoal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The forecast of the liquid money
+         * @description Per currency the balance of the current, savings, cash and card accounts, an estimate of it for the end of this month and of the 12 months after it with a range, and whether what is usually left is enough for the savings goals. It needs 3 full months of transactions. 404 for household without one.
+         */
+        get: operations["getForecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/exports/accounts": {
         parameters: {
             query?: never;
@@ -1321,7 +1389,7 @@ export interface components {
          * @description The stable name of an error.
          * @enum {string}
          */
-        ProblemCode: "invalid_request" | "unauthenticated" | "forbidden" | "not_found" | "method_not_allowed" | "too_large" | "rate_limited" | "internal" | "unavailable" | "household_exists" | "account_already_in_household" | "account_connected" | "not_manager" | "shares_exceed" | "application_exists" | "application_in_use" | "application_missing" | "application_rejected" | "connection_not_active" | "sync_limit_reached" | "bank_unavailable" | "bank_rate_limited" | "account_exists" | "transaction_not_manual" | "preview_changed" | "import_unreadable" | "import_wrong_account" | "import_too_many_rows" | "category_in_use" | "category_fixed" | "limit_reached" | "budget_exists" | "ai_unavailable" | "ai_switched_off" | "question_running";
+        ProblemCode: "invalid_request" | "unauthenticated" | "forbidden" | "not_found" | "method_not_allowed" | "too_large" | "rate_limited" | "internal" | "unavailable" | "household_exists" | "account_already_in_household" | "account_connected" | "not_manager" | "shares_exceed" | "application_exists" | "application_in_use" | "application_missing" | "application_rejected" | "connection_not_active" | "sync_limit_reached" | "bank_unavailable" | "bank_rate_limited" | "account_exists" | "transaction_not_manual" | "preview_changed" | "import_unreadable" | "import_wrong_account" | "import_too_many_rows" | "category_in_use" | "category_fixed" | "limit_reached" | "budget_exists" | "goal_account_used" | "ai_unavailable" | "ai_switched_off" | "question_running";
         /** @description An error, as application/problem+json. */
         Problem: {
             /**
@@ -3365,6 +3433,298 @@ export interface components {
              */
             amount: string;
         };
+        /**
+         * @description unlinked: the account was deleted or the goal may no longer count it. unknown: the account has no known balance. reached: saved is at least the amount. overdue: the date is before today. open: none of these.
+         * @enum {string}
+         */
+        GoalState: "open" | "reached" | "overdue" | "unlinked" | "unknown";
+        /**
+         * @description enough: the goals need at most what is left per month. short: they need more.
+         * @enum {string}
+         */
+        GoalsState: "enough" | "short";
+        /** @description A savings goal to add. Exactly one of account_id and saved is set. */
+        GoalInput: {
+            /**
+             * Format: uuid
+             * @description The space it belongs to.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            space_id: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description What it is for.
+             * @example Holiday
+             */
+            name: string;
+            /**
+             * @description The amount to reach, above zero.
+             * @example 1500.00
+             */
+            amount: string;
+            /**
+             * @description The day to reach it by, or null.
+             * @example 2027-06-01
+             */
+            due_on: string | null;
+            /**
+             * Format: uuid
+             * @description The account whose balance is saved, or null when saved is set.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            account_id: string | null;
+            /**
+             * @description The amount saved, entered by hand, or null when account_id is set.
+             * @example 1500.00
+             */
+            saved: string | null;
+        };
+        /** @description What can change of a savings goal. Exactly one of account_id and saved is set. */
+        GoalUpdate: {
+            /**
+             * @description What it is for.
+             * @example Holiday
+             */
+            name: string;
+            /**
+             * @description The amount to reach, above zero.
+             * @example 1500.00
+             */
+            amount: string;
+            /**
+             * @description The day to reach it by, or null.
+             * @example 2027-06-01
+             */
+            due_on: string | null;
+            /**
+             * Format: uuid
+             * @description The account whose balance is saved, or null when saved is set.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            account_id: string | null;
+            /**
+             * @description The amount saved, entered by hand, or null when account_id is set.
+             * @example 1500.00
+             */
+            saved: string | null;
+        };
+        /** @description A savings goal with what of it is saved. */
+        Goal: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Its space.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            space_id: string;
+            /**
+             * @description What it is for.
+             * @example Holiday
+             */
+            name: string;
+            /**
+             * @description The amount to reach.
+             * @example 1500.00
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description The day to reach it by, or null.
+             * @example 2027-06-01
+             */
+            due_on: string | null;
+            /**
+             * Format: uuid
+             * @description The linked account. Null when the amount is entered by hand, and when unlinked.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            account_id: string | null;
+            /**
+             * @description What is saved. Null when unlinked or unknown.
+             * @example 600.0000
+             */
+            saved: string | null;
+            /**
+             * @description What is still to save, at least zero. Null with saved.
+             * @example 900.0000
+             */
+            missing: string | null;
+            /**
+             * @description What to save per month to reach it in time, rounded up. Only for an open goal with a date, else null.
+             * @example 150.00
+             */
+            per_month: string | null;
+            state: components["schemas"]["GoalState"];
+        };
+        /** @description A page of Goal entries. */
+        GoalList: {
+            /** @description The entries. */
+            items: components["schemas"]["Goal"][];
+            /**
+             * @description The cursor of the next page, or null.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            next_cursor: string | null;
+        };
+        /** @description The forecast of the liquid money of a view. */
+        Forecast: {
+            view: components["schemas"]["StatisticsView"];
+            /**
+             * @description The day it starts from, in UTC.
+             * @example 2026-06-15
+             */
+            today: string;
+            /** @description One entry per currency of the counted accounts. */
+            currencies: components["schemas"]["ForecastCurrency"][];
+        };
+        /** @description The forecast of one currency. */
+        ForecastCurrency: {
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description The balance of today of the counted accounts. Null when none of them has a known balance.
+             * @example 1000.00
+             */
+            balance: string | null;
+            /**
+             * @description Accounts without a known balance, which are left out.
+             * @example 0
+             */
+            accounts_missing: number;
+            /**
+             * @description The full months of history the averages cover, at most 12.
+             * @example 12
+             */
+            full_months: number;
+            /** @description The usual change per month. Null with fewer than 3 full months. */
+            usual: components["schemas"]["ForecastUsual"] | null;
+            /** @description The end of the running month and of the 12 months after it. Empty without enough history. */
+            months: components["schemas"]["ForecastMonth"][];
+            /**
+             * @description Usual income minus usual spending plus moved, minus the contracts that are no savings. Null without enough history.
+             * @example 520.00
+             */
+            left_per_month: string | null;
+            /**
+             * @description What the goals of the personal or household space need per month. Null without such a goal or without a forecast.
+             * @example 400.00
+             */
+            goals_per_month: string | null;
+            /** @description Whether what is left is enough for the goals. Null with goals_per_month. */
+            goals_state: components["schemas"]["GoalsState"] | null;
+        };
+        /** @description What usually changes the balance per month. */
+        ForecastUsual: {
+            /**
+             * @description Average income without the payments of contracts.
+             * @example 3000.00
+             */
+            income: string;
+            /**
+             * @description Average spending without the payments of contracts.
+             * @example 1800.00
+             */
+            spending: string;
+            /**
+             * @description Average saved money without the payments of savings contracts.
+             * @example 200.00
+             */
+            saved: string;
+            /**
+             * @description Average of what the statistics leave out, such as money moved to a loan or a depot.
+             * @example -100.00
+             */
+            moved: string;
+            /**
+             * @description Average of the contracts per month over the 12 months ahead, savings contracts included.
+             * @example 450.00
+             */
+            contracts: string;
+        };
+        /** @description The balance expected at the end of a month. */
+        ForecastMonth: {
+            /**
+             * @description The month.
+             * @example 2026-06
+             */
+            month: string;
+            /**
+             * @description The expected balance.
+             * @example 1030.00
+             */
+            amount: string;
+            /**
+             * @description The lower end of the range.
+             * @example 959.29
+             */
+            low: string;
+            /**
+             * @description The upper end of the range.
+             * @example 1100.71
+             */
+            high: string;
+            /**
+             * @description The contract payments due in it, those overdue in the running month.
+             * @example 20.00
+             */
+            contracts: string;
+        };
+        /** @description A savings goal. */
+        ExportGoal: {
+            /**
+             * Format: uuid
+             * @description The id.
+             * @example 01970000-0000-7000-8000-000000000001
+             */
+            id: string;
+            space: components["schemas"]["SpaceRef"];
+            /**
+             * @description What it is for.
+             * @example Holiday
+             */
+            name: string;
+            /**
+             * @description The amount to reach.
+             * @example 1500.00
+             */
+            amount: string;
+            /**
+             * @description ISO 4217.
+             * @example EUR
+             */
+            currency: string;
+            /**
+             * @description The day to reach it by, or null.
+             * @example 2027-06-01
+             */
+            due_on: string | null;
+            /**
+             * @description The name of the linked account. Null without one that the goal may count.
+             * @example Savings
+             */
+            account_name: string | null;
+            /**
+             * @description The amount entered by hand, or null.
+             * @example 1500.00
+             */
+            saved: string | null;
+        };
         /** @description The own data. */
         DataExport: {
             person: components["schemas"]["ExportPerson"];
@@ -3380,6 +3740,8 @@ export interface components {
             shares: components["schemas"]["ExportShare"][];
             /** @description The own budgets and those of the household. */
             budgets: components["schemas"]["ExportBudget"][];
+            /** @description The savings goals of the own spaces. */
+            goals: components["schemas"]["ExportGoal"][];
             /** @description The questions to the own data with their answers, oldest first. */
             conversations: components["schemas"]["ConversationDetail"][];
         };
@@ -6385,6 +6747,165 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContractSummary"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            429: components["responses"]["Problem"];
+        };
+    };
+    listGoals: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Only this space.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                space_id?: string;
+                /**
+                 * @description The most entries of a page.
+                 * @example 50
+                 */
+                limit?: components["parameters"]["Limit"];
+                /**
+                 * @description The next_cursor of the page before.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GoalList"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+        };
+    };
+    createGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalInput"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Goal"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    updateGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoalUpdate"];
+            };
+        };
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Goal"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+        };
+    };
+    deleteGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description The id.
+                 * @example 01970000-0000-7000-8000-000000000001
+                 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Problem"];
+            403: components["responses"]["Problem"];
+            404: components["responses"]["Problem"];
+        };
+    };
+    getForecast: {
+        parameters: {
+            query: {
+                /**
+                 * @description person: the own accounts and the own part of the household ones. household: the household accounts in full.
+                 * @example person
+                 */
+                view: components["schemas"]["StatisticsView"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forecast"];
                 };
             };
             400: components["responses"]["Problem"];

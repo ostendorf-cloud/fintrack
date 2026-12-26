@@ -89,6 +89,9 @@ type view struct {
 	states     []State
 	rejections []Rejection
 	offered    []*Series
+	// charges are the payments the states were followed through, and claimed those they took.
+	charges []*Charge
+	claimed map[uuid.UUID]bool
 }
 
 func (v view) state(id uuid.UUID) (State, error) {
@@ -230,6 +233,7 @@ func (s *Service) compute(ctx context.Context, in input) (v view, err error) {
 	}
 	states, claimed := Follow(in.contracts, in.charges, series, today)
 	v.states, v.rejections, v.offered = states, in.rejections, Offered(series, claimed, in.rejections, today)
+	v.charges, v.claimed = in.charges, claimed
 	return v, nil
 }
 
@@ -308,12 +312,9 @@ func (s *Service) Rejections(ctx context.Context, userID uuid.UUID, spaceID *uui
 	return inSpace(out, spaceID, func(x Rejection) uuid.UUID { return x.SpaceID }), nil
 }
 
-// Summary adds up the contracts. A person without a household has no household summary.
-func (s *Service) Summary(ctx context.Context, userID uuid.UUID, scope Scope) (out Summary, err error) {
-	if scope != Person && scope != Household {
-		return out, fault.Invalid
-	}
-	v, err := s.read(ctx, userID, func(q *sqlcgen.Queries) error {
+// needs refuses the household scope for a person without a household.
+func needs(ctx context.Context, userID uuid.UUID, scope Scope) func(*sqlcgen.Queries) error {
+	return func(q *sqlcgen.Queries) error {
 		if scope != Household {
 			return nil
 		}
@@ -325,7 +326,15 @@ func (s *Service) Summary(ctx context.Context, userID uuid.UUID, scope Scope) (o
 			return fmt.Errorf("find the household: %w", err)
 		}
 		return nil
-	})
+	}
+}
+
+// Summary adds up the contracts. A person without a household has no household summary.
+func (s *Service) Summary(ctx context.Context, userID uuid.UUID, scope Scope) (out Summary, err error) {
+	if scope != Person && scope != Household {
+		return out, fault.Invalid
+	}
+	v, err := s.read(ctx, userID, needs(ctx, userID, scope))
 	if err != nil {
 		return out, err
 	}

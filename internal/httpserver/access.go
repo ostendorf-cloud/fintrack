@@ -101,6 +101,7 @@ func writeRateLimited(w http.ResponseWriter, retry time.Duration) {
 
 // A person has few requests that compute at once, so that the database connections and the memory
 // stay free for the others. The page of the contracts sends three, so some wait.
+// The forecast takes the same turns.
 const (
 	computingAtOnce  = 2
 	computingWaiting = 10
@@ -108,7 +109,7 @@ const (
 
 // One statistics, net worth or budget request of a person runs at once, and ten wait: statistics and
 // budgets compute from the counted transactions, net worth from the balances. Each holds a database
-// connection: with the two contract requests a person holds at most three. The queries of a running
+// connection: with the two contract or forecast requests a person holds at most three. The queries of a running
 // question take no turn here, so they can hold a fourth for a moment, and the smallest default pool
 // has four.
 const (
@@ -121,7 +122,7 @@ type limits struct {
 	signIn, consent, application, upload, export *auth.Limiter
 	// question holds the questions to the own data: each asks the model several times.
 	question *auth.Limiter
-	// contract holds the requests that compute from all transactions of a person. The page of the
+	// contract holds the requests that compute from all transactions of a person, the forecast too. The page of the
 	// contracts sends three, and sends them again after a change.
 	contract *auth.Limiter
 	// computing bounds how many of these requests of a person run at once: each holds a database

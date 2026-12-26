@@ -14,6 +14,7 @@ import {
   householdSpace,
   id,
   netWorthOf,
+  forecastOf,
   personalSpace,
   seed,
   statisticsOf,
@@ -32,6 +33,8 @@ let sent: unknown = null
 let limited: string | null = null
 /** While true, the list of accounts fails. */
 let failing = false
+/** While true, the forecast has too little history. */
+let short = false
 let answers: 'sentence' | 'no-sentence' | 'limited' | 'failed' = 'sentence'
 const streams = new Set<ServerResponse>()
 
@@ -191,18 +194,21 @@ function act(action: string) {
     state = seed(Date.now())
     limited = null
     failing = false
+    short = false
     sent = null
     answers = 'sentence'
   }
+  if (action === 'short-history') short = true
   if (action === 'empty') {
     state = { ...state, accounts: [], transactions: [], pending: [], applications: [], connections: [] }
-    Object.assign(state, { contracts: [], suggestions: [], rejections: [], budgets: [] })
+    Object.assign(state, { contracts: [], suggestions: [], rejections: [], budgets: [], goals: [] })
   }
   if (action === 'no-household') {
     state.household = null
     state.accounts = state.accounts.filter((account) => account.space.kind === 'personal')
     state.contracts = state.contracts.filter((entry) => entry.space_id === personalSpace.id)
     state.budgets = state.budgets.filter((entry) => entry.space_id === personalSpace.id)
+    state.goals = state.goals.filter((entry) => entry.space_id === personalSpace.id)
   }
   if (action === 'invitation') {
     state.received = [
@@ -576,6 +582,54 @@ createServer(async (request, response) => {
     for (const entry of users) entry.category_id = replacement!
     state.categories = state.categories.filter((entry) => !gone.includes(entry.id))
     return send(response, 204)
+  }
+
+  if (resource === 'forecast') {
+    const view = url.searchParams.get('view') as 'person' | 'household'
+    if (view === 'household' && !state.household) return problem(response, 404, 'not_found')
+    if (failing) return problem(response, 500, 'internal')
+    const forecast = forecastOf(view, today(), state.accounts, state.goals)
+    if (short) {
+      for (const entry of forecast.currencies) {
+        Object.assign(entry, { full_months: 1, usual: null, months: [], left_per_month: null })
+        Object.assign(entry, { goals_per_month: null, goals_state: null })
+      }
+    }
+    return send(response, 200, forecast)
+  }
+
+  if (resource === 'goals') {
+    if (method === 'GET') {
+      if (failing) return problem(response, 500, 'internal')
+      return send(response, 200, page(state.goals))
+    }
+    const index = state.goals.findIndex((entry) => entry.id === item)
+    if (item && index < 0) return problem(response, 404, 'not_found')
+    if (method === 'DELETE') {
+      state.goals.splice(index, 1)
+      return send(response, 204)
+    }
+    const input = body as unknown as Schemas['GoalInput']
+    const taken = state.goals.some(
+      (entry) => entry.id !== item && input.account_id !== null && entry.account_id === input.account_id,
+    )
+    if (taken) return problem(response, 409, 'goal_account_used')
+    const account = state.accounts.find((entry) => entry.id === input.account_id)
+    const saved = input.saved ?? account?.my_balance ?? null
+    const before = state.goals[index]
+    const changed: Schemas['Goal'] = {
+      ...input,
+      id: before?.id ?? id(counter++),
+      space_id: before?.space_id ?? input.space_id,
+      currency: before?.currency ?? input.currency,
+      saved,
+      missing: saved === null ? null : Math.max(Number(input.amount) - Number(saved), 0).toFixed(2),
+      per_month: null,
+      state: 'open',
+    }
+    if (before) state.goals[index] = changed
+    else state.goals.push(changed)
+    return send(response, before ? 200 : 201, changed)
   }
 
   if (resource === 'budgets') {

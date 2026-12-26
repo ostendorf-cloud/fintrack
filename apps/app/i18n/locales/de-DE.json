@@ -20,7 +20,9 @@
     "rules": "Regeln",
     "contracts": "Verträge",
     "budgets": "Budgets",
-    "questions": "Fragen"
+    "questions": "Fragen",
+    "goals": "Sparziele",
+    "forecast": "Prognose"
   },
   "userMenu": {
     "label": "Dein Menü öffnen",
@@ -526,11 +528,12 @@
       "importTooManyRows": "Die Datei hat mehr als 10.000 Zeilen. Exportiere bei deiner Bank einen kürzeren Zeitraum.",
       "categoryInUse": "Umsätze oder Regeln benutzen diese Kategorie. Wähle eine Kategorie, die übernimmt.",
       "categoryFixed": "Umbuchungen und Beiträge haben keine Unterkategorien und lassen sich nicht löschen.",
-      "limitReached": "Die Grenze ist erreicht. Ein Bereich fasst je 200 Kategorien, Regeln und Verträge und 100 Budgets, und du kannst 200 Gespräche mit je 50 Fragen behalten. Lösche, was du nicht mehr brauchst.",
+      "limitReached": "Die Grenze ist erreicht. Ein Bereich fasst je 200 Kategorien, Regeln und Verträge, 100 Budgets und 100 Sparziele, und du kannst 200 Gespräche mit je 50 Fragen behalten. Lösche, was du nicht mehr brauchst.",
       "budgetExists": "Diese Kategorie hat für Zeitraum und Währung schon ein Budget. Ändere das vorhandene.",
       "aiUnavailable": "Wer diese Installation betreibt, hat kein Modell eingerichtet. Deshalb gibt es keine Vorschläge und keine Fragen.",
       "aiSwitchedOff": "KI ist für deinen persönlichen Bereich aus. Schalte sie in den Einstellungen ein.",
-      "questionRunning": "Eine Frage wird noch beantwortet. Warte darauf und frage dann erneut."
+      "questionRunning": "Eine Frage wird noch beantwortet. Warte darauf und frage dann erneut.",
+      "goalAccountUsed": "Dieses Konto dient schon einem anderen Ziel. Wähle ein anderes Konto."
     }
   },
   "categoryName": {
@@ -1136,6 +1139,115 @@
       "matchingNote": "Diese Summen zählen alle passenden Zahlungen mit deinen Anteilen und ohne Umbuchungen. Die Umsätze zeigen volle Beträge.",
       "toTransactions": "Umsätze anzeigen",
       "toContracts": "Verträge anzeigen"
+    }
+  },
+  "goals": {
+    "title": "Sparziele",
+    "description": "Lege fest, wofür du sparst, und sieh, wie viel du dafür jeden Monat zurücklegen musst.",
+    "create": "Ziel anlegen",
+    "space": "Ziele von",
+    "empty": {
+      "title": "Noch kein Sparziel",
+      "text": "Ein Ziel ist ein Betrag, den du erreichen willst, aus dem Stand eines Kontos oder einem Betrag, den du einträgst."
+    },
+    "state": {
+      "open": "Offen",
+      "reached": "Erreicht",
+      "overdue": "Überfällig",
+      "unlinked": "Konto fehlt",
+      "unknown": "Stand unbekannt"
+    },
+    "savedOf": "gespart von {amount}",
+    "target": "Ziel: {amount}",
+    "accountGone": "Das Konto ist nicht mehr verfügbar. Wähle ein anderes oder trage den Betrag ein.",
+    "balanceUnknown": "Das Konto hat noch keinen bekannten Stand.",
+    "dueOn": "Erreichen bis {date}",
+    "perMonth": "{amount} je Monat zurücklegen",
+    "change": "Ändern",
+    "chooseAgain": "Konto wählen",
+    "source": {
+      "account": "Stand eines Kontos",
+      "manual": "Betrag, den ich eintrage"
+    },
+    "field": {
+      "name": "Name",
+      "amount": "Zielbetrag",
+      "currency": "Währung",
+      "currencyHint": "Drei Buchstaben, zum Beispiel EUR.",
+      "dueOn": "Datum",
+      "dueOnHint": "Ohne Datum braucht das Ziel keinen Betrag je Monat.",
+      "source": "Was gespart ist",
+      "account": "Konto",
+      "accountHint": "Sein ganzer Stand zählt, bei einem Haushaltskonto dein Anteil. Ein Konto dient einem Ziel.",
+      "saved": "Bisher gespart"
+    },
+    "dialog": {
+      "text": "Gib an, wofür du sparst und wo das Gesparte liegt.",
+      "editTitle": "{name} ändern",
+      "chooseAccount": "Konto wählen",
+      "saved": "Das Ziel ist gespeichert."
+    },
+    "error": {
+      "name": "Gib einen Namen ein.",
+      "amount": "Gib einen Betrag über null ein.",
+      "currency": "Gib drei Buchstaben ein, zum Beispiel EUR.",
+      "saved": "Gib den gesparten Betrag ein, 0 wenn noch nichts da ist.",
+      "account": "Wähle ein Konto."
+    },
+    "delete": {
+      "action": "Löschen",
+      "title": "Das Ziel {name} löschen?",
+      "text": "Das Konto und sein Geld bleiben, wie sie sind.",
+      "confirm": "Ziel löschen",
+      "done": "Das Ziel ist gelöscht."
+    },
+    "verdict": {
+      "need": "Deine Ziele brauchen {need} im Monat.",
+      "needHousehold": "Die Ziele des Haushalts brauchen {need} im Monat.",
+      "expected": "Laut Prognose bleiben {left} übrig.",
+      "enough": "Das reicht.",
+      "short": "Das reicht nicht.",
+      "noForecast": "Um die Ziele in {currency} zu beurteilen, braucht die Prognose mindestens 3 volle Monate an Umsätzen.",
+      "open": "Prognose zeigen"
+    }
+  },
+  "forecast": {
+    "title": "Prognose",
+    "description": "Eine Schätzung des Geldes auf deinen Giro-, Spar-, Bargeld- und Kartenkonten über die nächsten 12 Monate.",
+    "filter": "Prognose wählen",
+    "empty": {
+      "title": "Kein Konto für eine Prognose",
+      "text": "Die Prognose folgt Giro-, Spar-, Bargeld- und Kartenkonten. Lege eines an, um sie zu sehen.",
+      "action": "Zu den Konten"
+    },
+    "unknown": "Unbekannt",
+    "between": "zwischen {low} und {high}",
+    "figure": {
+      "balance": "Stand heute",
+      "end": "Erwartet Ende {month}",
+      "left": "Übrig je Monat"
+    },
+    "missing": "{n} Konto ohne bekannten Stand ist nicht dabei. | {n} Konten ohne bekannten Stand sind nicht dabei.",
+    "noBalance": "Keine Prognose: Keines dieser Konten hat einen bekannten Stand.",
+    "tooShort": "Noch keine Prognose. Dafür sind mindestens 3 volle Monate an Umsätzen nötig.",
+    "course": {
+      "title": "Stand über die nächsten 12 Monate",
+      "chart": "Linie des erwarteten Stands mit ihrer Spanne",
+      "today": "Heute",
+      "expected": "Erwarteter Stand",
+      "range": "Spanne",
+      "low": "Unten",
+      "high": "Oben",
+      "note": "Eine Schätzung aus den letzten Monaten und deinen Verträgen, keine Zusage. Die Spanne wird weiter, je weiter sie vorausschaut."
+    },
+    "based": {
+      "title": "Je Monat",
+      "text": "Mittel aus {n} vollen Monat und deine kommenden Verträge. | Mittel aus {n} vollen Monaten und deine kommenden Verträge.",
+      "income": "Einnahmen",
+      "spending": "Ausgaben",
+      "saved": "Gespart",
+      "moved": "Von oder auf diese Konten verschoben",
+      "contracts": "Verträge"
     }
   }
 }

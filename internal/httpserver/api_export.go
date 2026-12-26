@@ -82,7 +82,7 @@ func exportNumber(n *int32) *int {
 func toDataExport(data export.Data) gen.DataExport {
 	out := gen.DataExport{
 		BankApplications: []gen.BankApplication{}, BankConnections: []gen.ExportConnection{},
-		Accounts: []gen.ExportAccount{}, Shares: []gen.ExportShare{}, Budgets: []gen.ExportBudget{},
+		Accounts: []gen.ExportAccount{}, Shares: []gen.ExportShare{}, Budgets: []gen.ExportBudget{}, Goals: []gen.ExportGoal{},
 		Conversations: []gen.ConversationDetail{},
 	}
 	if data.Household != "" {
@@ -111,6 +111,13 @@ func toDataExport(data export.Data) gen.DataExport {
 			budget.Limits = append(budget.Limits, gen.ExportBudgetLimit{ValidFrom: l.ValidFrom, Amount: l.Amount})
 		}
 		out.Budgets = append(out.Budgets, budget)
+	}
+	for _, g := range data.Goals {
+		out.Goals = append(out.Goals, gen.ExportGoal{
+			Id: g.ID, Space: gen.SpaceRef{Id: g.SpaceID, Kind: gen.SpaceKind(g.SpaceKind), Name: g.SpaceName},
+			Name: g.Name, Amount: g.Amount, Currency: g.Currency, DueOn: optional(g.DueOn),
+			AccountName: optional(g.AccountName), Saved: optional(g.SavedAmount),
+		})
 	}
 	for _, x := range data.Accounts {
 		acc := gen.ExportAccount{

@@ -1005,6 +1005,108 @@ test.describe('signed in', () => {
     })
   })
 
+  test('shows the goals with the verdict of the forecast', async ({ page }) => {
+    await page.goto('/en-US/goals')
+    await expect(
+      page.getByText(
+        'Your goals need €150.00 a month. The forecast expects €520.00 to be left. That is enough.',
+      ),
+    ).toBeVisible()
+    const list = page.getByRole('main').getByRole('listitem')
+    await expect(list.filter({ hasText: 'Summer holiday' })).toContainText('Save €150.00 a month')
+    await expect(list.filter({ hasText: 'Emergency fund' })).toContainText('Reached')
+    await expect(list.filter({ hasText: 'New bike' })).toContainText('The account is no longer available.')
+    await expectAccessible(page)
+    await page.getByLabel('Goals of').selectOption({ label: 'Home' })
+    await expect(page.getByText('That is not enough.')).toBeVisible()
+    await page.getByRole('link', { name: /Show forecast/ }).click()
+    await expect(page).toHaveURL(/\/forecast\?view=household&currency=EUR$/)
+  })
+
+  test.describe('with a taken account', () => {
+    test.use({ allowStatuses: [401, 409] })
+    test('adds and deletes a goal', async ({ page }) => {
+      await page.goto('/en-US/goals')
+      await page.getByRole('button', { name: 'Create goal' }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByRole('button', { name: 'Create goal' }).click()
+      await expect(dialog.getByText('Enter a name.')).toBeVisible()
+      await expect(dialog.getByText('Choose an account.')).toBeVisible()
+      await dialog.getByLabel('Name').fill('Camera')
+      await dialog.getByLabel('Amount to reach').fill('800')
+      await dialog.getByLabel('Account', { exact: true }).selectOption({ label: 'Holiday savings' })
+      await dialog.getByRole('button', { name: 'Create goal' }).click()
+      await expect(dialog.getByText('This account already serves another goal.')).toBeVisible()
+      await dialog.getByLabel('What is saved').selectOption({ label: 'Amount I enter' })
+      await dialog.getByLabel('Saved so far').fill('200')
+      await expectAccessible(page)
+      await dialog.getByRole('button', { name: 'Create goal' }).click()
+      await expect(dialog).toBeHidden()
+      const camera = page.getByRole('main').getByRole('listitem').filter({ hasText: 'Camera' })
+      await expect(camera).toContainText('€200.00 saved of €800.00')
+      await camera.getByRole('button', { name: 'Delete' }).click()
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Delete goal' }).click()
+      await expect(camera).toHaveCount(0)
+    })
+  })
+
+  test('offers to create a goal when there is none', async ({ page, request }) => {
+    await mock(request, 'empty')
+    await page.goto('/en-US/goals')
+    await expect(page.getByText('No savings goal yet')).toBeVisible()
+    await expectAccessible(page)
+  })
+
+  test('shows the forecast with its range and what it is based on', async ({ page }) => {
+    await page.goto('/en-US/forecast')
+    const main = page.getByRole('main')
+    await expect(main.getByText('Balance today')).toBeVisible()
+    await expect(main.getByText('Left per month')).toBeVisible()
+    await expect(main.getByRole('img', { name: 'Line of the expected balance with its range' })).toBeVisible()
+    await expect(main.getByText('Averages of 12 full months, and your contracts ahead.')).toBeVisible()
+    await main.getByText('Show as table').click()
+    await expect(main.getByRole('row')).toHaveCount(14)
+    await expectAccessible(page)
+    await page.getByLabel('Figures of').selectOption('household')
+    await expect(page).toHaveURL(/view=household/)
+  })
+
+  test('says why there is no forecast yet', async ({ page, request }) => {
+    await mock(request, 'short-history')
+    await page.goto('/en-US/forecast')
+    await expect(page.getByText('No forecast yet.')).toBeVisible()
+    await expect(page.getByText('Balance today')).toBeVisible()
+    await page.goto('/en-US/goals')
+    await expect(page.getByText('the forecast needs at least 3 full months')).toBeVisible()
+  })
+
+  test('leads from an empty forecast to the accounts', async ({ page, request }) => {
+    await mock(request, 'empty')
+    await page.goto('/en-US/forecast')
+    await expect(page.getByText('No account to forecast')).toBeVisible()
+    await page.getByRole('link', { name: 'Go to accounts' }).click()
+    await expect(page).toHaveURL('/en-US')
+  })
+
+  test.describe('when the forecast does not load', () => {
+    test.use({ allowStatuses: [401, 500] })
+    test('offers to try again', async ({ page, request }) => {
+      await mock(request, 'fail')
+      await page.goto('/en-US/forecast')
+      const retry = page.getByRole('button', { name: 'Try again' })
+      await expect(retry).toBeVisible()
+      await mock(request, 'recover')
+      await retry.click()
+      await expect(page.getByRole('heading', { level: 2, name: 'Per month' })).toBeVisible()
+    })
+
+    test('still shows the goals', async ({ page }) => {
+      await page.route('**/v1/forecast*', (route) => route.fulfill({ status: 500 }))
+      await page.goto('/en-US/goals')
+      await expect(page.getByRole('heading', { level: 2, name: 'Summer holiday' })).toBeVisible()
+    })
+  })
+
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 360, height: 800 } })
 
@@ -1029,8 +1131,10 @@ test.describe('signed in', () => {
           '/statistics?view=household&compare=average',
           '/statistics/transactions?currency=EUR&figure=spending',
           '/net-worth',
+          '/forecast',
           '/contracts',
           '/budgets',
+          '/goals',
           '/categories',
           '/rules',
           '/questions',
@@ -1046,8 +1150,10 @@ test.describe('signed in', () => {
         }
         for (const path of [
           '/net-worth',
+          '/forecast',
           '/contracts',
           '/budgets',
+          '/goals',
           '/categories',
           '/rules',
           '/bank-access',

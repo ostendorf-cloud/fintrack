@@ -66,6 +66,8 @@ type State struct {
 	// for good.
 	anchor time.Time
 	steps  int
+	// earliest is the amount of the first charge that was claimed, or nil.
+	earliest *big.Rat
 }
 
 // NextDue is the next due date.
@@ -211,12 +213,13 @@ func (f *follower) follow(c Contract, today time.Time) State {
 	rule := intervalRules[c.Interval]
 	party := c.Party.compared()
 	if charge := f.claim(&s, party, addMonths(c.Due, -rule.months)); charge != nil {
-		s.LastCharge = charge.Date
+		s.LastCharge, s.earliest = charge.Date, charge.Amount
 	}
 	for due := s.NextDue(); !s.final(due); due = s.NextDue() {
 		if charge := f.claim(&s, party, due); charge != nil {
 			s.Amount, s.LastCharge = charge.Text, charge.Date
 			s.anchor, s.steps = charge.Date, 1
+			s.earliest = cmp.Or(s.earliest, charge.Amount)
 		} else if days(due, today) > rule.window {
 			s.steps++
 		} else {
