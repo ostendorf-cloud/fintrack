@@ -3,6 +3,7 @@
 package contract
 
 import (
+	"cmp"
 	"fmt"
 	"math/big"
 	"slices"
@@ -17,6 +18,8 @@ func TestPaidBy(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		entries []string
+		// today is 2026-02-10 when empty.
+		today string
 		// want are the positions of the paying entries, from 1.
 		want []int
 	}{
@@ -29,6 +32,24 @@ func TestPaidBy(t *testing.T) {
 			name:    "before a price change",
 			entries: []string{"2025-11-05 8", "2025-12-05 8", "2026-01-05 10", "2026-02-05 10"},
 			want:    []int{1, 2, 3, 4},
+		},
+		{
+			name: "after the price fell a lot",
+			entries: []string{
+				"2025-09-05 10", "2025-10-05 10", "2025-11-05 10", "2025-12-05 10", "2026-01-05 10", "2026-02-05 10",
+				"2026-03-05 6", "2026-04-05 6",
+			},
+			today: "2026-04-10",
+			want:  []int{1, 2, 3, 4, 5, 6, 7, 8},
+		},
+		{
+			name: "after the price rose a lot",
+			entries: []string{
+				"2025-09-05 10", "2025-10-05 10", "2025-11-05 10", "2025-12-05 10", "2026-01-05 10", "2026-02-05 10",
+				"2026-03-05 15", "2026-04-05 22",
+			},
+			today: "2026-04-10",
+			want:  []int{1, 2, 3, 4, 5, 6, 7, 8},
 		},
 		{
 			name:    "after a missing month",
@@ -49,7 +70,7 @@ func TestPaidBy(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			charges := payments(t, tc.entries...)
-			today := date(t, "2026-02-10")
+			today := date(t, cmp.Or(tc.today, "2026-02-10"))
 			states, claimed := Follow([]Contract{monthlyContract(t, 1, "10", "2026-02-05")}, charges, nil, today)
 			paid := paidBy(states, charges, claimed, date(t, "2025-02-01"))
 			var got []int

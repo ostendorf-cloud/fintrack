@@ -57,14 +57,16 @@ func (s *Service) Outlook(ctx context.Context, userID uuid.UUID, scope Scope, si
 }
 
 // paidBy adds to the claimed charges those before the first one that Follow looks at: for each
-// earlier due date the nearest amount within 50 % of the one after it.
+// earlier due date the nearest amount within 50 % of the one after it. The search starts from the
+// earliest claimed charge, because the current amount may be far from what was paid back then.
 func paidBy(states []State, charges []*Charge, claimed map[uuid.UUID]bool, since time.Time) []uuid.UUID {
 	all, found := maps.Clone(claimed), newIndex(charges, nil)
 	if all == nil {
 		all = map[uuid.UUID]bool{}
 	}
 	for _, s := range states {
-		rule, amount := intervalRules[s.Interval], rat(s.Amount)
+		// Without a claimed charge the amount is still the one that was entered.
+		rule, amount := intervalRules[s.Interval], cmp.Or(s.earliest, rat(s.Amount))
 		lists := found.lists(s.AccountID, s.Currency, s.Party.compared())
 		for n := 2; ; n++ {
 			due := addMonths(s.Due, -n*rule.months)
