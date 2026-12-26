@@ -16,6 +16,8 @@ import (
 // Provider asks a model.
 type Provider interface {
 	Complete(ctx context.Context, req Request) (Response, error)
+	// Chat answers a conversation, with a text or with calls of tools.
+	Chat(ctx context.Context, req ChatRequest) (ChatResponse, error)
 }
 
 // Request is one question with an answer in a fixed form.
@@ -34,6 +36,63 @@ type Request struct {
 type Response struct {
 	// Text is empty when the model gave no answer, for example when it ran out of tokens.
 	Text string
+	// Tokens is what the request used, only when Reported.
+	Tokens   int64
+	Reported bool
+}
+
+// The roles of a message of a chat.
+const (
+	RoleSystem    = "system"
+	RoleUser      = "user"
+	RoleAssistant = "assistant"
+	RoleTool      = "tool"
+)
+
+// Message is one message of a chat.
+type Message struct {
+	Role    string
+	Content string
+	// ToolCalls are the calls of a message of the assistant.
+	ToolCalls []ToolCall
+	// ToolCallID names the call that a message of the role tool answers.
+	ToolCallID string
+}
+
+// ToolCall is a call of a tool that the model asked for.
+type ToolCall struct {
+	ID, Name string
+	// Arguments is the JSON text as the model wrote it, so it may be broken.
+	Arguments string
+}
+
+// Tool is a tool that the model may call.
+type Tool struct {
+	Name, Description string
+	// Parameters is the JSON schema of the arguments.
+	Parameters json.RawMessage
+}
+
+// The values of ToolChoice.
+const (
+	ToolsAuto = "auto"
+	ToolsNone = "none"
+)
+
+// ChatRequest is a conversation with the tools the model may call.
+type ChatRequest struct {
+	Model      string
+	Messages   []Message
+	Tools      []Tool
+	ToolChoice string
+	// MaxTokens limits the answer.
+	MaxTokens int
+}
+
+// ChatResponse is what a model answered to a ChatRequest. A cut answer has neither text nor calls.
+type ChatResponse struct {
+	Text      string
+	ToolCalls []ToolCall
 	// Tokens is what the request used, only when Reported.
 	Tokens   int64
 	Reported bool
