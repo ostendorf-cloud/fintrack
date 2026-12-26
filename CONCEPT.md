@@ -28,6 +28,7 @@ The people the operator admits by email address: the operator, their partner, a 
 - An account belongs to a person or to the household. A household account has a share in percent per member.
 - Members see the accounts of the household with all transactions, and never the private accounts of each other.
 - Statistics show a person, with their share of the household accounts, and the household: income, spending, categories, balances and counterparties per month.
+- A person and a household set monthly or yearly limits per spending category and see what is spent, what is left, what the period is expected to end at and which limit gets tight.
 
 ## What it does not do
 
