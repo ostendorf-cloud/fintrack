@@ -182,12 +182,13 @@ function act(action: string) {
   }
   if (action === 'empty') {
     state = { ...state, accounts: [], transactions: [], pending: [], applications: [], connections: [] }
-    Object.assign(state, { contracts: [], suggestions: [], rejections: [] })
+    Object.assign(state, { contracts: [], suggestions: [], rejections: [], budgets: [] })
   }
   if (action === 'no-household') {
     state.household = null
     state.accounts = state.accounts.filter((account) => account.space.kind === 'personal')
     state.contracts = state.contracts.filter((entry) => entry.space_id === personalSpace.id)
+    state.budgets = state.budgets.filter((entry) => entry.space_id === personalSpace.id)
   }
   if (action === 'invitation') {
     state.received = [
@@ -532,6 +533,50 @@ createServer(async (request, response) => {
     for (const entry of users) entry.category_id = replacement!
     state.categories = state.categories.filter((entry) => !gone.includes(entry.id))
     return send(response, 204)
+  }
+
+  if (resource === 'budgets') {
+    if (method === 'GET') {
+      if (failing) return problem(response, 500, 'internal')
+      return send(response, 200, page(state.budgets))
+    }
+    if (!item) {
+      const category = state.categories.find((entry) => entry.id === body.category_id)
+      if (!category) return problem(response, 404, 'not_found')
+      const input = body as unknown as Schemas['BudgetInput']
+      const taken = state.budgets.some(
+        (entry) =>
+          entry.category_id === category.id &&
+          entry.period === input.period &&
+          entry.currency === input.currency,
+      )
+      if (taken) return problem(response, 409, 'budget_exists')
+      const month = today().slice(0, 7)
+      const created: Schemas['Budget'] = {
+        ...input,
+        id: id(counter++),
+        space_id: category.space_id,
+        category_ids: [category.id],
+        carried: '0.00',
+        available: input.amount,
+        spent: '0.00',
+        left: input.amount,
+        expected: null,
+        state: 'ok',
+        from: month,
+        to: month,
+      }
+      state.budgets.push(created)
+      return send(response, 201, created)
+    }
+    const budget = state.budgets.find((entry) => entry.id === item)
+    if (!budget) return problem(response, 404, 'not_found')
+    if (method === 'DELETE') {
+      state.budgets = state.budgets.filter((entry) => entry !== budget)
+      return send(response, 204)
+    }
+    Object.assign(budget, body, { available: String(body.amount) })
+    return send(response, 200, budget)
   }
 
   if (resource === 'category-rules') {

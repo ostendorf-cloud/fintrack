@@ -112,7 +112,11 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 	suggested := anna.suggestions()
 	anna.do(http.MethodPost, "/v1/contract-suggestions/"+suggested[0].Id.String()+"/reject", nil, http.StatusNoContent, nil)
 
+	var limit gen.Budget
+	anna.do(http.MethodPost, "/v1/budgets", budgetBody(category, "monthly", "10", false), http.StatusCreated, &limit)
+
 	ids := map[string]string{
+		"/v1/budgets/":   limit.Id.String(),
 		"/v1/contracts/": owned.Id.String(), "/v1/contract-suggestions/": suggested[1].Id.String(),
 		"/v1/contract-rejections/": anna.rejections()[0].Id.String(),
 		"/v1/accounts/":            private.Id.String(), "/v1/transactions/": transaction, "/v1/bank-connections/": c.Id.String(),
@@ -133,6 +137,7 @@ func TestRoutesOfAnotherPerson(t *testing.T) {
 		"PUT /v1/category-rules/{id}":           ruleBody(category, 1, map[string]any{"purpose": "y"}),
 		"PUT /v1/transactions/{id}/category":    map[string]any{"category_id": nil},
 		"PUT /v1/contracts/{id}":                terms,
+		"PUT /v1/budgets/{id}":                  map[string]any{"amount": "1", "carry_over": false},
 	}
 	called := 0
 	for _, r := range routes(t) {

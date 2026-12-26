@@ -19,6 +19,7 @@ import (
 	"github.com/ostendorf-cloud/cashflut/internal/account"
 	"github.com/ostendorf-cloud/cashflut/internal/auth"
 	"github.com/ostendorf-cloud/cashflut/internal/bank/enablebanking"
+	"github.com/ostendorf-cloud/cashflut/internal/budget"
 	"github.com/ostendorf-cloud/cashflut/internal/category"
 	"github.com/ostendorf-cloud/cashflut/internal/config"
 	"github.com/ostendorf-cloud/cashflut/internal/connection"
@@ -195,7 +196,7 @@ func serve(ctx context.Context, logger *slog.Logger, getenv config.Getenv, cfg c
 	lifecycle := httpserver.NewLifecycle()
 	handler := httpserver.New(httpserver.Options{
 		Logger: logger, MeterProvider: tel.MeterProvider, Lifecycle: lifecycle, Pool: pool, Auth: signIn,
-		Households: household.New(pool, nil), Accounts: account.New(pool, cipher, nil), Connections: connections, Categories: category.New(pool), Contracts: contract.New(pool, nil), Statistics: statistics.New(pool, nil), Events: bus,
+		Households: household.New(pool, nil), Accounts: account.New(pool, cipher, nil), Connections: connections, Categories: category.New(pool), Contracts: contract.New(pool, nil), Budgets: budget.New(pool, nil), Statistics: statistics.New(pool, nil), Events: bus,
 		Statements: statement.New(pool, cipher), Exports: export.New(pool), Push: notifications,
 		AppURL: service.AppURL, AllowedHosts: service.AllowedHosts, TrustedProxyHeader: service.TrustedProxyHeader,
 	})

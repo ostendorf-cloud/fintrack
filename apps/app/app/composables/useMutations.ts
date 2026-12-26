@@ -10,7 +10,9 @@ export function useMutations() {
   const session = useSessionStore()
 
   function refresh(...roots: string[]) {
-    for (const root of roots) void cache.invalidateQueries({ key: [root] })
+    // A budget adds up the same transactions as the statistics.
+    const all = roots.includes('statistics') ? [...roots, 'budgets'] : roots
+    for (const root of all) void cache.invalidateQueries({ key: [root] })
   }
 
   /** A change of the household changes who sees which account. */
@@ -331,6 +333,27 @@ export function useMutations() {
     onSettled: () => refresh('contracts'),
   })
 
+  const createBudget = useMutation({
+    mutation: async (input: Schemas['BudgetInput']) => body(await $api.POST('/v1/budgets', { body: input })),
+    onSettled: () => refresh('budgets'),
+  })
+  const updateBudget = useMutation({
+    mutation: async (input: { id: string; budget: Schemas['BudgetUpdate'] }) =>
+      body(
+        await $api.PUT('/v1/budgets/{id}', {
+          params: { path: { id: input.id } },
+          body: input.budget,
+        }),
+      ),
+    onSettled: () => refresh('budgets'),
+  })
+  const deleteBudget = useMutation({
+    mutation: async (id: string) => {
+      await $api.DELETE('/v1/budgets/{id}', { params: { path: { id } } })
+    },
+    onSettled: () => refresh('budgets'),
+  })
+
   const deleteMe = useMutation({
     mutation: async () => {
       await $api.DELETE('/v1/me')
@@ -375,6 +398,9 @@ export function useMutations() {
     deleteContract,
     rejectSuggestion,
     restoreSuggestion,
+    createBudget,
+    updateBudget,
+    deleteBudget,
     deleteMe,
   }
 }

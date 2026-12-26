@@ -72,13 +72,13 @@ func TestEveryTableHasRowLevelSecurity(t *testing.T) {
 }
 
 type person struct {
-	id, personal, application, connection, account, shared, invitation, category uuid.UUID
+	id, personal, application, connection, account, shared, invitation, category, budget uuid.UUID
 }
 
 func newPerson() person {
 	return person{
 		id: uuid.New(), personal: uuid.New(), application: uuid.New(), connection: uuid.New(),
-		account: uuid.New(), shared: uuid.New(), invitation: uuid.New(), category: uuid.New(),
+		account: uuid.New(), shared: uuid.New(), invitation: uuid.New(), category: uuid.New(), budget: uuid.New(),
 	}
 }
 
@@ -127,6 +127,13 @@ func seed(t *testing.T, owner *pgxpool.Pool, p person, household uuid.UUID) {
 		exec(t, owner, `INSERT INTO categories (id, space_id, name, kind) VALUES ($1, $2, 'c', 'spending')`, category, space)
 		exec(t, owner, `INSERT INTO category_rules (id, space_id, category_id, priority, purpose)
 			VALUES (gen_random_uuid(), $1, $2, 1, 'x')`, space, category)
+		budget := uuid.New()
+		if space == p.personal {
+			budget = p.budget
+		}
+		exec(t, owner, `INSERT INTO budgets (id, space_id, category_id, period, currency) VALUES ($1, $2, $3, 'monthly', 'EUR')`, budget, space, category)
+		exec(t, owner, `INSERT INTO budget_limits (id, space_id, budget_id, valid_from, amount)
+			VALUES (gen_random_uuid(), $1, $2, '2026-01-01', 1)`, space, budget)
 		exec(t, owner, `INSERT INTO contracts (id, space_id, account_id, name, amount, currency, billing_interval, due_on)
 			VALUES (gen_random_uuid(), $1, $2, 'c', 1, 'EUR', 'monthly', current_date)`, space, account)
 		exec(t, owner, `INSERT INTO contract_rejections (id, space_id, account_id, counterparty_name, amount, currency, billing_interval, last_charge_on)
@@ -202,6 +209,8 @@ func TestPolicies(t *testing.T) {
 		"categories":     {anna.id: 3, ben.id: 3, stranger.id: 1},
 		"category_rules": {anna.id: 3, ben.id: 3, stranger.id: 1},
 
+		"budgets":             {anna.id: 3, ben.id: 3, stranger.id: 1},
+		"budget_limits":       {anna.id: 3, ben.id: 3, stranger.id: 1},
 		"contracts":           {anna.id: 3, ben.id: 3, stranger.id: 1},
 		"contract_rejections": {anna.id: 3, ben.id: 3, stranger.id: 1},
 	}
@@ -265,6 +274,8 @@ func TestPolicies(t *testing.T) {
 			`INSERT INTO contracts (id, space_id, account_id, name, amount, currency, billing_interval, due_on) VALUES (gen_random_uuid(), $1, $2, 'x', 1, 'EUR', 'monthly', current_date)`:                                {anna.personal, anna.account},
 			`INSERT INTO contract_rejections (id, space_id, account_id, counterparty_name, amount, currency, billing_interval, last_charge_on) VALUES (gen_random_uuid(), $1, $2, 'x', 1, 'EUR', 'monthly', current_date)`: {anna.personal, anna.account},
 		}
+		statements[`INSERT INTO budgets (id, space_id, category_id, period, currency) VALUES (gen_random_uuid(), $1, $2, 'yearly', 'EUR')`] = []any{anna.personal, anna.category}
+		statements[`INSERT INTO budget_limits (id, space_id, budget_id, valid_from, amount) VALUES (gen_random_uuid(), $1, $2, '2000-01-01', 1)`] = []any{anna.personal, anna.budget}
 		for sql, args := range statements {
 			if _, err := as(t, app, stranger.id, sql, args...); !denied(err) {
 				t.Errorf("%s: got %v, want a refusal", sql, err)
@@ -287,6 +298,17 @@ func TestPolicies(t *testing.T) {
 		// Taking over an account of the household fails on the key of its manager.
 		if _, err := as(t, app, ben.id, `UPDATE accounts SET space_id = $1 WHERE id = $2`, ben.personal, anna.shared); err == nil {
 			t.Error("a member moved the account of another into the own space")
+		}
+	})
+
+	t.Run("a household member reaches no private budget", func(t *testing.T) {
+		for _, sql := range []string{
+			`SELECT 1 FROM budgets WHERE id = $1`, `SELECT 1 FROM budget_limits WHERE budget_id = $1`,
+			`UPDATE budget_limits SET amount = 2 WHERE budget_id = $1`, `DELETE FROM budgets WHERE id = $1`,
+		} {
+			if n, err := as(t, app, ben.id, sql, anna.budget); err != nil || n != 0 {
+				t.Errorf("%s: %d rows, %v", sql, n, err)
+			}
 		}
 	})
 

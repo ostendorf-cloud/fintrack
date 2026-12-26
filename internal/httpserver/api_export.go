@@ -75,7 +75,7 @@ func exportNumber(n *int32) *int {
 func toDataExport(data export.Data) gen.DataExport {
 	out := gen.DataExport{
 		BankApplications: []gen.BankApplication{}, BankConnections: []gen.ExportConnection{},
-		Accounts: []gen.ExportAccount{}, Shares: []gen.ExportShare{},
+		Accounts: []gen.ExportAccount{}, Shares: []gen.ExportShare{}, Budgets: []gen.ExportBudget{},
 	}
 	if data.Household != "" {
 		out.Household = &gen.ExportHousehold{Name: data.Household}
@@ -91,6 +91,18 @@ func toDataExport(data export.Data) gen.DataExport {
 	}
 	for _, s := range data.Shares {
 		out.Shares = append(out.Shares, gen.ExportShare{AccountId: s.AccountID, Percent: s.Percent})
+	}
+	for _, b := range data.Budgets {
+		budget := gen.ExportBudget{
+			Id: b.ID, Space: gen.SpaceRef{Id: b.SpaceID, Kind: gen.SpaceKind(b.SpaceKind), Name: b.SpaceName},
+			CategoryKey: optional(b.CategoryKey), CategoryName: optional(b.CategoryName),
+			Period: gen.BudgetPeriod(b.Period), Currency: b.Currency, CarryOverSince: optional(b.CarryOverSince),
+			Limits: []gen.ExportBudgetLimit{},
+		}
+		for _, l := range b.Limits {
+			budget.Limits = append(budget.Limits, gen.ExportBudgetLimit{ValidFrom: l.ValidFrom, Amount: l.Amount})
+		}
+		out.Budgets = append(out.Budgets, budget)
 	}
 	for _, x := range data.Accounts {
 		acc := gen.ExportAccount{

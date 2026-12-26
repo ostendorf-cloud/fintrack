@@ -46,6 +46,67 @@ func (q *Queries) ExportBalances(ctx context.Context, managedBy uuid.UUID) ([]Ex
 	return items, nil
 }
 
+const exportBudgets = `-- name: ExportBudgets :many
+SELECT b.id, b.space_id, s.kind AS space_kind, s.name AS space_name, COALESCE(c.key, '')::text AS category_key,
+       COALESCE(c.name, '')::text AS category_name, b.period, b.currency,
+       COALESCE(b.carry_over_since::text, '')::text AS carry_over_since,
+       l.valid_from::text AS valid_from, l.amount::text AS amount
+FROM budgets b
+JOIN spaces s ON s.id = b.space_id
+JOIN categories c ON c.id = b.category_id
+JOIN budget_limits l ON l.budget_id = b.id
+WHERE b.space_id IN (SELECT m.space_id FROM space_members m WHERE m.user_id = $1)
+ORDER BY b.id, l.valid_from
+LIMIT 100000
+`
+
+type ExportBudgetsRow struct {
+	ID             uuid.UUID
+	SpaceID        uuid.UUID
+	SpaceKind      string
+	SpaceName      string
+	CategoryKey    string
+	CategoryName   string
+	Period         string
+	Currency       string
+	CarryOverSince string
+	ValidFrom      string
+	Amount         string
+}
+
+// The budgets of the person and of their household, one row per limit.
+func (q *Queries) ExportBudgets(ctx context.Context, userID uuid.UUID) ([]ExportBudgetsRow, error) {
+	rows, err := q.db.Query(ctx, exportBudgets, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ExportBudgetsRow{}
+	for rows.Next() {
+		var i ExportBudgetsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SpaceID,
+			&i.SpaceKind,
+			&i.SpaceName,
+			&i.CategoryKey,
+			&i.CategoryName,
+			&i.Period,
+			&i.Currency,
+			&i.CarryOverSince,
+			&i.ValidFrom,
+			&i.Amount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const exportContractRejections = `-- name: ExportContractRejections :many
 SELECT r.id, r.account_id, r.counterparty_name, r.counterparty_iban, r.amount::text AS amount, r.currency,
        r.billing_interval, r.last_charge_on::text AS last_charge_on
