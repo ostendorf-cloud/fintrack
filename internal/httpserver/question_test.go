@@ -640,6 +640,43 @@ func TestARemovedConversationAsksTheModelNoMore(t *testing.T) {
 	}
 }
 
+func TestAQuestionKeepsNothingOfAHouseholdLeftForAnother(t *testing.T) {
+	t.Parallel()
+	_, model, anna, _, household, _, common := shared(t)
+	anna.book(common.Id, "2026-06-10", "-3", "Shop")
+
+	waiting, open := make(chan struct{}), make(chan struct{})
+	model.answer(func(n int) reply {
+		switch n {
+		case 0:
+			return tool("search_transactions", `{"text":"Shop"}`)
+		case 1:
+			close(waiting)
+			<-open
+			return tool("contracts", `{"view":"household"}`)
+		default:
+			return says("See below.")
+		}
+	})
+	running := anna.create("q")
+	<-waiting
+	anna.do(http.MethodPost, "/v1/households/"+household.Id.String()+"/leave", nil, http.StatusNoContent, nil)
+	var other gen.Household
+	anna.do(http.MethodPost, "/v1/households", map[string]any{"name": "Other"}, http.StatusCreated, &other)
+	anna.switchAI(other.Id, true)
+	close(open)
+
+	got := anna.finished(running.Id)
+	failed(t, got, gen.Interrupted)
+	if len(got.Queries) != 0 || got.Answer != nil {
+		t.Errorf("%+v", got)
+	}
+	// No further request holds the rows of the household that was left.
+	if n := len(model.requests()); n != 2 {
+		t.Errorf("%d requests", n)
+	}
+}
+
 func TestAShutdownInterruptsAQuestion(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)

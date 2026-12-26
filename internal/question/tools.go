@@ -265,6 +265,12 @@ func (r *run) call(ctx context.Context, c ai.ToolCall) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Leaving a household ends a run that read its data, also when the person is in another one by now.
+	// Otherwise a later query would mark the conversation with that one and keep the rows of the first.
+	if r.household != nil && (on.householdID == nil || *on.householdID != *r.household) {
+		r.household, r.queries = nil, []Query{}
+		return "", refusal(Interrupted)
+	}
 	if !on.personal {
 		return "", refusal(SwitchedOff)
 	}
