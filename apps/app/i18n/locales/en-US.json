@@ -677,7 +677,7 @@
       "confirm": "Delete category",
       "title": "Delete the category {name}?",
       "text": "The category is gone for this area. Its budgets are deleted too.",
-      "textWithChildren": "The category and its subcategories are gone for this area. Its budgets are deleted too.",
+      "textWithChildren": "The category and its subcategories are gone for this area. Their budgets are deleted too.",
       "replacement": "Category that takes over",
       "none": "None",
       "hint": "Its transactions and rules move there. Needed when the category is in use.",
