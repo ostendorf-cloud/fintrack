@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/ostendorf-cloud/cashflut/internal/ai"
 	"github.com/ostendorf-cloud/cashflut/internal/api/gen"
@@ -694,6 +695,80 @@ func TestAShutdownInterruptsAQuestion(t *testing.T) {
 	anna.get("/v1/conversations/"+c.Id.String(), &got)
 	failed(t, got.Questions[0], gen.Interrupted)
 	anna.refused(http.MethodPost, "/v1/conversations", map[string]any{"question": "q"}, http.StatusServiceUnavailable, "unavailable")
+}
+
+// Storing an answer and a change of the same person lock in one order, so none of them ends in a
+// deadlock. The test holds what the change holds and then takes what it takes next.
+func TestStoringAnAnswerWaitsInTheOrderOfOtherChanges(t *testing.T) {
+	t.Parallel()
+	lock := func(t *testing.T, tx pgx.Tx, sql string, id uuid.UUID) {
+		t.Helper()
+		if _, err := tx.Exec(t.Context(), sql, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const space = "SELECT 1 FROM spaces WHERE id = $1 FOR UPDATE"
+	// running starts a question with household data whose last request waits for release.
+	running := func(t *testing.T) (f *fixture, anna *person, household gen.Household, id uuid.UUID, release func()) {
+		f, model, anna, _, household, _, common := shared(t)
+		anna.book(common.Id, "2026-06-10", "-3", "Shop")
+		waiting, open := make(chan struct{}), make(chan struct{})
+		model.answer(func(n int) reply {
+			if n == 0 {
+				return tool("search_transactions", `{"text":"Shop"}`)
+			}
+			close(waiting)
+			<-open
+			return says("See below.")
+		})
+		id = anna.create("q").Id
+		<-waiting
+		return f, anna, household, id, func() { close(open) }
+	}
+
+	// A change of the household locks it before the personal space of a member.
+	t.Run("a change of the household", func(t *testing.T) {
+		t.Parallel()
+		f, anna, household, id, release := running(t)
+		tx, err := f.owner.Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback(context.Background()) }()
+		lock(t, tx, space, household.Id)
+		release()
+		until(t, f.waitingForLocks(t, 1))
+		lock(t, tx, space, anna.me.PersonalSpaceId)
+		if err := tx.Commit(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := anna.finished(id); got.State != gen.QuestionStateAnswered || len(got.Queries) != 1 {
+			t.Errorf("%+v", got)
+		}
+	})
+
+	// Storing locks the personal space before the question, and so does deleting the account.
+	t.Run("deleting the account", func(t *testing.T) {
+		t.Parallel()
+		f, anna, _, id, release := running(t)
+		defer release()
+		tx, err := f.owner.Begin(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = tx.Rollback(context.Background()) }()
+		lock(t, tx, space, anna.me.PersonalSpaceId)
+		status := make(chan int, 1)
+		go func() { status <- anna.send(http.MethodDelete, "/v1/me", nil).Code }()
+		until(t, f.waitingForLocks(t, 1))
+		lock(t, tx, "UPDATE conversation_questions SET updated_at = now() WHERE conversation_id = $1", id)
+		if err := tx.Commit(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if code := <-status; code != http.StatusNoContent {
+			t.Errorf("%d", code)
+		}
+	})
 }
 
 func TestLeavingAndDeletionRemoveConversations(t *testing.T) {

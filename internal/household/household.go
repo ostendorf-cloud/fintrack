@@ -297,9 +297,8 @@ func (s *Service) DeletePerson(ctx context.Context, userID uuid.UUID) error {
 		if _, err := q.LockUser(ctx, userID); err != nil {
 			return fmt.Errorf("lock the account: %w", err)
 		}
-		// The conversations go first and for good: the person asked for the deletion of everything.
 		for _, step := range []func(context.Context, uuid.UUID) error{
-			q.DeleteSyncRunsOfUser, q.DeleteConnectionsOfUser, q.DeleteBankApplicationsOfUser, q.DeletePushSubscriptionsOfUser, q.DeleteConversationsOfUser,
+			q.DeleteSyncRunsOfUser, q.DeleteConnectionsOfUser, q.DeleteBankApplicationsOfUser, q.DeletePushSubscriptionsOfUser,
 		} {
 			if err := step(ctx, userID); err != nil {
 				return fmt.Errorf("delete the bank access and the devices: %w", err)
@@ -326,6 +325,15 @@ func (s *Service) DeletePerson(ctx context.Context, userID uuid.UUID) error {
 		personal, err := q.GetSpaceOfUser(ctx, sqlcgen.GetSpaceOfUserParams{UserID: userID, Kind: "personal"})
 		if err != nil {
 			return fmt.Errorf("find the personal space: %w", err)
+		}
+		// Storing an answer locks the personal space before the question, so the deletion does too and
+		// neither waits for the other. The conversations go for good: the person asked for the deletion
+		// of everything.
+		if _, err := q.LockSpace(ctx, personal.ID); err != nil {
+			return fmt.Errorf("lock the personal space: %w", err)
+		}
+		if err := q.DeleteConversationsOfUser(ctx, userID); err != nil {
+			return fmt.Errorf("delete the conversations: %w", err)
 		}
 		if err := q.LeaveSpace(ctx, personal.ID); err != nil {
 			return fmt.Errorf("delete the personal space: %w", err)

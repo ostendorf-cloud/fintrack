@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/ostendorf-cloud/cashflut/internal/account"
 	"github.com/ostendorf-cloud/cashflut/internal/ai"
 	"github.com/ostendorf-cloud/cashflut/internal/db"
 	"github.com/ostendorf-cloud/cashflut/internal/db/sqlcgen"
@@ -344,7 +345,9 @@ func (r *run) store(ctx context.Context, parts []Part, code string) error {
 		if len(spaces) == 0 {
 			return nil
 		}
-		if err := lockPersonal(ctx, q, r.userID); err != nil {
+		// Marking the conversation locks the row of the household, so the household is locked first,
+		// as in every change that takes both.
+		if err := account.LockSpaces(ctx, q, r.userID); err != nil {
 			return err
 		}
 		queries := r.queries
