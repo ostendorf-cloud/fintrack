@@ -220,6 +220,7 @@ type CountedTransaction struct {
 	SubKey           interface{}
 	CounterpartyName string
 	SpaceID          uuid.UUID
+	AccountID        uuid.UUID
 }
 
 type CsvMapping struct {
@@ -229,6 +230,19 @@ type CsvMapping struct {
 	Mapping   []byte
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+type Goal struct {
+	ID          uuid.UUID
+	SpaceID     uuid.UUID
+	Name        string
+	Amount      pgtype.Numeric
+	Currency    string
+	DueOn       pgtype.Date
+	AccountID   *uuid.UUID
+	SavedAmount pgtype.Numeric
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type HouseholdInvitation struct {
