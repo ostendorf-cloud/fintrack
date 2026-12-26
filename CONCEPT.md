@@ -28,6 +28,7 @@ The people the operator admits by email address: the operator, their partner, a 
 - An account belongs to a person or to the household. A household account has a share in percent per member.
 - Members see the accounts of the household with all transactions, and never the private accounts of each other.
 - When the operator sets a model and a person switches it on for an area, the model suggests categories for unsorted transactions, and a person confirms them.
+- With the same switch, a person asks about their data in their own words. The server runs the queries, and the answer links to the transactions behind it.
 - Statistics show a person, with their share of the household accounts, and the household: income, spending, categories, balances and counterparties per month.
 - A person and a household set monthly or yearly limits per spending category and see what is spent, what is left, what the period is expected to end at and which limit gets tight.
 
@@ -37,6 +38,7 @@ The people the operator admits by email address: the operator, their partner, a 
 - No open registration: the operator decides who gets in, and Cashflut is not a public service.
 - No payments: Cashflut only reads.
 - No model other than the one the operator sets: transactions are private.
+- A model never writes a figure or changes data.
 - No visitor statistics: nobody needs them for a private tool.
 - No email: an invitation shows up after sign-in.
 
