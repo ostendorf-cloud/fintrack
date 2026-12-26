@@ -20,7 +20,9 @@
     "rules": "Rules",
     "contracts": "Contracts",
     "budgets": "Budgets",
-    "questions": "Questions"
+    "questions": "Questions",
+    "goals": "Savings goals",
+    "forecast": "Forecast"
   },
   "userMenu": {
     "label": "Open your menu",
@@ -526,11 +528,12 @@
       "importTooManyRows": "The file has more than 10,000 rows. Export a shorter period from your bank.",
       "categoryInUse": "Transactions or rules use this category. Choose a category that takes over.",
       "categoryFixed": "Transfers and contributions have no subcategories and cannot be deleted.",
-      "limitReached": "The limit is reached. A space holds 200 categories, rules and contracts each and 100 budgets, and you can keep 200 conversations with 50 questions each. Delete one you no longer need.",
+      "limitReached": "The limit is reached. A space holds 200 categories, rules and contracts each and 100 budgets and 100 goals, and you can keep 200 conversations with 50 questions each. Delete one you no longer need.",
       "budgetExists": "This category already has a budget for this period and currency. Change that one.",
       "aiUnavailable": "The operator of this installation has set up no model, so there are no suggestions and no questions.",
       "aiSwitchedOff": "AI is off for your personal area. Switch it on in the settings.",
-      "questionRunning": "A question is still being answered. Wait for it, then ask again."
+      "questionRunning": "A question is still being answered. Wait for it, then ask again.",
+      "goalAccountUsed": "This account already serves another goal. Choose another account."
     }
   },
   "categoryName": {
@@ -1136,6 +1139,115 @@
       "matchingNote": "These sums count all matching payments with your shares and leave out transfers. The transactions show full amounts.",
       "toTransactions": "Show the transactions",
       "toContracts": "Show the contracts"
+    }
+  },
+  "goals": {
+    "title": "Savings goals",
+    "description": "Set what you save for and see how much to set aside each month.",
+    "create": "Create goal",
+    "space": "Goals of",
+    "empty": {
+      "title": "No savings goal yet",
+      "text": "A goal is an amount you want to reach, from the balance of an account or an amount you enter."
+    },
+    "state": {
+      "open": "Open",
+      "reached": "Reached",
+      "overdue": "Overdue",
+      "unlinked": "Account missing",
+      "unknown": "Balance unknown"
+    },
+    "savedOf": "saved of {amount}",
+    "target": "Goal: {amount}",
+    "accountGone": "The account is no longer available. Choose another one or enter the amount.",
+    "balanceUnknown": "The account has no known balance yet.",
+    "dueOn": "Reach it by {date}",
+    "perMonth": "Save {amount} a month",
+    "change": "Change",
+    "chooseAgain": "Choose an account",
+    "source": {
+      "account": "Balance of an account",
+      "manual": "Amount I enter"
+    },
+    "field": {
+      "name": "Name",
+      "amount": "Amount to reach",
+      "currency": "Currency",
+      "currencyHint": "Three letters, for example EUR.",
+      "dueOn": "Date",
+      "dueOnHint": "Without a date the goal needs no amount per month.",
+      "source": "What is saved",
+      "account": "Account",
+      "accountHint": "Its whole balance counts, and your share of a household account. An account serves one goal.",
+      "saved": "Saved so far"
+    },
+    "dialog": {
+      "text": "Say what you save for and where the saved money is.",
+      "editTitle": "Change {name}",
+      "chooseAccount": "Choose an account",
+      "saved": "The goal is saved."
+    },
+    "error": {
+      "name": "Enter a name.",
+      "amount": "Enter an amount above zero.",
+      "currency": "Enter three letters, for example EUR.",
+      "saved": "Enter the amount saved, 0 if nothing yet.",
+      "account": "Choose an account."
+    },
+    "delete": {
+      "action": "Delete",
+      "title": "Delete the goal {name}?",
+      "text": "The account and its money stay as they are.",
+      "confirm": "Delete goal",
+      "done": "The goal is deleted."
+    },
+    "verdict": {
+      "need": "Your goals need {need} a month.",
+      "needHousehold": "The goals of the household need {need} a month.",
+      "expected": "The forecast expects {left} to be left.",
+      "enough": "That is enough.",
+      "short": "That is not enough.",
+      "noForecast": "To judge the goals in {currency}, the forecast needs at least 3 full months of transactions.",
+      "open": "Show forecast"
+    }
+  },
+  "forecast": {
+    "title": "Forecast",
+    "description": "An estimate of the money in your current, savings, cash and card accounts over the next 12 months.",
+    "filter": "Choose the forecast",
+    "empty": {
+      "title": "No account to forecast",
+      "text": "The forecast follows current, savings, cash and card accounts. Add one to see it.",
+      "action": "Go to accounts"
+    },
+    "unknown": "Unknown",
+    "between": "between {low} and {high}",
+    "figure": {
+      "balance": "Balance today",
+      "end": "Expected at the end of {month}",
+      "left": "Left per month"
+    },
+    "missing": "{n} account without a known balance is left out. | {n} accounts without a known balance are left out.",
+    "noBalance": "No forecast: none of these accounts has a known balance.",
+    "tooShort": "No forecast yet. It needs at least 3 full months of transactions.",
+    "course": {
+      "title": "Balance over the next 12 months",
+      "chart": "Line of the expected balance with its range",
+      "today": "Today",
+      "expected": "Expected balance",
+      "range": "Range",
+      "low": "Low",
+      "high": "High",
+      "note": "An estimate from past months and your contracts, not a promise. The range grows the further ahead it looks."
+    },
+    "based": {
+      "title": "Per month",
+      "text": "Averages of {n} full month, and your contracts ahead. | Averages of {n} full months, and your contracts ahead.",
+      "income": "Income",
+      "spending": "Spending",
+      "saved": "Saved",
+      "moved": "Moved out of or into these accounts",
+      "contracts": "Contracts"
     }
   }
 }

@@ -37,6 +37,7 @@ const byCode: Record<ErrorCode, string> = {
   category_fixed: messageKey('errors.code.categoryFixed'),
   limit_reached: messageKey('errors.code.limitReached'),
   budget_exists: messageKey('errors.code.budgetExists'),
+  goal_account_used: messageKey('errors.code.goalAccountUsed'),
   ai_unavailable: messageKey('errors.code.aiUnavailable'),
   ai_switched_off: messageKey('errors.code.aiSwitchedOff'),
   question_running: messageKey('errors.code.questionRunning'),

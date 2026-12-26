@@ -12,8 +12,13 @@ export function useMutations() {
   /** Resolves when the reads on the screen are there again. */
   function reread(...roots: string[]) {
     // A budget adds up the same transactions as the statistics.
-    const all = roots.includes('statistics') ? [...roots, 'budgets'] : roots
-    return Promise.all(all.map((root) => cache.invalidateQueries({ key: [root] })))
+    const all = new Set(roots.includes('statistics') ? [...roots, 'budgets'] : roots)
+    // Goals count balances, and the forecast balances, transactions and contracts.
+    if (['statistics', 'contracts', 'accounts'].some((root) => all.has(root))) {
+      all.add('goals')
+      all.add('forecast')
+    }
+    return Promise.all([...all].map((root) => cache.invalidateQueries({ key: [root] })))
   }
 
   function refresh(...roots: string[]) {
@@ -390,6 +395,22 @@ export function useMutations() {
     onSettled: () => refresh('budgets'),
   })
 
+  const createGoal = useMutation({
+    mutation: async (input: Schemas['GoalInput']) => body(await $api.POST('/v1/goals', { body: input })),
+    onSettled: () => refresh('goals', 'forecast'),
+  })
+  const updateGoal = useMutation({
+    mutation: async (input: { id: string; goal: Schemas['GoalUpdate'] }) =>
+      body(await $api.PUT('/v1/goals/{id}', { params: { path: { id: input.id } }, body: input.goal })),
+    onSettled: () => refresh('goals', 'forecast'),
+  })
+  const deleteGoal = useMutation({
+    mutation: async (id: string) => {
+      await $api.DELETE('/v1/goals/{id}', { params: { path: { id } } })
+    },
+    onSettled: () => refresh('goals', 'forecast'),
+  })
+
   const createConversation = useMutation({
     mutation: async (question: string) => body(await $api.POST('/v1/conversations', { body: { question } })),
     onSettled: () => refresh('conversations', 'ai'),
@@ -462,6 +483,9 @@ export function useMutations() {
     createBudget,
     updateBudget,
     deleteBudget,
+    createGoal,
+    updateGoal,
+    deleteGoal,
     createConversation,
     askQuestion,
     deleteConversation,

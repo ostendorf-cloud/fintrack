@@ -115,6 +115,27 @@ export function useBudgetsQuery() {
   })
 }
 
+/** The savings goals of every space of the person with what is saved of them. */
+export function useGoalsQuery() {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['goals'],
+    query: ({ signal }) =>
+      collect(async (cursor) =>
+        body(await $api.GET('/v1/goals', { params: { query: { limit, cursor } }, signal })),
+      ),
+  })
+}
+
+export function useForecastQuery(view: MaybeRefOrGetter<StatisticsView>) {
+  const { $api } = useNuxtApp()
+  return useQuery({
+    key: () => ['forecast', toValue(view)],
+    query: async ({ signal }) =>
+      body(await $api.GET('/v1/forecast', { params: { query: { view: toValue(view) } }, signal })),
+  })
+}
+
 /** The rules of every space of the person, in the order they apply. */
 export function useRulesQuery() {
   const { $api } = useNuxtApp()
