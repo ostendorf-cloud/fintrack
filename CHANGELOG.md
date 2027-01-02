@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.9.1](https://github.com/ostendorf-cloud/cashflut/compare/v0.9.0...v0.9.1) (2027-01-02)
+
+### Bug Fixes
+
+- repair faults from the second app walkthrough ([#109](https://github.com/ostendorf-cloud/cashflut/pull/109))
+
 ## [v0.9.0](https://github.com/ostendorf-cloud/cashflut/compare/v0.8.0...v0.9.0) (2027-01-02)
 
 ### Features

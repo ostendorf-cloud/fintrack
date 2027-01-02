@@ -4,8 +4,8 @@ name: cashflut
 description: The Cashflut API server and web app with an optional landing page and documentation site.
 type: application
 # The release sets version and appVersion to the release version.
-version: 0.9.0
-appVersion: "0.9.0"
+version: 0.9.1
+appVersion: "0.9.1"
 kubeVersion: ">=1.30.0-0"
 home: https://github.com/ostendorf-cloud/cashflut
 sources:
